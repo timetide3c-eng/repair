@@ -87,8 +87,8 @@ footer { padding: 22px 6px 0; color: #D5E5EB; font-size: 15px; line-height: 1.8;
 footer a { color: #fff; }
 .strip { margin: 0 -12px; padding: 8px 14px; background: var(--amber); font-size: 14px; font-weight: 600; text-align: center; }
 </style>
-<link rel="stylesheet" href="look-board.css?v=7">
-<link rel="stylesheet" href="look-meter.css?v=7">
+<link rel="stylesheet" href="look-board.css?v=8">
+<link rel="stylesheet" href="look-meter.css?v=8">
 </head>
 <body>
 <p class="strip" id="strip" hidden>示範版，資料不會真的送出去</p>
@@ -100,7 +100,7 @@ footer a { color: #fff; }
   </header>
   <main>
     <div class="stub" id="stub">
-      <div><h1 id="title" tabindex="-1">維修單</h1><p id="lead">填完跟店員報末三碼</p></div>
+      <div><h1 id="title" tabindex="-1">維修單</h1><p id="lead">不用登入，填完跟店員報末三碼</p></div>
       <div class="tail"><b class="none" id="tail" aria-live="polite">000</b><small>你的末三碼</small></div>
     </div>
     <form class="paper" id="form" novalidate>
@@ -111,9 +111,11 @@ footer a { color: #fff; }
       <fieldset><legend>手機品牌</legend><div class="chips" id="brands"></div></fieldset>
       <label class="row"><span>型號</span><span><input name="model" maxlength="40" autocomplete="off" list="models" placeholder="例：iPhone 13 Pro"><small>不確定可以空著，店員會幫你看</small></span></label>
       <datalist id="models"></datalist>
+      <label class="row"><span>IMEI</span><span><input class="num" name="imei" inputmode="numeric" maxlength="24" autocomplete="off" placeholder="選填，15 碼"><small class="bad" data-err="imei" hidden></small><small>在要修的手機撥 *#06# 就會出現，查不到可以空著</small></span></label>
+      <label class="row"><span>螢幕密碼</span><span><input name="passcode" maxlength="30" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="選填，修好要測試"><small>只有本店看得到，取件後會清掉。圖形鎖請直接跟店員說</small></span></label>
       <fieldset><legend>哪裡壞了 <span>可以選好幾個</span></legend><div class="chips" id="issues"></div></fieldset>
       <label class="row"><span>說明</span><span><textarea name="desc" maxlength="500" placeholder="例：昨天摔到，右上角點了沒反應"></textarea><small class="bad" data-err="issues" hidden></small></span></label>
-      <div class="tips"><p>還能開機的話，送修前先備份。螢幕密碼不用寫在這裡，需要測試時再跟店員說。</p><p>你填的資料只有本店看得到，用來聯絡維修進度和保固。</p></div>
+      <div class="tips"><p>還能開機的話，送修前先備份。</p><p>你填的資料只有本店看得到，用來聯絡維修進度和保固。</p></div>
       <p class="fail" id="fail" role="alert" hidden></p>
       <button class="send" id="send">送出維修單</button>
     </form>
@@ -122,24 +124,27 @@ footer a { color: #fff; }
   <footer id="shop" hidden></footer>
 </div>
 <script type="module">
-import { FIREBASE, BRANDS, ISSUES, MODELS } from './config.js?v=7';
-import { shopInfo } from './shop.js?v=7';
+import { FIREBASE, BRANDS, ISSUES, MODELS } from './config.js?v=8';
+import { shopInfo } from './shop.js?v=8';
 
-const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO;
+const ask = new URLSearchParams(location.search), DEMO = ask.has('demo') || !!window.SHIJI_DEMO;
+const COUNTER = ask.has('counter'); // 店裡的平板給客人填：不連到別頁、不記住上一位打過的字，填完自動清空
 const $ = (id) => document.getElementById(id);
 const form = $('form');
-const phoneOf = () => { const v = form.phone.value, d = (v.normalize ? v.normalize('NFKC') : v).replace(/\D/g, ''); return d.length >= 11 ? d.replace(/^(00)?8860?/, '0') : d; };
+const numbers = (v) => (v.normalize ? v.normalize('NFKC') : v).replace(/\D/g, '');
+const phoneOf = () => { const d = numbers(form.phone.value); return d.length >= 11 ? d.replace(/^(00)?8860?/, '0') : d; };
 const randomId = () => { const a = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'; return [...crypto.getRandomValues(new Uint8Array(20))].map((n) => a[n % a.length]).join(''); };
 let id = randomId(), unsure = false;
 
 // 從「我的紀錄」過來的客人已經登入 Google，帶著身分送單，店家收件時就會自動連到他的紀錄
 let me = null;
-try { me = JSON.parse(sessionStorage.getItem('shiji-me')); if (!me || me.until < Date.now() + 60000) me = null; } catch (e) {}
+try { me = COUNTER ? null : JSON.parse(sessionStorage.getItem('shiji-me')); if (!me || me.until < Date.now() + 60000) me = null; } catch (e) {}
 if (me) {
   form.name.value = (me.name || '').slice(0, 30); form.phone.value = me.phone || '';
   $('me').textContent = '已登入 ' + me.email + '，店家收件、確認是本人後，會出現在「我的紀錄」。'; $('me').hidden = false;
 }
 if (DEMO) { $('mine').href = 'my.html?demo'; $('home').href = './?demo'; }
+if (COUNTER) { $('mine').hidden = true; $('home').removeAttribute('href'); form.autocomplete = 'off'; form.querySelectorAll('input, textarea').forEach((i) => { i.autocomplete = 'off'; }); }
 
 const chip = (type, name, text, on) => { const l = document.createElement('label'), i = document.createElement('input'), s = document.createElement('span'); i.type = type; i.name = name; i.value = text; i.checked = on; s.textContent = text; l.append(i, s); return l; };
 BRANDS.forEach((b, i) => $('brands').append(chip('radio', 'brand', b, i === 0)));
@@ -160,7 +165,7 @@ showTail();
 const say = (name, text) => { const el = form.querySelector(`[data-err="${name}"]`); el.textContent = text; el.hidden = false; };
 
 async function send(data) {
-  if (DEMO) { (await import('./demo.js?v=7')).demoIntake({ id, ...data }); return; }
+  if (DEMO) { (await import('./demo.js?v=8')).demoIntake({ id, ...data }); return; }
   const root = `projects/${FIREBASE.projectId}/databases/(default)/documents`;
   const signed = me && me.until > Date.now() ? me : null;
   const body = signed ? Object.assign({ uid: signed.uid, email: signed.email }, data) : data;
@@ -184,10 +189,13 @@ form.addEventListener('submit', async (e) => {
   const data = {
     name: form.name.value.trim(), phone: phoneOf(), line: form.line.value.trim(), brand: form.brand.value, model: form.model.value.trim(),
     issues: [...form.querySelectorAll('[name=issues]:checked')].map((i) => i.value).join('、'), desc: form.desc.value.trim(),
+    imei: numbers(form.imei.value), passcode: form.passcode.value.trim(),
   };
   let first = null;
   if (!data.name) { say('name', '寫一下怎麼稱呼你'); first = first || form.name; }
   if (!/^(09\d{8}|0[1-8]\d{7,8})$/.test(data.phone)) { say('phone', data.phone ? '號碼好像不對，手機是 09 開頭共 10 碼' : '要有電話才聯絡得到你'); first = first || form.phone; }
+  // IMEI 最後一碼是檢查碼，打錯一個數字就對不起來
+  if (data.imei && (data.imei.length < 14 || data.imei.length > 16 || (data.imei.length === 15 && [...data.imei].reduce((a, n, i) => a + (i % 2 ? (n * 2 > 9 ? n * 2 - 9 : n * 2) : +n), 0) % 10))) { say('imei', '好像打錯了，再對一次；不確定就空著'); first = first || form.imei; }
   if (!data.issues && !data.desc) { say('issues', '點選上面的故障狀況，或在這裡寫幾個字'); first = first || form.desc; }
   if (first) return first.focus();
   $('send').disabled = true; $('send').textContent = '送出中…';
@@ -211,11 +219,12 @@ function finish(data) {
     for (const [k, v] of [['姓名', data.name], ['手機', [data.model.toLowerCase().startsWith(data.brand.toLowerCase()) || data.brand === '其他' ? '' : data.brand, data.model].filter(Boolean).join(' ') || data.brand], ['狀況', data.issues || data.desc]]) {
       const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = k; dd.textContent = v; dl.append(dt, dd);
     }
-    const p = document.createElement('p'); p.textContent = '有寫錯的話，直接跟店員說就能改。' + (me ? '' : '用 Google 登入「我的紀錄」，之後可以查進度、花費和保固。');
-    const again = document.createElement('button'); again.type = 'button'; again.textContent = '再填一張';
+    const p = document.createElement('p'); p.textContent = '有寫錯的話，直接跟店員說就能改。' + (COUNTER ? '這一頁 30 秒後會自動清空。' : me ? '' : '用 Google 登入「我的紀錄」，之後可以查進度、花費和保固。');
+    const again = document.createElement('button'); again.type = 'button'; again.textContent = COUNTER ? '給下一位填' : '再填一張';
     again.onclick = () => location.reload();
+    if (COUNTER) setTimeout(() => location.reload(), 30000);
     $('after').textContent = ''; $('after').append(dl, p, again);
-    if (DEMO) { const a = document.createElement('a'); a.href = 'admin.html?demo'; a.textContent = '到後台看這張單'; a.style.marginLeft = '20px'; $('after').append(a); }
+    if (DEMO && !COUNTER) { const a = document.createElement('a'); a.href = 'admin.html?demo'; a.textContent = '到後台看這張單'; a.style.marginLeft = '20px'; $('after').append(a); }
     $('after').hidden = false;
     id = randomId(); unsure = false;
     $('title').focus({ preventScroll: true });

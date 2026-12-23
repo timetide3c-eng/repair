@@ -1,6 +1,6 @@
 // core.js：後台各頁共用的工具、資料狀態、動作和小元件。
-import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=7';
-import { SHOP_NAME, BRANDS, ISSUES, MODELS, FIREBASE } from './config.js?v=7';
+import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=8';
+import { SHOP_NAME, BRANDS, ISSUES, MODELS, FIREBASE } from './config.js?v=8';
 export { html, render, useState, useEffect, useMemo, useRef, SHOP_NAME, BRANDS, ISSUES, MODELS, FIREBASE };
 
 export const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO;

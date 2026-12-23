@@ -1,6 +1,6 @@
 // drawer.js：錢櫃和日結。老闆在「報表」的日報裡用；店員的選單上直接就是「日結」。
-import { Chips, Head, Modal, NumberDialog, PayBy, Row, S, ask, backend, cx, digits, html, midnight, money, myName, now, put, save, showDate, showTime, toNum, up, useState, ymd } from './core.js?v=7';
-import { bizDay, cashOp, closeOf, counts, drawerNow, gapText } from './money.js?v=7';
+import { Chips, Head, Modal, NumberDialog, PayBy, Row, S, ask, backend, cx, digits, html, midnight, money, myName, now, put, save, showDate, showTime, toNum, up, useState, ymd } from './core.js?v=8';
+import { bizDay, cashOp, closeOf, counts, drawerNow, gapText } from './money.js?v=8';
 
 const myMail = () => (S.user?.email || '').toLowerCase();
 // 老闆在員工名單裡登記的名字優先，沒登記才用 Google 帳號上的

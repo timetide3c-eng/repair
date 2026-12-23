@@ -1,16 +1,16 @@
 // admin.js：登入、版面、開始同步資料
-import { AskBox, DEMO, ModelLists, Nav, READY, S, ToastBox, backend, cx, hooks, html, render, set, setBackend, toast, useState, useStore } from './core.js?v=7';
-import { Tickets } from './tickets.js?v=7';
-import { Parts } from './stock.js?v=7';
-import { Purchases, Vendors } from './purchases.js?v=7';
-import { Ledger, Returns } from './ng.js?v=7';
-import { Sales } from './sales.js?v=7';
-import { Phones } from './phones.js?v=7';
-import { Customers } from './customers.js?v=7';
-import { autoLink, refreshCards, toConfirm } from './cards.js?v=7';
-import { Daily } from './drawer.js?v=7';
-import { Report } from './report.js?v=7';
-import { PrintCard, Settings } from './settings.js?v=7';
+import { AskBox, DEMO, ModelLists, Nav, READY, S, ToastBox, backend, cx, hooks, html, render, set, setBackend, toast, useState, useStore } from './core.js?v=8';
+import { Tickets } from './tickets.js?v=8';
+import { Parts } from './stock.js?v=8';
+import { Purchases, Vendors } from './purchases.js?v=8';
+import { Ledger, Returns } from './ng.js?v=8';
+import { Sales } from './sales.js?v=8';
+import { Phones } from './phones.js?v=8';
+import { Customers } from './customers.js?v=8';
+import { autoLink, refreshCards, toConfirm } from './cards.js?v=8';
+import { Daily } from './drawer.js?v=8';
+import { Report } from './report.js?v=8';
+import { PrintCard, Settings } from './settings.js?v=8';
 
 // ═════════ 進門 ═════════
 
@@ -77,7 +77,7 @@ if (!DEMO && /Line\//.test(navigator.userAgent) && !location.search.includes('op
 
 hooks.saved = () => refreshCards();
 
-const { createBackend } = await (DEMO ? import('./demo.js?v=7') : import('./data.js?v=7'));
+const { createBackend } = await (DEMO ? import('./demo.js?v=8') : import('./data.js?v=8'));
 if (READY) {
   setBackend(createBackend());
   backend.onUser(async (user) => {

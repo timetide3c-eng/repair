@@ -1,9 +1,9 @@
 // customers.js：客戶與紀錄
-import { Auto, BackBar, HOME_URL, Head, Missing, OPEN, Pane, Row, S, SHOP_NAME, STATUS, Slip, ask, cleanPhone, cx, device, findByPhone, go, html, money, norm, okPhone, save, showDate, showPhone, tail, toast, up, useMemo, useState, warrantyText } from './core.js?v=7';
-import { copy } from './tickets.js?v=7';
-import { saleName } from './sales.js?v=7';
-import { phoneName } from './phones.js?v=7';
-import { unlinkOps } from './cards.js?v=7';
+import { Auto, BackBar, HOME_URL, Head, Missing, OPEN, Pane, Row, S, SHOP_NAME, STATUS, Slip, ask, cleanPhone, cx, device, findByPhone, go, html, money, norm, okPhone, save, showDate, showPhone, tail, toast, up, useMemo, useState, warrantyText } from './core.js?v=8';
+import { copy } from './tickets.js?v=8';
+import { saleName } from './sales.js?v=8';
+import { phoneName } from './phones.js?v=8';
+import { unlinkOps } from './cards.js?v=8';
 
 // ═════════ 客戶與維修紀錄 ═════════
 

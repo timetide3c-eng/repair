@@ -1,6 +1,6 @@
 // sales.js：賣配件
-import { BackBar, Head, Missing, Pane, PayBy, Row, S, Slip, Who, ask, backend, customerOf, customerOps, daysAgo, digits, html, inc, money, myName, norm, now, okPhone, partMove, put, replace, save, showDate, showPhone, showTime, toNum, up, useState } from './core.js?v=7';
-import { cashOp, counted } from './money.js?v=7';
+import { BackBar, Head, Missing, Pane, PayBy, Row, S, Slip, Who, ask, backend, customerOf, customerOps, daysAgo, digits, html, inc, money, myName, norm, now, okPhone, partMove, put, replace, save, showDate, showPhone, showTime, toNum, up, useState } from './core.js?v=8';
+import { cashOp, counted } from './money.js?v=8';
 
 export function saleOps(f) {
   const id = backend.newId();

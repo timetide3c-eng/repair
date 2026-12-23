@@ -37,7 +37,7 @@ service cloud.firestore {
         || (verified() && d.uid == request.auth.uid && d.email == request.auth.token.email);
     }
     function validIntake(d) {
-      return d.keys().hasOnly(['name', 'phone', 'line', 'brand', 'model', 'issues', 'desc', 'createdAt', 'uid', 'email'])
+      return d.keys().hasOnly(['name', 'phone', 'line', 'brand', 'model', 'issues', 'desc', 'imei', 'passcode', 'createdAt', 'uid', 'email'])
         && honestAccount(d)
         && d.keys().hasAll(['name', 'phone', 'line', 'brand', 'model', 'issues', 'desc', 'createdAt'])
         && text(d, 'name', 30) && d.name.size() > 0
@@ -47,6 +47,8 @@ service cloud.firestore {
         && text(d, 'model', 40)
         && text(d, 'issues', 160)
         && text(d, 'desc', 500)
+        && (!('imei' in d) || (text(d, 'imei', 16) && d.imei.matches('^[0-9]*$')))
+        && (!('passcode' in d) || text(d, 'passcode', 30))
         && d.createdAt == request.time;
     }
 

@@ -5,7 +5,7 @@
 | 網址 | 給誰用 |
 | --- | --- |
 | `/repair/` | 首頁，下面三個都從這裡進去 |
-| `/repair/form.html` | 客人填維修單，不用登入 |
+| `/repair/form.html` | 客人填維修單，不用登入。加 `?counter` 是店裡平板用的，填完會自動清空 |
 | `/repair/my.html` | 客人用 Google 登入，看自己修過什麼、買過什麼、花多少錢 |
 | `/repair/admin.html` | 店家後台，要用授權過的 Google 帳號登入 |
 | 網址後面加 `?demo` | 示範模式，全部是假資料，不會連到真的資料庫。後台加 `?demo&staff` 是店員看到的樣子 |

@@ -1,8 +1,8 @@
 // tickets.js：維修單清單、開單、內頁
-import { Auto, BRANDS, BackBar, Chips, FLOW, Head, ISSUES, MODELS, Missing, Modal, ModelInput, NumberDialog, OPEN, Pane, PayBy, Row, S, SHOP_NAME, STATUS, Slip, WARRANTY, Who, ago, ask, back, backend, cleanPhone, customerOf, customerOps, cx, daysAgo, device, digits, dueOf, findByPhone, go, html, imeiLooksWrong, inc, money, moveOp, myName, nextNo, norm, now, okPhone, partMove, partsCost, put, replace, returnPartOps, save, searchTickets, set, showDate, showPhone, showTime, tail, takePartOps, toNum, toast, up, useMemo, useRef, useState, warrantyText } from './core.js?v=7';
-import { ScanButton } from './camera.js?v=7';
-import { NgDialog } from './ng.js?v=7';
-import { linkOps, refuseOps, toConfirm } from './cards.js?v=7';
+import { Auto, BRANDS, BackBar, Chips, FLOW, Head, ISSUES, MODELS, Missing, Modal, ModelInput, NumberDialog, OPEN, Pane, PayBy, Row, S, SHOP_NAME, STATUS, Slip, WARRANTY, Who, ago, ask, back, backend, cleanPhone, customerOf, customerOps, cx, daysAgo, device, digits, dueOf, findByPhone, go, html, imeiLooksWrong, inc, money, moveOp, myName, nextNo, norm, now, okPhone, partMove, partsCost, put, replace, returnPartOps, save, searchTickets, set, showDate, showPhone, showTime, tail, takePartOps, toNum, toast, up, useMemo, useRef, useState, warrantyText } from './core.js?v=8';
+import { ScanButton } from './camera.js?v=8';
+import { NgDialog } from './ng.js?v=8';
+import { linkOps, refuseOps, toConfirm } from './cards.js?v=8';
 
 // ═════════ 維修單 ═════════
 
@@ -65,7 +65,7 @@ export function NewTicket({ intakeId, customerId }) {
     if (intake) {
       const phone = cleanPhone(intake.phone), old = findByPhone(phone);
       const known = String(intake.issues || '').split('、').filter(Boolean).slice(0, 14);
-      Object.assign(base, { phone, name: old?.name || intake.name, line: intake.line || old?.line || '', customerId: old?.id || '', brand: intake.brand || '其他', model: intake.model || '', issues: known, desc: intake.desc || '' });
+      Object.assign(base, { phone, name: old?.name || intake.name, line: intake.line || old?.line || '', customerId: old?.id || '', brand: intake.brand || '其他', model: intake.model || '', issues: known, desc: intake.desc || '', imei: intake.imei || '', passcode: intake.passcode || '' });
     } else if (customerId && S.byCustomer.has(customerId)) {
       const c = S.byCustomer.get(customerId);
       Object.assign(base, { customerId, phone: c.phone, name: c.name, line: c.line || '' });
@@ -111,6 +111,7 @@ export function NewTicket({ intakeId, customerId }) {
         <${Row} group label="品牌"><${Chips} options=${BRANDS} value=${f.brand} onPick=${(brand) => change({ brand })} /></${Row}>
         <${Row} label="型號"><${ModelInput} brand=${f.brand} maxlength="40" placeholder=${f.brand === 'iPhone' ? '例：iPhone 13 Pro' : '例：Galaxy S24'} value=${f.model} onInput=${(e) => change({ model: e.target.value })} /></${Row}>
         <${Row} label="顏色"><input placeholder="選填" maxlength="20" value=${f.color} onInput=${(e) => change({ color: e.target.value })} /></${Row}>
+        <${Row} group label="IMEI" bad=${true} hint=${imeiLooksWrong(f.imei) ? '檢查碼對不起來，可能打錯一碼' : ''}><span class="withbtn"><input class="n" aria-label="IMEI" inputmode="numeric" maxlength="24" autocomplete="off" placeholder="撥 *#06# 可以查" value=${f.imei} onInput=${(e) => change({ imei: e.target.value })} /><${ScanButton} onCode=${(imei) => change({ imei })} /></span></${Row}>
         <${Row} label="螢幕密碼" hint=${f.passcode ? '取件結案時會自動清掉' : ''}><input class="n" autocomplete="off" placeholder="要測試才需要" maxlength="30" value=${f.passcode} onInput=${(e) => change({ passcode: e.target.value })} /></${Row}>
       </div>
       <div class="sec"><h3>故障狀況</h3><${Chips} multi options=${ISSUES} value=${f.issues} onPick=${(issues) => change({ issues })} />

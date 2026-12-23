@@ -1,7 +1,7 @@
 // money.js：錢的進出。報表和日結都從這裡算，兩邊的數字才會一樣。
-import { OPEN, S, backend, customerOf, device, dueOf, midnight, money, myName, now, put, tail, vendorName, ymd } from './core.js?v=7';
-import { saleName } from './sales.js?v=7';
-import { phoneName } from './phones.js?v=7';
+import { OPEN, S, backend, customerOf, device, dueOf, midnight, money, myName, now, put, tail, vendorName, ymd } from './core.js?v=8';
+import { saleName } from './sales.js?v=8';
+import { phoneName } from './phones.js?v=8';
 
 const noon = (date) => new Date(date + 'T12:00').getTime();
 // 只知道日期的：當天記的用記的時間，事後補記的算那天中午

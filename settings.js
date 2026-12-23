@@ -1,13 +1,13 @@
 // settings.js：設定、匯出、立牌
-import { Auto, DEMO, FORM_URL, HOME_URL, Head, MOVE, Row, S, SHOP_NAME, STATUS, ask, backend, csv, customerOf, cx, device, download, html, myName, now, partsCost, put, save, set, showPhone, showTime, toast, useEffect, useState, vendorName, ymd } from './core.js?v=7';
-import { copy } from './tickets.js?v=7';
-import { saleName } from './sales.js?v=7';
+import { Auto, DEMO, FORM_URL, HOME_URL, Head, MOVE, Row, S, SHOP_NAME, STATUS, ask, backend, csv, customerOf, cx, device, download, html, myName, now, partsCost, put, save, set, showPhone, showTime, toast, useEffect, useState, vendorName, ymd } from './core.js?v=8';
+import { copy } from './tickets.js?v=8';
+import { saleName } from './sales.js?v=8';
 
 // ═════════ 設定 ═════════
 
 export function useQr(text) {
   const [svg, setSvg] = useState(null);
-  useEffect(() => { let on = true; import('./lib-qr.js?v=7').then((m) => on && setSvg(m.qrSvg(text))); return () => { on = false; }; }, [text]);
+  useEffect(() => { let on = true; import('./lib-qr.js?v=8').then((m) => on && setSvg(m.qrSvg(text))); return () => { on = false; }; }, [text]);
   return svg && html`<svg viewBox=${`0 0 ${svg.size} ${svg.size}`} role="img" aria-label="客人填單 QR 碼" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff" /><path d=${svg.path} fill="#000" /></svg>`;
 }
 
@@ -37,7 +37,8 @@ export function Settings() {
         <p class="fine">只改這台裝置。客人看到的頁面現在是「${lookName(S.shop.ui)}」。${(S.shop.ui || 'slip') !== S.ui && html`<button class="plain" onClick=${() => shop('ui')(S.ui)}>客人的頁面也改成「${lookName(S.ui)}」</button>`}</p></div></div>
       <div class="sheet"><div class="sec"><h3>首頁網址</h3><p>記這一個就好。客人填單、客人查紀錄、店家後台，都從這裡進去。</p><p class="link"><a class="n" href=${HOME_URL + (DEMO ? '?demo' : '')} target="_blank" rel="noopener">${HOME_URL.replace(/^https?:\/\//, '')}</a></p><div class="acts" style="padding-bottom:16px"><button class="btn small" onClick=${() => copy(HOME_URL, '首頁網址已複製')}>複製網址</button></div></div></div>
       <div class="sheet"><div class="sec"><h3>填單 QR 碼</h3><div class="qr">${qr}<p>放在櫃檯，客人掃了直接填維修單。<br />填完會出現在「維修單」最上面。</p><a href=${link} target="_blank" rel="noopener">${FORM_URL.replace(/^https?:\/\//, '')}</a>
-        <div class="acts" style="justify-content:center"><button class="btn small" onClick=${() => copy(FORM_URL, '填單網址已複製')}>複製填單網址</button><button class="btn small line" onClick=${() => print()}>列印立牌</button></div></div></div></div>
+        <div class="acts" style="justify-content:center"><button class="btn small" onClick=${() => copy(FORM_URL, '填單網址已複製')}>複製填單網址</button><button class="btn small line" onClick=${() => print()}>列印立牌</button></div></div>
+        <p class="fine">客人的手機壞到打不開，就用店裡的平板給他填。平板開「平板用網址」，不用登入，填完 30 秒會自動清空。那台平板不要登入後台，客人才點不到別人的資料。</p><div class="acts" style="padding-bottom:16px"><button class="btn small line" onClick=${() => copy(FORM_URL + '?counter', '平板用網址已複製')}>複製平板用網址</button></div></div></div>
       <div class="sheet"><div class="sec"><h3>店家資訊</h3><p class="fine">會顯示在首頁和填單頁的最下面，空著就不顯示。</p>
         ${[['tel', '電話', '門市或手機', 20], ['line', 'LINE ID', '例：@shiji', 40], ['ig', 'IG 帳號', '例：timetide_3c', 40], ['addr', '地址', '', 80], ['hours', '營業時間', '例：每天 12:00 到 21:00', 60]].map(([k, name, hint, max]) => html`<${Row} key=${k} label=${name}><${Auto} value=${S.shop[k]} maxlength=${max} placeholder=${hint} onSave=${shop(k)} /></${Row}>`)}</div></div>
       ${S.role === 'owner' && html`<div class="sheet"><div class="sec"><h3>員工和日結人員</h3><p class="fine">有填 Gmail 的可以登入後台，處理維修、庫存、客戶資料和日結，但看不到財務報表，也不能再加別人。只填名字的不能登入，日結時選得到人。</p>
