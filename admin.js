@@ -1,16 +1,16 @@
 // admin.js：登入、版面、開始同步資料
-import { AskBox, DEMO, ModelLists, Nav, READY, S, ToastBox, backend, cx, hooks, html, render, set, setBackend, toast, useState, useStore } from './core.js?v=8';
-import { Tickets } from './tickets.js?v=8';
-import { Parts } from './stock.js?v=8';
-import { Purchases, Vendors } from './purchases.js?v=8';
-import { Ledger, Returns } from './ng.js?v=8';
-import { Sales } from './sales.js?v=8';
-import { Phones } from './phones.js?v=8';
-import { Customers } from './customers.js?v=8';
-import { autoLink, refreshCards, toConfirm } from './cards.js?v=8';
-import { Daily } from './drawer.js?v=8';
-import { Report } from './report.js?v=8';
-import { PrintCard, Settings } from './settings.js?v=8';
+import { AskBox, DEMO, ModelLists, Nav, READY, S, ToastBox, backend, cx, hooks, html, render, set, setBackend, toast, useState, useStore } from './core.js?v=9';
+import { Tickets } from './tickets.js?v=9';
+import { Parts } from './stock.js?v=9';
+import { Purchases, Vendors } from './purchases.js?v=9';
+import { Ledger, Returns } from './ng.js?v=9';
+import { Sales } from './sales.js?v=9';
+import { Phones } from './phones.js?v=9';
+import { Customers } from './customers.js?v=9';
+import { autoLink, refreshCards, toConfirm } from './cards.js?v=9';
+import { Daily } from './drawer.js?v=9';
+import { Report } from './report.js?v=9';
+import { PrintCard, Settings } from './settings.js?v=9';
 
 // ═════════ 進門 ═════════
 
@@ -69,7 +69,7 @@ function startWatching() {
   backend.watchLinks(notice('links', '有客人要連結紀錄'), fail);
   // 沒有自己選過介面的裝置，下次打開就跟著店家選的
   backend.watchShop((shop) => { try { localStorage.setItem('shiji-shop-ui', shop.ui || 'slip'); } catch {} set({ shop }); }, fail);
-  backend.watchStaff((staff) => set({ staff }), fail); // 日結要選人，店員也要知道自己登記的名字
+  backend.watchStaff((staff) => set({ staff }), fail); // 交班要選人，店員也要知道自己登記的名字
 }
 
 // LINE 內建瀏覽器打不開 Google 登入，直接請 LINE 換到外面的瀏覽器
@@ -77,7 +77,7 @@ if (!DEMO && /Line\//.test(navigator.userAgent) && !location.search.includes('op
 
 hooks.saved = () => refreshCards();
 
-const { createBackend } = await (DEMO ? import('./demo.js?v=8') : import('./data.js?v=8'));
+const { createBackend } = await (DEMO ? import('./demo.js?v=9') : import('./data.js?v=9'));
 if (READY) {
   setBackend(createBackend());
   backend.onUser(async (user) => {

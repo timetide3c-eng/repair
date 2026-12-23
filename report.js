@@ -1,7 +1,7 @@
 // report.js：財務報表（日報、週報、月報）。只有老闆的帳號看得到這一頁，數字都從 money.js 來。
-import { Head, S, csv, cx, html, midnight, money, showDate, showTime, useMemo, useState, ymd } from './core.js?v=8';
-import { GROUPS, allMoney, bizDay, closeOf, counts, drawerNow, gapText, tally } from './money.js?v=8';
-import { CloseList, DrawerBox, DrawerDialogs, MoneyRow } from './drawer.js?v=8';
+import { Head, S, csv, cx, html, midnight, money, showDate, useMemo, useState, ymd } from './core.js?v=9';
+import { GROUPS, allMoney, bizDay, closeOf, counts, drawerNow, gapText, tally } from './money.js?v=9';
+import { CloseList, DrawerBox, DrawerDialogs, MoneyRow, crew } from './drawer.js?v=9';
 
 const at = (y, m, d) => new Date(y, m, d).getTime();
 export function periodOf(kind, day) {
@@ -33,10 +33,10 @@ export function Report() {
   const split = (sum, bank, word) => used && bank > 0 && html`<p class="fine">現金 ${money(sum - bank)}，${word} ${money(bank)}</p>`;
   const exportIt = () => { csv(`拾機${{ day: '日報', week: '週報', month: '月報' }[kind]}_${ymd(p.from)}`, [['日期', (e) => ymd(e.t)], ['類型', (e) => e.kind], ['內容', (e) => e.what], ['客人或廠商', (e) => e.who], ['收入', (e) => e.in], ['支出', (e) => e.out], ['方式', (e) => (e.bank ? (e.out ? '轉帳' : '轉帳或刷卡') : '現金')]], [...list].reverse()); };
 
-  // 最上面的大數字：今天看錢櫃該有多少；以前的日子看日結數到多少；週報、月報看結餘
-  const face = today ? { v: drawerNow().due, name: '錢櫃該有', sub: done ? `${showTime(done.at).split(' ')[1]} ${done.who}已日結，${gapText(done.off)}` : '還沒日結', tint: !done ? 'yellow' : done.off < 0 ? 'pink' : 'green' }
-    : done ? { v: done.count, name: '錢櫃實際', sub: `該有 ${money(done.due)}，${gapText(done.off)}`, tint: done.off < 0 ? 'pink' : 'green' }
-      : { v: r.left, name: { day: '當天', week: '一週', month: '整個月' }[kind] + '結餘', sub: kind === 'day' && used ? '這天沒有日結' : '收入減支出', tint: r.left >= 0 ? 'green' : kind === 'day' ? 'grey' : 'pink' };
+  // 最上面的大數字：今天看錢櫃該有多少；以前的日子看交班數到多少；週報、月報看結餘
+  const face = today ? { v: drawerNow().due, name: '錢櫃該有', sub: done ? `${crew(done)}交班，${gapText(done.off)}` : '今天還沒交班', tint: !done ? 'yellow' : done.off < 0 ? 'pink' : 'green' }
+    : done ? { v: done.count, name: '錢櫃實際', sub: `${crew(done)}交班，${gapText(done.off)}`, tint: done.off < 0 ? 'pink' : 'green' }
+      : { v: r.left, name: { day: '當天', week: '一週', month: '整個月' }[kind] + '結餘', sub: kind === 'day' && used ? '這天沒有交班' : '收入減支出', tint: r.left >= 0 ? 'green' : kind === 'day' ? 'grey' : 'pink' };
 
   return html`<section class="list wide-page"><${Head} title="財務報表" action=${html`<button class="btn" onClick=${() => setDlg('spend')}>記雜支</button>`} />
     <div class="period"><div class="tabs">${[['day', '日報'], ['week', '週報'], ['month', '月報']].map(([k, n]) => html`<button key=${k} aria-pressed=${kind === k ? 'true' : 'false'} onClick=${() => { setKind(k); setMax(40); }}>${n}</button>`)}</div>

@@ -1,6 +1,6 @@
 // core.js：後台各頁共用的工具、資料狀態、動作和小元件。
-import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=8';
-import { SHOP_NAME, BRANDS, ISSUES, MODELS, FIREBASE } from './config.js?v=8';
+import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=9';
+import { SHOP_NAME, BRANDS, ISSUES, MODELS, FIREBASE } from './config.js?v=9';
 export { html, render, useState, useEffect, useMemo, useRef, SHOP_NAME, BRANDS, ISSUES, MODELS, FIREBASE };
 
 export const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO;
@@ -283,7 +283,7 @@ export const ICON = {
 export const Icon = ({ of }) => html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${ICON[of]}</svg>`;
 
 export function Nav({ tab, asks = 0 }) {
-  const items = [['t', '維修單'], ['p', '料件'], ['h', '手機'], ['c', '客戶'], S.role === 'owner' ? ['r', '報表'] : ['d', '日結'], ['s', '設定']];
+  const items = [['t', '維修單'], ['p', '料件'], ['h', '手機'], ['c', '客戶'], S.role === 'owner' ? ['r', '報表'] : ['d', '交班'], ['s', '設定']];
   const here = 'pknivl'.includes(tab) ? 'p' : tab === 'd' && S.role === 'owner' ? 'r' : tab, fresh = S.intakes.length + asks;
   return html`<nav class="nav" aria-label="主選單">
     <img class="home" src="logo-small.svg" alt="拾機" />

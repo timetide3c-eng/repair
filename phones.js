@@ -1,7 +1,7 @@
 // phones.js：手機庫存
-import { Auto, BRANDS, BackBar, Chips, Head, KINDS, MODELS, Missing, Modal, ModelInput, Pane, PayBy, Row, S, STORAGE, Slip, WARRANTY, Who, ask, backend, customerOf, customerOps, cx, daysAgo, device, digits, go, html, imeiLooksWrong, money, norm, now, okPhone, put, replace, save, showDate, showPhone, toNum, toast, up, useState, warrantyText, ymd } from './core.js?v=8';
-import { cashOp, counted } from './money.js?v=8';
-import { ScanButton } from './camera.js?v=8';
+import { Auto, BRANDS, BackBar, Chips, Head, KINDS, MODELS, Missing, Modal, ModelInput, Pane, PayBy, Row, S, STORAGE, Slip, WARRANTY, Who, ask, backend, customerOf, customerOps, cx, daysAgo, device, digits, go, html, imeiLooksWrong, money, norm, now, okPhone, put, replace, save, showDate, showPhone, toNum, toast, up, useState, warrantyText, ymd } from './core.js?v=9';
+import { cashOp, counted } from './money.js?v=9';
+import { ScanButton } from './camera.js?v=9';
 
 // ═════════ 手機庫存 ═════════
 

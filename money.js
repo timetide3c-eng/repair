@@ -1,7 +1,7 @@
-// money.js：錢的進出。報表和日結都從這裡算，兩邊的數字才會一樣。
-import { OPEN, S, backend, customerOf, device, dueOf, midnight, money, myName, now, put, tail, vendorName, ymd } from './core.js?v=8';
-import { saleName } from './sales.js?v=8';
-import { phoneName } from './phones.js?v=8';
+// money.js：錢的進出。報表和交班都從這裡算，兩邊的數字才會一樣。
+import { OPEN, S, backend, customerOf, device, dueOf, midnight, money, myName, now, put, tail, vendorName, ymd } from './core.js?v=9';
+import { saleName } from './sales.js?v=9';
+import { phoneName } from './phones.js?v=9';
 
 const noon = (date) => new Date(date + 'T12:00').getTime();
 // 只知道日期的：當天記的用記的時間，事後補記的算那天中午
@@ -63,16 +63,16 @@ export function tally(from, to) {
 }
 
 // ── 錢櫃 ──
-// 每次數完錢櫃記一筆（日結，或第一次填的開店金額），新的在前面
+// 每次數完錢櫃記一筆（交班，或第一次填的開店金額），新的在前面
 export const counts = () => S.closes.filter((c) => !c.voided).sort((a, b) => b.at - a.at || b.createdAt - a.createdAt);
 export const closeOf = (date) => counts().find((c) => c.kind === 'close' && c.date === date);
-// 半夜五點前打烊，算前一天的日結
+// 半夜五點前打烊，算前一天的
 export const bizDay = () => ymd(Date.now() - 5 * 36e5);
 // 錢櫃現在該有多少：上次數完留下的，加上之後收的現金，減掉之後付的現金
 export function drawerNow() {
   const base = counts()[0] || null, since = base ? base.at : midnight(Date.now()) - 1;
-  const rows = allMoney().filter((e) => !e.bank && !e.quiet && e.at > since), sum = (f) => rows.reduce((a, e) => a + f(e), 0);
-  const d = { base, rows, keep: base ? base.keep : 0, in: sum((e) => (e.only ? 0 : e.in)), out: sum((e) => (e.only ? 0 : e.out)), add: sum((e) => (e.only ? e.in : 0)), take: sum((e) => (e.only ? e.out : 0)) };
+  const fresh = allMoney().filter((e) => !e.quiet && e.at > since), rows = fresh.filter((e) => !e.bank), sum = (f) => rows.reduce((a, e) => a + f(e), 0);
+  const d = { base, rows, keep: base ? base.keep : 0, in: sum((e) => (e.only ? 0 : e.in)), out: sum((e) => (e.only ? 0 : e.out)), add: sum((e) => (e.only ? e.in : 0)), take: sum((e) => (e.only ? e.out : 0)), bankIn: fresh.reduce((a, e) => a + (e.bank ? e.in : 0), 0) };
   d.due = d.keep + d.in - d.out + d.add - d.take;
   return d;
 }
@@ -80,5 +80,5 @@ export const gapText = (off) => (off == null ? '' : off === 0 ? '剛剛好' : of
 
 // 只動錢櫃的進出：放零錢、老闆收走、退現金給客人
 export const cashOp = (kind, amount, note, cat = '') => put('drawer', backend.newId(), { kind, amount, note, cat, date: ymd(), by: myName(), madeAt: Date.now(), createdAt: now() });
-// 這筆現金已經算進之前的日結了嗎？算過的話，作廢時錢要從現在的錢櫃拿
+// 這筆現金已經算進之前的交班了嗎？算過的話，作廢時錢要從現在的錢櫃拿
 export const counted = (at) => { const base = counts()[0]; return !!base && at <= base.at; };

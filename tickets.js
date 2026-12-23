@@ -1,8 +1,8 @@
 // tickets.js：維修單清單、開單、內頁
-import { Auto, BRANDS, BackBar, Chips, FLOW, Head, ISSUES, MODELS, Missing, Modal, ModelInput, NumberDialog, OPEN, Pane, PayBy, Row, S, SHOP_NAME, STATUS, Slip, WARRANTY, Who, ago, ask, back, backend, cleanPhone, customerOf, customerOps, cx, daysAgo, device, digits, dueOf, findByPhone, go, html, imeiLooksWrong, inc, money, moveOp, myName, nextNo, norm, now, okPhone, partMove, partsCost, put, replace, returnPartOps, save, searchTickets, set, showDate, showPhone, showTime, tail, takePartOps, toNum, toast, up, useMemo, useRef, useState, warrantyText } from './core.js?v=8';
-import { ScanButton } from './camera.js?v=8';
-import { NgDialog } from './ng.js?v=8';
-import { linkOps, refuseOps, toConfirm } from './cards.js?v=8';
+import { Auto, BRANDS, BackBar, Chips, FLOW, Head, ISSUES, MODELS, Missing, Modal, ModelInput, NumberDialog, OPEN, Pane, PayBy, Row, S, SHOP_NAME, STATUS, Slip, WARRANTY, Who, ago, ask, back, backend, cleanPhone, customerOf, customerOps, cx, daysAgo, device, digits, dueOf, findByPhone, go, html, imeiLooksWrong, inc, money, moveOp, myName, nextNo, norm, now, okPhone, partMove, partsCost, put, replace, returnPartOps, save, searchTickets, set, showDate, showPhone, showTime, tail, takePartOps, toNum, toast, up, useMemo, useRef, useState, warrantyText } from './core.js?v=9';
+import { ScanButton } from './camera.js?v=9';
+import { NgDialog } from './ng.js?v=9';
+import { linkOps, refuseOps, toConfirm } from './cards.js?v=9';
 
 // ═════════ 維修單 ═════════
 

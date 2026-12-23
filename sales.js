@@ -1,6 +1,6 @@
 // sales.js：賣配件
-import { BackBar, Head, Missing, Pane, PayBy, Row, S, Slip, Who, ask, backend, customerOf, customerOps, daysAgo, digits, html, inc, money, myName, norm, now, okPhone, partMove, put, replace, save, showDate, showPhone, showTime, toNum, up, useState } from './core.js?v=8';
-import { cashOp, counted } from './money.js?v=8';
+import { BackBar, Head, Missing, Pane, PayBy, Row, S, Slip, Who, ask, backend, customerOf, customerOps, daysAgo, digits, html, inc, money, myName, norm, now, okPhone, partMove, put, replace, save, showDate, showPhone, showTime, toNum, up, useState } from './core.js?v=9';
+import { cashOp, counted } from './money.js?v=9';
 
 export function saleOps(f) {
   const id = backend.newId();
@@ -63,7 +63,7 @@ function NewSale({ partId, customerId }) {
 function Sale({ x }) {
   const c = customerOf(x), cost = x.items.reduce((a, i) => a + i.qty * i.cost, 0);
   const cancel = async () => {
-    // 已經日結過的現金，退給客人的錢是從現在的錢櫃拿的
+    // 已經交班過的現金，退給客人的錢是從現在的錢櫃拿的
     const old = x.payBy !== 'bank' && counted(x.at || x.createdAt);
     const r = await ask({ title: '作廢這筆銷售？', body: '東西會加回庫存，報表和客人的紀錄也會拿掉。', ok: '作廢', red: true, check: old ? `從錢櫃退 ${money(x.total)} 現金給客人` : '' });
     if (!r) return;

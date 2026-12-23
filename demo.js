@@ -1,5 +1,5 @@
 // demo.js：示範模式（admin.html?demo）。全部是假資料，只存在這個瀏覽器，不會連到真的資料庫。
-const KEY = 'shiji-demo-4', INTAKE_KEY = 'shiji-demo-intakes';
+const KEY = 'shiji-demo-5', INTAKE_KEY = 'shiji-demo-intakes';
 const DAY = 864e5, STAFF = new URLSearchParams(location.search).has('staff'); // ?demo&staff：看店員登入後的樣子
 const at = (days, h = 14, m = 0) => { const d = new Date(Date.now() - days * DAY); d.setHours(h, m, 0, 0); return Math.min(d.getTime(), Date.now() - 6e4); };
 const ymd = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -94,18 +94,19 @@ function seed() {
   const Pay = (id, d, cat, amount, note, more = { pay: 'bank' }) => ({ id, date: ymd(at(d)), cat, amount, note, by: '店長', madeAt: at(d), createdAt: at(d), updatedAt: at(d), ...more });
   const expenses = [Pay('e3', 18, '房租', 18000, `${new Date(at(18)).getMonth() + 1} 月店租`), Pay('e4', 12, '水電', 2350, '電費')];
   const drawer = [Pay('d1', 0, '餐飲', 180, '便當飲料', { kind: 'out' }), Pay('d2', 2, '運費', 240, '寄件', { kind: 'out' }), Pay('d3', 6, '工具', 350, '螺絲起子', { kind: 'out' })];
-  // 每天打烊日結一次：錢櫃固定留 3000，其他收走
+  // 早班四點交、晚班九點半交。錢櫃固定留 3000，晚班交班時多的收走
+  const cash = [...tickets.flatMap((t) => [t.status === 'closed' && t.payBy !== 'bank' && [t.closedAt, t.paid], t.deposit && [t.createdAt, t.deposit], t.closedAt && t.extraCost && [t.closedAt, -t.extraCost]]),
+    ...sales.map((x) => [x.createdAt, x.total]), ...phones.map((h) => h.soldAt && h.payBy !== 'bank' && [h.soldAt, h.soldPrice]), ...drawer.map((x) => [x.madeAt, -x.amount])].filter(Boolean);
+  const bank = [...tickets.map((t) => t.status === 'closed' && t.payBy === 'bank' && [t.closedAt, t.paid]), ...phones.map((h) => h.soldAt && h.payBy === 'bank' && [h.soldAt, h.soldPrice])].filter(Boolean);
   const closes = [];
-  for (let d = 14, keep = 3000; d >= 1; d--) {
-    const day = ymd(at(d));
-    if (d === 9) continue; // 有一天忘了日結
-    const span = d === 8 ? [ymd(at(9)), day] : [day], on = (t) => t && span.includes(ymd(t));
-    const cash = tickets.reduce((a, t) => a + (t.status === 'closed' && on(t.closedAt) && t.payBy !== 'bank' ? t.paid : 0) + (t.deposit && on(t.createdAt) ? t.deposit : 0) - (on(t.closedAt) ? t.extraCost || 0 : 0), 0)
-      + sales.reduce((a, x) => a + (on(x.createdAt) ? x.total : 0), 0) + phones.reduce((a, h) => a + (h.soldPrice && on(h.soldAt) && h.payBy !== 'bank' ? h.soldPrice : 0) - (span.includes(h.inAt) && h.costBy !== 'bank' ? h.cost : 0), 0)
-      - purchases.reduce((a, x) => a + (on(x.paidAt) && x.payBy !== 'bank' ? x.total : 0), 0) - drawer.reduce((a, x) => a + (span.includes(x.date) ? x.amount : 0), 0);
-    const off = { 3: -50, 7: 20, 11: -100 }[d] || 0, due = keep + cash, count = due + off, t = at(d, 21, 30), who = d % 3 ? '小幫手' : '阿華', take = Math.max(0, count - 3000);
-    closes.push({ id: 'z' + d, kind: 'close', date: day, at: t, due, count, off, take, keep: count - take, who, by: '店長', mail: 'demo@example.com', note: off === -100 ? '找錯錢' : '', createdAt: t, updatedAt: t });
-    keep = count - take;
+  let keep = 3000, from = at(15, 21, 30);
+  for (let d = 14; d >= 1; d--) for (const [shift, h, m, who] of [['早班', 16, 0, '小幫手'], ['晚班', 21, 30, '阿華']]) {
+    if (d === 9) continue; // 有一天忘了交班
+    const t = at(d, h, m), mine = cash.filter((x) => x[0] > from && x[0] <= t), add = (list) => list.reduce((a, x) => a + x[1], 0);
+    const cashIn = add(mine.filter((x) => x[1] > 0)), cashOut = -add(mine.filter((x) => x[1] < 0)), off = { '3早班': -50, '7晚班': 20, '11晚班': -100 }[d + shift] || 0;
+    const due = keep + cashIn - cashOut, count = due + off, take = shift === '晚班' ? Math.max(0, count - 3000) : 0;
+    closes.push({ id: `z${d}${h}`, kind: 'close', shift, date: ymd(t), at: t, start: keep, cashIn, cashOut, added: 0, taken: 0, bankIn: add(bank.filter((x) => x[0] > from && x[0] <= t)), due, count, off, take, keep: count - take, who, by: '店長', mail: 'demo@example.com', note: off === -100 ? '找錯錢' : '', createdAt: t, updatedAt: t });
+    keep = count - take; from = t;
   }
   return { customers, parts, tickets, phones, vendors, purchases, sales, returns, moves, expenses, drawer, closes, cards: [], staff: [{ id: 'staff@example.com', name: '小幫手' }, { id: 'n-demo', name: '阿華' }], shop: { tel: '', line: '', ig: 'timetide_3c', addr: '', hours: '' } };
 }
