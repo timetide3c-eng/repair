@@ -1,15 +1,15 @@
 // admin.js：登入、版面、開始同步資料
-import { AskBox, DEMO, ModelLists, Nav, READY, S, ToastBox, backend, cx, hooks, html, render, set, setBackend, toast, useState, useStore } from './core.js?v=3';
-import { Tickets } from './tickets.js?v=3';
-import { Parts } from './stock.js?v=3';
-import { Purchases, Vendors } from './purchases.js?v=3';
-import { Ledger, Returns } from './ng.js?v=3';
-import { Sales } from './sales.js?v=3';
-import { Phones } from './phones.js?v=3';
-import { Customers } from './customers.js?v=3';
-import { autoLink, refreshCards } from './cards.js?v=3';
-import { Report } from './report.js?v=3';
-import { PrintCard, Settings } from './settings.js?v=3';
+import { AskBox, DEMO, ModelLists, Nav, READY, S, ToastBox, backend, cx, hooks, html, render, set, setBackend, toast, useState, useStore } from './core.js?v=4';
+import { Tickets } from './tickets.js?v=4';
+import { Parts } from './stock.js?v=4';
+import { Purchases, Vendors } from './purchases.js?v=4';
+import { Ledger, Returns } from './ng.js?v=4';
+import { Sales } from './sales.js?v=4';
+import { Phones } from './phones.js?v=4';
+import { Customers } from './customers.js?v=4';
+import { autoLink, refreshCards, toConfirm } from './cards.js?v=4';
+import { Report } from './report.js?v=4';
+import { PrintCard, Settings } from './settings.js?v=4';
 
 // ═════════ 進門 ═════════
 
@@ -40,7 +40,7 @@ function App() {
   const Page = { t: Tickets, p: Parts, k: Sales, i: Purchases, n: Returns, v: Vendors, l: Ledger, h: Phones, c: Customers, r: role === 'owner' ? Report : Settings, s: Settings }[r.tab];
   const wide = 'lrs'.includes(r.tab);
   const strip = S.stuck ? html`<p class="strip" role="status">沒有網路，${S.waiting} 筆修改會在連上後自動存</p>` : DEMO ? html`<p class="strip">示範版，都是假資料，隨便點沒關係</p>` : null;
-  return html`${strip}<div class=${cx('shell', r.id && !wide && 'open', strip && 'has-strip')}><${Nav} tab=${r.tab} />
+  return html`${strip}<div class=${cx('shell', r.id && !wide && 'open', strip && 'has-strip')}><${Nav} tab=${r.tab} asks=${loading ? 0 : toConfirm().length} />
     ${loading ? html`<section class="list wide-page"><p class="boot">${S.error || '讀取資料中…'}</p></section>` : html`<${Page} id=${wide ? '' : r.id} q=${r.q} />`}</div>
     <${ModelLists} /><datalist id="vendors">${(S.vendors || []).map((v) => html`<option key=${v.id} value=${v.name} />`)}</datalist><${AskBox} /><${ToastBox} />`;
 }
@@ -75,16 +75,18 @@ if (!DEMO && /Line\//.test(navigator.userAgent) && !location.search.includes('op
 
 hooks.saved = () => refreshCards();
 
-const { createBackend } = await (DEMO ? import('./demo.js?v=3') : import('./data.js?v=3'));
+const { createBackend } = await (DEMO ? import('./demo.js?v=4') : import('./data.js?v=4'));
 if (READY) {
   setBackend(createBackend());
   backend.onUser(async (user) => {
-    if (!user) return set({ user: null, role: undefined });
+    // 在別的分頁登出、帳號被移除時，也要把這台裝置上的客戶資料清掉
+    if (!user) return localStorage.getItem('shiji-role') ? backend.signOut() : set({ user: null, role: undefined });
     const cached = backend.cachedRole(user);
     set({ user, role: cached || undefined });
     if (cached) startWatching();
     try {
       const role = await backend.access(user);
+      if (!role && cached) return backend.signOut();
       set({ role });
       if (role) startWatching();
     } catch { if (!cached) set({ error: '連不上網路，連上後重新整理這一頁。' }); }

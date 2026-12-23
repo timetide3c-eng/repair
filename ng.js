@@ -1,6 +1,6 @@
 // ng.js：NG 待退、進出紀錄（進銷存）
-import { Auto, BackBar, Chips, Head, MOVE, Missing, Modal, NumberDialog, Pane, Row, S, SHOP_NAME, Slip, ago, ask, back, backend, cx, daysAgo, digits, go, html, inc, money, myName, norm, now, partMove, put, save, showDate, showTime, toNum, up, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=3';
-import { copy } from './tickets.js?v=3';
+import { Auto, BackBar, Chips, Head, MOVE, Missing, Modal, NumberDialog, Pane, Row, S, SHOP_NAME, Slip, ago, ask, back, backend, cx, daysAgo, digits, go, html, inc, money, myName, norm, now, partMove, put, save, showDate, showTime, toNum, up, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=4';
+import { copy } from './tickets.js?v=4';
 
 // 標 NG：從庫存移出來，進「待退」；從維修單標的，料已經領走了，所以庫存不再扣
 export function ngOps(p, { qty, vendor, reason, ticket }) {

@@ -1,7 +1,7 @@
 // report.js：財務報表（日報、週報、月報）和雜支。只有老闆的帳號會載入雜支、看得到這一頁。
-import { Chips, Head, Modal, OPEN, Row, S, backend, csv, customerOf, cx, device, digits, dueOf, html, midnight, money, myName, now, partsCost, put, save, showDate, showTime, toNum, up, useMemo, useState, vendorName, ymd } from './core.js?v=3';
-import { saleName } from './sales.js?v=3';
-import { phoneName } from './phones.js?v=3';
+import { Chips, Head, Modal, OPEN, Row, S, backend, csv, customerOf, cx, device, digits, dueOf, html, midnight, money, myName, now, partsCost, put, save, showDate, showTime, toNum, up, useMemo, useState, vendorName, ymd } from './core.js?v=4';
+import { saleName } from './sales.js?v=4';
+import { phoneName } from './phones.js?v=4';
 
 const at = (y, m, d) => new Date(y, m, d).getTime();
 export function periodOf(kind, day) {
@@ -18,6 +18,7 @@ export function shift(kind, day, n) {
 const WD = '日一二三四五六';
 const labelOf = (kind, { from, to }) => (kind === 'day' ? `${showDate(from)}（${WD[new Date(from).getDay()]}）` : kind === 'week' ? `${showDate(from)} 到 ${showDate(to - 1)}` : `${new Date(from).getFullYear()} 年 ${new Date(from).getMonth() + 1} 月`);
 const total = (list, f) => list.reduce((a, x) => a + (f(x) || 0), 0);
+const short = (x) => Math.max(0, x.qty * (x.cost || 0) - (x.refund || 0)); // 廠商只退一部分，差額是虧的
 const dayMs = (e) => new Date(e.date + 'T12:00').getTime();
 
 // 一段期間的所有數字。
@@ -33,7 +34,7 @@ export function tally(from, to) {
     fixed, phones, sales, misc, scrap, refunds, buys, owed, gotPhones, deposits,
     repair: total(fixed, (t) => t.price), phone: total(phones, (h) => h.soldPrice), goods: total(sales, (x) => x.total),
     partCost: total(fixed, partsCost), extra: total(fixed, (t) => t.extraCost), phoneCost: total(phones, (h) => h.cost),
-    goodsCost: total(sales, (x) => total(x.items, (i) => i.qty * i.cost)), loss: total(scrap, (x) => x.qty * x.cost), spend: total(misc, (e) => e.amount),
+    goodsCost: total(sales, (x) => total(x.items, (i) => i.qty * i.cost)), loss: total(scrap, (x) => x.qty * x.cost) + total(refunds, short), spend: total(misc, (e) => e.amount),
     inTail: total(fixed, (t) => t.paid ?? dueOf(t)), inDeposit: total(deposits, (t) => t.deposit), inRefund: total(refunds, (x) => x.refund),
     outBuy: total(buys, (x) => x.total), outPhone: total(gotPhones, (h) => h.cost),
   };
@@ -51,6 +52,7 @@ function entries(r) {
   for (const h of r.phones) out.push({ t: h.soldAt, kind: '賣手機', what: phoneName(h), who: customerOf(h).name, in: h.soldPrice || 0, cost: h.cost || 0, href: '#/h/' + h.id });
   for (const x of r.sales) out.push({ t: x.createdAt, kind: '賣配件', what: saleName(x), who: customerOf(x).name, in: x.total, cost: total(x.items, (i) => i.qty * i.cost), href: '#/k/' + x.id });
   for (const x of r.scrap) out.push({ t: x.doneAt, kind: 'NG 報廢', what: x.name, who: vendorName(x), in: 0, cost: x.qty * x.cost, href: '#/n/' + x.id });
+  for (const x of r.refunds) if (short(x)) out.push({ t: x.doneAt, kind: 'NG 退款差額', what: x.name, who: vendorName(x), in: 0, cost: short(x), href: '#/n/' + x.id });
   for (const e of r.misc) out.push({ t: dayMs(e), kind: e.cat, what: e.note, who: '', in: 0, cost: e.amount, misc: e });
   return out.sort((a, b) => b.t - a.t);
 }
@@ -74,7 +76,7 @@ export function Report() {
         <div class="sec"><h3>賺多少</h3>
           <${Line} name="維修" n=${r.fixed.length ? `${r.fixed.length} 張` : ''} v=${r.repair} /><${Line} name="賣手機" n=${r.phones.length ? `${r.phones.length} 支` : ''} v=${r.phone} /><${Line} name="賣配件" n=${r.sales.length ? `${r.sales.length} 筆` : ''} v=${r.goods} />
           <${Line} strong name="營業額" v=${r.revenue} />
-          <${Line} minus name="維修料件" v=${r.partCost} /><${Line} minus name="外購料和其他" v=${r.extra} /><${Line} minus name="手機進價" v=${r.phoneCost} /><${Line} minus name="配件進價" v=${r.goodsCost} /><${Line} minus name="NG 報廢" v=${r.loss} />
+          <${Line} minus name="維修料件" v=${r.partCost} /><${Line} minus name="外購料和其他" v=${r.extra} /><${Line} minus name="手機進價" v=${r.phoneCost} /><${Line} minus name="配件進價" v=${r.goodsCost} /><${Line} minus name="NG 損失" v=${r.loss} />
           <${Line} strong name="毛利" v=${r.gross} />
           <${Line} minus name="雜支" n=${r.misc.length ? `${r.misc.length} 筆` : ''} v=${r.spend} />
           <${Line} strong name="淨利" v=${r.net} /></div></div>
@@ -87,7 +89,7 @@ export function Report() {
           <${Line} strong name=${r.in - r.out >= 0 ? '多出來' : '少掉'} v=${Math.abs(r.in - r.out)} />
           <p class="fine" style="padding-top:8px">進貨當天付的錢算在這裡，料用掉或賣掉那天才算成本，所以跟上面的淨利不會一樣。${r.owed.length ? `這段期間還有 ${r.owed.length} 張進貨單沒付，${money(total(r.owed, (x) => x.total))}。` : ''}</p></div></div>
       <div class="sheet"><div class="sec"><h3>明細${list.length > 0 && html`<button class="btn small line" onClick=${exportIt}>匯出</button>`}</h3>
-          ${list.slice(0, max).map((e, i) => html`<div class="entry" key=${i}><span class="n">${kind === 'day' ? (e.misc ? '' : showTime(e.t).split(' ')[1]) : showDate(e.t)}</span><div><p>${e.href ? html`<a href=${e.href}>${e.what}</a>` : html`<button class="plain" onClick=${() => setDlg(e.misc)}>${e.what || e.kind}</button>`}</p><p class="l2">${[e.kind, e.who].filter(Boolean).join('，')}</p></div><b class=${cx('n', e.in - e.cost < 0 && 'alert')}>${e.in ? money(e.in) : '-' + money(e.cost)}</b></div>`)}
+          ${list.slice(0, max).map((e, i) => html`<div class="entry" key=${i}><span class="n">${kind === 'day' ? (e.misc ? '' : showTime(e.t).split(' ')[1]) : showDate(e.t)}</span><div><p>${e.href ? html`<a href=${e.href}>${e.what}</a>` : html`<button class="plain" onClick=${() => setDlg(e.misc)}>${e.what || e.kind}</button>`}</p><p class="l2">${[e.kind, e.who].filter(Boolean).join('，')}</p></div><b class=${cx('n', e.in - e.cost < 0 && 'alert')}>${e.in || !e.cost ? money(e.in) : '-' + money(e.cost)}</b></div>`)}
           ${list.length > max && html`<button class="btn line more" style="margin-bottom:14px" onClick=${() => setMax(max + 100)}>再看 ${Math.min(100, list.length - max)} 筆</button>`}
           ${list.length === 0 && html`<p class="fine">這段期間還沒有收入或支出。</p>`}</div></div>
     </div>

@@ -2,7 +2,7 @@ rules_version = '2';
 
 // 拾機維修系統的資料庫規則
 //   老闆：讀寫全部，並且可以新增員工
-//   員工：讀寫全部，但看不到雜支，也不能新增員工
+//   員工：讀寫全部，但看不到雜支、不能新增員工，也不能把資料整筆刪掉
 //   客人（沒登入）：只能「送出」一張維修單，看不到、改不了任何資料
 //   客人（登入 Google）：可以申請連結自己的電話；店家確認後，只看得到自己那一張紀錄
 // 這份放在公開的 GitHub，所以老闆的信箱用 OWNER_EMAIL 代替；
@@ -41,7 +41,7 @@ service cloud.firestore {
         && honestAccount(d)
         && d.keys().hasAll(['name', 'phone', 'line', 'brand', 'model', 'issues', 'desc', 'createdAt'])
         && text(d, 'name', 30) && d.name.size() > 0
-        && text(d, 'phone', 10) && d.phone.matches('^0[0-9]{8,9}$')
+        && text(d, 'phone', 10) && d.phone.matches('^(09[0-9]{8}|0[1-8][0-9]{7,8})$')
         && text(d, 'line', 40)
         && text(d, 'brand', 20)
         && text(d, 'model', 40)
@@ -54,14 +54,14 @@ service cloud.firestore {
       return d.keys().hasOnly(['name', 'phone', 'email', 'status', 'createdAt'])
         && d.keys().hasAll(['name', 'phone', 'email', 'status', 'createdAt'])
         && text(d, 'name', 40)
-        && text(d, 'phone', 10) && d.phone.matches('^0[0-9]{8,9}$')
+        && text(d, 'phone', 10) && d.phone.matches('^(09[0-9]{8}|0[1-8][0-9]{7,8})$')
         && d.email == request.auth.token.email
         && d.status == 'wait'
         && d.createdAt == request.time;
     }
 
     match /intakes/{id} {
-      allow create: if validIntake(request.resource.data);
+      allow create: if id.matches('^[A-Za-z0-9]{20}$') && validIntake(request.resource.data);
       allow read, update, delete: if isStaff();
     }
 
@@ -77,15 +77,16 @@ service cloud.firestore {
       allow read, write: if isStaff();
     }
 
-    match /tickets/{id}   { allow read, write: if isStaff(); }
-    match /sales/{id}     { allow read, write: if isStaff(); }
-    match /customers/{id} { allow read, write: if isStaff(); }
-    match /phones/{id}    { allow read, write: if isStaff(); }
-    match /parts/{id}     { allow read, write: if isStaff(); }
-    match /vendors/{id}   { allow read, write: if isStaff(); }
-    match /purchases/{id} { allow read, write: if isStaff(); }
-    match /photos/{id}    { allow read, write: if isStaff(); }
-    match /returns/{id}   { allow read, write: if isStaff(); }
+    // 後台的「刪除」只是標記起來；真的把資料整筆抹掉只有老闆的帳號可以
+    match /tickets/{id}   { allow read, create, update: if isStaff(); allow delete: if isOwner(); }
+    match /sales/{id}     { allow read, create, update: if isStaff(); allow delete: if isOwner(); }
+    match /customers/{id} { allow read, create, update: if isStaff(); allow delete: if isOwner(); }
+    match /phones/{id}    { allow read, create, update: if isStaff(); allow delete: if isOwner(); }
+    match /parts/{id}     { allow read, create, update: if isStaff(); allow delete: if isOwner(); }
+    match /vendors/{id}   { allow read, create, update: if isStaff(); allow delete: if isOwner(); }
+    match /purchases/{id} { allow read, create, update: if isStaff(); allow delete: if isOwner(); }
+    match /photos/{id}    { allow read, create, update: if isStaff(); allow delete: if isOwner(); }
+    match /returns/{id}   { allow read, create, update: if isStaff(); allow delete: if isOwner(); }
 
     // 進銷存紀錄只能新增，不能改、不能刪
     match /moves/{id}     { allow read, create: if isStaff(); }

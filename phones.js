@@ -1,5 +1,5 @@
 // phones.js：手機庫存
-import { Auto, BRANDS, BackBar, Chips, Head, KINDS, MODELS, Missing, Modal, ModelInput, Pane, Row, S, STORAGE, Slip, WARRANTY, Who, ask, backend, customerOf, customerOps, cx, daysAgo, device, digits, go, html, imeiLooksWrong, money, norm, now, put, replace, save, showDate, showPhone, toNum, up, useState, warrantyText, ymd } from './core.js?v=3';
+import { Auto, BRANDS, BackBar, Chips, Head, KINDS, MODELS, Missing, Modal, ModelInput, Pane, Row, S, STORAGE, Slip, WARRANTY, Who, ask, backend, customerOf, customerOps, cx, daysAgo, device, digits, go, html, imeiLooksWrong, money, norm, now, okPhone, put, replace, save, showDate, showPhone, toNum, up, useState, warrantyText, ymd } from './core.js?v=4';
 
 // ═════════ 手機庫存 ═════════
 
@@ -20,7 +20,7 @@ export function Phones({ id, q }) {
   return html`<section class="list">
     <${Head} title="手機庫存" kw=${kw} setKw=${setKw} hint="型號、顏色、IMEI、買家" tab=${tab} setTab=${(t) => { setTab(t); setMax(60); }}
       action=${html`<a class="btn" href="#/h/new">新增手機</a>`} tabs=${[['stock', '在庫', num('stock')], ['hold', '保留中', num('hold')], ['sold', '已售出', num('sold')]]} />
-    ${instock.length > 0 && html`<p class="sum"><span><b>${instock.length}</b> 支</span><span>成本 <b>${money(instock.reduce((a, h) => a + (h.cost || 0), 0))}</b></span><span>標價 <b>${money(instock.reduce((a, h) => a + (h.price || 0), 0))}</b></span></p>`}
+    ${instock.length > 0 && html`<p class="sum"><span><b>${instock.length}</b> 支</span>${instock.some((h) => h.cost) && html`<span>成本 <b>${money(instock.reduce((a, h) => a + (h.cost || 0), 0))}</b></span>`}<span>標價 <b>${money(instock.reduce((a, h) => a + (h.price || 0), 0))}</b></span>${instock.some((h) => !h.cost) && html`<span>${instock.filter((h) => !h.cost).length} 支沒填進價</span>`}</p>`}
     <div class="slips" style=${instock.length ? '' : 'margin-top:12px'}>${rows.slice(0, max).map((h) => html`<${Slip} key=${h.id} href=${'#/h/' + h.id} on=${h.id === id} tint=${PHONE_TINT[h.status]} zh=${h.battery == null || h.kind === '全新'} stub=${h.kind === '全新' ? '全新' : h.battery != null ? h.battery + '%' : h.kind || '二手'} sub=${h.kind === '全新' || h.battery == null ? '' : '電池'}
       title=${phoneName(h)} right=${money(h.status === 'sold' ? h.soldPrice : h.price)}>
       <span class="l2">${[h.color, h.kind !== '全新' && h.battery != null && h.kind, h.cost != null && `進價 ${money(h.cost)}`].filter(Boolean).join('，')}</span>
@@ -106,7 +106,7 @@ export function SellPhone({ h, onClose }) {
   const [price, setPrice] = useState(String(h.price ?? ''));
   const [days, setDays] = useState(h.kind === '全新' ? 365 : h.kind === '零件機' ? 0 : 90);
   const [f, setF] = useState({ phone: '', name: '', line: '', customerId: '' });
-  const n = toNum(price), badPhone = f.phone && f.phone.length < 9;
+  const n = toNum(price), badPhone = f.phone && !okPhone(f.phone);
   const done = () => {
     onClose();
     const who = f.phone || f.name.trim() ? customerOps({ ...f, name: f.name.trim() }) : { id: '', ops: [] };

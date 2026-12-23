@@ -1,9 +1,9 @@
 // customers.js：客戶與紀錄
-import { Auto, BackBar, FORM_URL, Head, Missing, OPEN, Pane, Row, S, SHOP_NAME, STATUS, Slip, ask, cleanPhone, cx, device, findByPhone, go, html, money, norm, save, showDate, showPhone, tail, toast, up, useMemo, useState, warrantyText } from './core.js?v=3';
-import { copy } from './tickets.js?v=3';
-import { saleName } from './sales.js?v=3';
-import { phoneName } from './phones.js?v=3';
-import { unlinkOps } from './cards.js?v=3';
+import { Auto, BackBar, FORM_URL, Head, Missing, OPEN, Pane, Row, S, SHOP_NAME, STATUS, Slip, ask, cleanPhone, cx, device, findByPhone, go, html, money, norm, okPhone, save, showDate, showPhone, tail, toast, up, useMemo, useState, warrantyText } from './core.js?v=4';
+import { copy } from './tickets.js?v=4';
+import { saleName } from './sales.js?v=4';
+import { phoneName } from './phones.js?v=4';
+import { unlinkOps } from './cards.js?v=4';
 
 // ═════════ 客戶與維修紀錄 ═════════
 
@@ -57,7 +57,7 @@ export function Customer({ c }) {
       <div class="top" data-tint="blue"><div class="top-row"><span class=${cx('big', !c.phone && 'zh')}>${tail(c.phone) || '沒留電話'}</span><div class="who"><h2>${c.name || '沒留姓名'}</h2><p>${c.phone && html`<a class="n" href=${'tel:' + c.phone}>${showPhone(c.phone)}</a>`}</p></div></div></div>
       <div class="sec"><div class="acts" style="padding-bottom:12px"><a class="btn" href=${'#/t/new?c=' + c.id}>幫他開維修單</a><a class="btn line" href=${'#/k/new?c=' + c.id}>賣配件</a>${c.phone && html`<a class="btn line" href=${'tel:' + c.phone}>打電話</a>`}</div>
         <${Row} label="姓名"><${Auto} value=${c.name} maxlength="30" onSave=${(name) => edit({ name })} /></${Row}>
-        <${Row} label="電話"><${Auto} class="n" type="tel" inputmode="numeric" clean=${cleanPhone} value=${c.phone} maxlength="16" onSave=${(phone) => { const same = findByPhone(phone); if (same && same.id !== c.id) return toast(`這支電話已經是「${same.name}」的了`, { bad: true }); edit({ phone }); }} /></${Row}>
+        <${Row} label="電話"><${Auto} class="n" type="tel" inputmode="numeric" clean=${cleanPhone} value=${c.phone} maxlength="16" onSave=${(phone) => { const same = findByPhone(phone), wrong = phone && !okPhone(phone); if (wrong || (same && same.id !== c.id)) { toast(wrong ? '電話好像不對，沒有存' : `這支電話已經是「${same.name || '另一位客人'}」的了`, { bad: true }); return false; } edit({ phone }); }} /></${Row}>
         <${Row} label="LINE"><${Auto} value=${c.line} maxlength="40" placeholder="選填" onSave=${(line) => edit({ line })} /></${Row}>
         <${Row} label="備註"><${Auto} area value=${c.note} maxlength="500" placeholder="例：習慣用 LINE 聯絡" onSave=${(note) => edit({ note })} /></${Row}>
         <${Row} group label="登入帳號">${(c.accounts || []).map((a) => html`<div class="who-row flat" key=${a.uid}><p>${a.email}${!a.ok && html`<small class="muted">　還沒確認是本人</small>`}</p><button class="plain" onClick=${async () => { if (await ask({ title: '解除連結？', body: `${a.email} 會看不到這位客人的紀錄。`, ok: '解除', red: true })) save(unlinkOps(c, a.uid), '已解除連結'); }}>解除</button></div>`)}${!(c.accounts || []).length && html`<p class="static muted">還沒連結。<button class="plain" style="padding:0" onClick=${() => copy(`${c.name || ''}您好，用 Google 登入就能看您在${SHOP_NAME}的維修和購買紀錄：

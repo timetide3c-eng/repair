@@ -38,7 +38,7 @@ function seed() {
   const T = (id, d, n, status, customerId, brand, model, issues, desc, more = {}) => {
     const c = customers.find((x) => x.id === customerId);
     const createdAt = at(d, 11 + (n * 2) % 8, (n * 17) % 60);
-    return { id, no: no(createdAt, n), status, customerId, name: c.name, phone: c.phone, brand, model, color: '', imei: '', issues, desc, parts: [], price: null, deposit: null, extraCost: null, warrantyDays: 180, passcode: '', note: '', log: [{ s: 'check', t: createdAt, by: '阿昭' }], createdAt, updatedAt: createdAt, from: 'shop', ...more };
+    return { id, no: no(createdAt, n), status, customerId, name: c.name, phone: c.phone, brand, model, color: '', imei: '', issues, desc, parts: [], price: null, deposit: null, extraCost: null, warrantyDays: 180, passcode: '', note: '', log: [{ s: 'check', t: createdAt, by: '店長' }], createdAt, updatedAt: createdAt, from: 'shop', ...more };
   };
   const use = (pid, qty = 1) => { const p = parts.find((x) => x.id === pid); return { id: pid, name: p.name, cost: p.cost, qty }; };
   const tickets = [
@@ -67,21 +67,21 @@ function seed() {
     P('h7', 'iPhone', 'iPhone X', '64GB', '太空灰', '零件機', null, '', 600, 1000, 60, { note: '螢幕好、主機板壞' }),
   ];
   const vendors = [['v1', '示範電子零件行', '02-0000-0000', 'demo_parts', 'NG 七天內換'], ['v2', '示範配件批發', '', '', '月底結帳']].map(([id, name, phone, line, note]) => ({ id, name, phone, line, note, createdAt: at(120), updatedAt: at(120) }));
-  const Buy = (id, d, vendorId, no, items, paid) => { const t = at(d, 12); return { id, vendorId, vendor: '', no, date: ymd(t), at: t, items: items.map(([pid, qty]) => { const x = parts.find((y) => y.id === pid); return { partId: pid, name: x.name, qty, cost: x.cost }; }), total: items.reduce((a, [pid, qty]) => a + qty * parts.find((y) => y.id === pid).cost, 0), paidAt: paid ? t : null, photo: false, note: '', by: '阿昭', createdAt: t, updatedAt: t }; };
+  const Buy = (id, d, vendorId, no, items, paid) => { const t = at(d, 12); return { id, vendorId, vendor: '', no, date: ymd(t), at: t, items: items.map(([pid, qty]) => { const x = parts.find((y) => y.id === pid); return { partId: pid, name: x.name, qty, cost: x.cost }; }), total: items.reduce((a, [pid, qty]) => a + qty * parts.find((y) => y.id === pid).cost, 0), paidAt: paid ? t : null, photo: false, note: '', by: '店長', createdAt: t, updatedAt: t }; };
   const purchases = [Buy('b1', 1, 'v1', 'DM43333', [['p2', 1], ['p8', 2], ['p12', 5]], false), Buy('b2', 6, 'v1', 'DM43190', [['p3', 2], ['p13', 1]], true), Buy('b3', 15, 'v2', 'A-1208', [['p15', 20], ['p17', 10], ['p18', 5]], true)];
-  const Sell = (id, d, h, customerId, items) => { const t = at(d, h, 20); const list = items.map(([pid, qty]) => { const x = parts.find((y) => y.id === pid); return { partId: pid, name: x.name, qty, price: x.price, cost: x.cost }; }); return { id, customerId, items: list, total: list.reduce((a, i) => a + i.qty * i.price, 0), by: '阿昭', createdAt: t, updatedAt: t }; };
+  const Sell = (id, d, h, customerId, items) => { const t = at(d, h, 20); const list = items.map(([pid, qty]) => { const x = parts.find((y) => y.id === pid); return { partId: pid, name: x.name, qty, price: x.price, cost: x.cost }; }); return { id, customerId, items: list, total: list.reduce((a, i) => a + i.qty * i.price, 0), by: '店長', createdAt: t, updatedAt: t }; };
   const sales = [Sell('s1', 0, 11, 'c1', [['p15', 1]]), Sell('s2', 1, 15, '', [['p17', 1], ['p18', 1]]), Sell('s3', 3, 18, 'c2', [['p19', 1]]), Sell('s4', 9, 13, '', [['p15', 2]]), Sell('s5', 23, 16, 'c1', [['p17', 1]])];
   const returns = [
-    { id: 'n1', partId: 'p3', name: 'iPhone 14 螢幕（副廠 OLED）', qty: 1, cost: 1500, vendorId: 'v1', vendor: '', reason: '觸控失靈', status: 'wait', ticketId: '', ticketNo: '', by: '阿昭', createdAt: at(5), updatedAt: at(5) },
-    { id: 'n2', partId: 'p8', name: 'iPhone 13 電池', qty: 2, cost: 360, vendorId: 'v1', vendor: '', reason: '電量異常', status: 'wait', ticketId: '', ticketNo: '', by: '阿昭', createdAt: at(1), updatedAt: at(1) },
-    { id: 'n3', partId: 'p6', name: 'iPhone 11 電池', qty: 1, cost: 280, vendorId: 'v1', vendor: '', reason: '裝不上', status: 'swap', doneAt: at(8), ticketId: '', ticketNo: '', by: '阿昭', createdAt: at(14), updatedAt: at(8) }];
+    { id: 'n1', partId: 'p3', name: 'iPhone 14 螢幕（副廠 OLED）', qty: 1, cost: 1500, vendorId: 'v1', vendor: '', reason: '觸控失靈', status: 'wait', ticketId: '', ticketNo: '', by: '店長', createdAt: at(5), updatedAt: at(5) },
+    { id: 'n2', partId: 'p8', name: 'iPhone 13 電池', qty: 2, cost: 360, vendorId: 'v1', vendor: '', reason: '電量異常', status: 'wait', ticketId: '', ticketNo: '', by: '店長', createdAt: at(1), updatedAt: at(1) },
+    { id: 'n3', partId: 'p6', name: 'iPhone 11 電池', qty: 1, cost: 280, vendorId: 'v1', vendor: '', reason: '裝不上', status: 'swap', doneAt: at(8), ticketId: '', ticketNo: '', by: '店長', createdAt: at(14), updatedAt: at(8) }];
   const moves = [];
-  const log = (partId, t, x) => moves.push({ id: 'm' + moves.length, partId, name: parts.find((y) => y.id === partId).name, by: '阿昭', at: t, updatedAt: t, ...x });
+  const log = (partId, t, x) => moves.push({ id: 'm' + moves.length, partId, name: parts.find((y) => y.id === partId).name, by: '店長', at: t, updatedAt: t, ...x });
   for (const b of purchases) for (const i of b.items) log(i.partId, b.at, { kind: 'in', delta: i.qty, cost: i.cost, vendor: vendors.find((v) => v.id === b.vendorId).name, purchaseId: b.id });
   for (const t of tickets) for (const x of t.parts) log(x.id, t.createdAt + 36e5, { kind: 'use', delta: -x.qty, ticketId: t.id, ticketNo: t.no });
   for (const x of sales) for (const i of x.items) log(i.partId, x.createdAt, { kind: 'sale', delta: -i.qty, saleId: x.id });
   for (const r of returns) log(r.partId, r.createdAt, { kind: 'ng', delta: -r.qty, vendor: '示範電子零件行', reason: r.reason, returnId: r.id });
-  const Pay = (id, d, cat, amount, note) => ({ id, date: ymd(at(d)), cat, amount, note, by: '阿昭', createdAt: at(d), updatedAt: at(d) });
+  const Pay = (id, d, cat, amount, note) => ({ id, date: ymd(at(d)), cat, amount, note, by: '店長', createdAt: at(d), updatedAt: at(d) });
   const expenses = [Pay('e1', 0, '餐飲', 180, '便當飲料'), Pay('e2', 2, '運費', 240, '寄件'), Pay('e3', 18, '房租', 18000, '12 月店租'), Pay('e4', 12, '水電', 2350, '電費')];
   return { customers, parts, tickets, phones, vendors, purchases, sales, returns, moves, expenses, cards: [], staff: [{ id: 'staff@example.com', name: '小幫手' }], shop: { tel: '', line: '', ig: 'timetide_3c', addr: '', hours: '' } };
 }
@@ -109,7 +109,7 @@ export function createBackend() {
 
   return {
     demo: true,
-    onUser(cb) { setTimeout(() => cb({ uid: 'demo', email: 'demo@example.com', displayName: '阿昭' }), 0); return () => {}; },
+    onUser(cb) { setTimeout(() => cb({ uid: 'demo', email: 'demo@example.com', displayName: '店長' }), 0); return () => {}; },
     signIn: async () => {},
     async signOut() { try { localStorage.removeItem(KEY); localStorage.removeItem(INTAKE_KEY); } catch {} location.reload(); },
     cachedRole: () => 'owner',

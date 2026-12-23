@@ -1,5 +1,5 @@
 // sales.js：賣配件
-import { BackBar, Head, Missing, Pane, Row, S, Slip, Who, ask, backend, customerOf, customerOps, daysAgo, digits, html, inc, money, myName, norm, now, partMove, put, replace, save, showDate, showPhone, showTime, toNum, up, useState } from './core.js?v=3';
+import { BackBar, Head, Missing, Pane, Row, S, Slip, Who, ask, backend, customerOf, customerOps, daysAgo, digits, html, inc, money, myName, norm, now, okPhone, partMove, put, replace, save, showDate, showPhone, showTime, toNum, up, useState } from './core.js?v=4';
 
 export function saleOps(f) {
   const id = backend.newId();
@@ -41,7 +41,7 @@ function NewSale({ partId, customerId }) {
   const submit = () => {
     if (!items.length) return setErr('先選要賣的東西');
     if (items.some((x) => x.price == null)) return setErr('有品項沒填價錢');
-    if (f.phone && f.phone.length < 9) return setErr('電話好像少打了幾碼');
+    if (f.phone && !okPhone(f.phone)) return setErr('電話好像不對，看一下有沒有少打');
     const made = saleOps({ ...f, items });
     save(made.ops, `已結帳 ${money(total)}`);
     replace('k/' + made.id);

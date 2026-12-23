@@ -1,7 +1,7 @@
 // stock.js：料件庫存
-import { Auto, BackBar, Chips, Head, Missing, Modal, NumberDialog, PART_CATS, Pane, Row, S, Slip, ask, backend, digits, go, guessCat, html, money, norm, now, partMove, put, replace, save, showTime, toNum, toast, up, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=3';
-import { SnapButton, purchaseOps } from './purchases.js?v=3';
-import { MoveText, NgDialog } from './ng.js?v=3';
+import { Auto, BackBar, Chips, Head, Missing, Modal, NumberDialog, PART_CATS, Pane, Row, S, Slip, ask, backend, digits, go, guessCat, html, money, norm, now, partMove, put, replace, save, showTime, toNum, toast, up, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=4';
+import { SnapButton, purchaseOps } from './purchases.js?v=4';
+import { MoveText, NgDialog } from './ng.js?v=4';
 
 // ═════════ 料件庫存 ═════════
 
@@ -38,13 +38,13 @@ export function Parts({ id }) {
 
 export const newPartOps = (f) => {
   const id = backend.newId(), qty = f.qty || 0, v = vendorOps(f.vendor);
-  const ops = [...v.ops, put('parts', id, { name: f.name, cat: f.cat || guessCat(f.name), fit: f.fit || '', qty, min: f.min ?? 1, cost: f.cost ?? null, price: f.price ?? null, place: f.place || '', vendorId: v.id, vendor: v.name, note: '', createdAt: now() })];
+  const ops = [...v.ops, put('parts', id, { name: f.name, cat: f.cat || guessCat(f.name), fit: f.fit || '', qty, min: f.min ?? 0, cost: f.cost ?? null, price: f.price ?? null, place: f.place || '', vendorId: v.id, vendor: v.name, note: '', createdAt: now() })];
   if (qty) ops.push(partMove(id, { name: f.name, kind: 'first', delta: qty, cost: f.cost ?? null }));
   return { id, ops };
 };
 
 export function NewPart() {
-  const [f, setF] = useState({ name: '', cat: '', fit: '', qty: '', min: '1', cost: '', price: '', place: '', vendor: '' });
+  const [f, setF] = useState({ name: '', cat: '', fit: '', qty: '', min: '', cost: '', price: '', place: '', vendor: '' });
   const [err, setErr] = useState('');
   const change = (k) => (e) => { setErr(''); setF({ ...f, [k]: e.target.value }); };
   const n = (k) => (e) => setF({ ...f, [k]: digits(e.target.value) });
@@ -62,7 +62,7 @@ export function NewPart() {
       <${Row} group label="分類"><${Chips} options=${PART_CATS} value=${f.cat || (f.name ? guessCat(f.name) : '')} onPick=${(cat) => setF({ ...f, cat })} /></${Row}>
       <${Row} label="適用機型"><input maxlength="120" placeholder="例：iPhone 12、iPhone 12 Pro" value=${f.fit} onInput=${change('fit')} /></${Row}>
       <${Row} label="現有數量"><input class="n" inputmode="numeric" placeholder="0" value=${f.qty} onInput=${n('qty')} /></${Row}>
-      <${Row} label="低於就提醒"><input class="n" inputmode="numeric" value=${f.min} onInput=${n('min')} /></${Row}>
+      <${Row} label="剩幾個就提醒"><input class="n" inputmode="numeric" value=${f.min} onInput=${n('min')} /></${Row}>
       <${Row} label="進價"><input class="n" inputmode="numeric" value=${f.cost} onInput=${n('cost')} /></${Row}>
       <${Row} label=${(f.cat || guessCat(f.name)) === '配件' ? '售價' : '維修報價'}><input class="n" inputmode="numeric" placeholder="選填，報價時參考" value=${f.price} onInput=${n('price')} /></${Row}>
       <${Row} label="放哪裡"><input maxlength="30" placeholder="例：A1 抽屜" value=${f.place} onInput=${change('place')} /></${Row}>
@@ -90,7 +90,7 @@ export function Part({ p }) {
         <${Row} label="名稱"><${Auto} value=${p.name} maxlength="80" onSave=${(name) => name && edit({ name })} /></${Row}>
         <${Row} label="分類"><select value=${p.cat} onChange=${(e) => edit({ cat: e.target.value })}>${PART_CATS.map((c) => html`<option key=${c}>${c}</option>`)}</select></${Row}>
         <${Row} label="適用機型"><${Auto} value=${p.fit} maxlength="120" placeholder="填了，用料時會優先跳出來" onSave=${(fit) => edit({ fit })} /></${Row}>
-        <${Row} label="低於就提醒"><${Auto} number value=${p.min} placeholder="0" onSave=${(min) => edit({ min: min || 0 })} /></${Row}>
+        <${Row} label="剩幾個就提醒"><${Auto} number value=${p.min} placeholder="0" onSave=${(min) => edit({ min: min || 0 })} /></${Row}>
         <${Row} label="進價"><${Auto} number value=${p.cost} onSave=${(cost) => edit({ cost })} /></${Row}>
         <${Row} label=${p.cat === '配件' ? '售價' : '維修報價'}><${Auto} number value=${p.price} placeholder="選填" onSave=${(price) => edit({ price })} /></${Row}>
         <${Row} label="放哪裡"><${Auto} value=${p.place} maxlength="30" placeholder="例：A1 抽屜" onSave=${(place) => edit({ place })} /></${Row}>
@@ -117,7 +117,7 @@ export function StockIn({ p, onClose }) {
   };
   return html`<${Modal} title=${`進貨：${p.name}`} onClose=${onClose} end=${html`<button class="btn full" disabled=${!n} onClick=${done}>加進庫存</button>`}>
     <label><p style="margin-bottom:8px">進了幾個</p><input class="big-in" inputmode="numeric" autofocus value=${f.qty} onInput=${(e) => change({ qty: digits(e.target.value).slice(0, 5) })} onKeyDown=${(e) => e.key === 'Enter' && done()} /></label>
-    <div class="rows" style="padding:12px 0"><${Row} label="單價" hint="會更新成這個料件的進價，之後算毛利用"><input class="n" inputmode="numeric" value=${f.cost} onInput=${(e) => change({ cost: digits(e.target.value) })} /></${Row}>
+    <div class="rows" style="padding:12px 0"><${Row} label="單價" hint="會更新成這個料件的進價，之後算毛利用"><input class="n" inputmode="numeric" value=${f.cost} onInput=${(e) => change({ cost: e.target.value })} /></${Row}>
       <${Row} label="廠商"><input list="vendors" maxlength="40" placeholder="選填" value=${f.vendor} onInput=${(e) => change({ vendor: e.target.value })} /></${Row}>
       <${Row} group label="付款"><${Chips} options=${['已付', '還沒付']} value=${f.paid ? '已付' : '還沒付'} onPick=${(v) => change({ paid: v !== '還沒付' })} /></${Row}></div></${Modal}>`;
 }

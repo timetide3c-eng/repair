@@ -1,5 +1,5 @@
 // purchases.js：拍照進貨、進貨單、廠商
-import { Auto, BackBar, Chips, Head, Missing, Pane, Row, S, Slip, ask, backend, cx, digits, findVendor, go, guessCat, html, inc, matchPart, money, myName, norm, now, partMove, push, put, replace, save, set, showDate, toNum, up, useEffect, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=3';
+import { Auto, BackBar, Chips, Head, Missing, Pane, Row, S, Slip, ask, backend, cx, digits, findVendor, go, guessCat, html, inc, matchPart, money, myName, norm, now, partMove, push, put, replace, save, set, showDate, toNum, up, useEffect, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=4';
 
 // 進貨單 → 一次完成：廠商建檔、料件建檔或加庫存、更新進價、寫進出紀錄、存照片
 export function purchaseOps(f) {
@@ -8,7 +8,7 @@ export function purchaseOps(f) {
     const key = norm(it.name);
     let partId = it.partId || made.get(key);
     if (partId) {
-      const patch = { qty: inc(it.qty), vendorId: v.id, vendor: v.name };
+      const patch = { qty: inc(it.qty), ...(v.id ? { vendorId: v.id, vendor: v.name } : {}) };
       if (it.cost != null) patch.cost = it.cost;
       // 單子上的寫法跟庫存名稱不同時記下來，下次同一個寫法就會自動對到
       const known = S.byPart.get(partId);
@@ -17,10 +17,10 @@ export function purchaseOps(f) {
     } else {
       partId = backend.newId();
       made.set(key, partId);
-      ops.push(put('parts', partId, { name: it.name, cat: it.cat || guessCat(it.name), fit: '', qty: it.qty, min: 1, cost: it.cost ?? null, price: null, place: '', vendorId: v.id, vendor: v.name, note: '', createdAt: now() }));
+      ops.push(put('parts', partId, { name: it.name, cat: it.cat || guessCat(it.name), fit: '', qty: it.qty, min: 0, cost: it.cost ?? null, price: null, place: '', vendorId: v.id, vendor: v.name, note: '', createdAt: now() }));
     }
     ops.push(partMove(partId, { name: S.byPart.get(partId)?.name || it.name, kind: 'in', delta: it.qty, cost: it.cost ?? null, vendor: v.name, purchaseId: id }));
-    items.push({ partId, name: S.byPart.get(partId)?.name || it.name, qty: it.qty, cost: it.cost ?? null });
+    items.push({ partId, name: S.byPart.get(partId)?.name || it.name, qty: it.qty, cost: it.cost ?? null, was: S.byPart.get(partId)?.cost ?? null });
   }
   const at = new Date(f.date + 'T12:00').getTime() || Date.now();
   ops.push(put('purchases', id, { vendorId: v.id, vendor: v.name, no: f.no || '', date: f.date, at, items, total: sumOf(items), paidAt: f.paid ? at : null, photo: !!f.photo, note: '', by: myName(), createdAt: now() }));
@@ -139,7 +139,7 @@ function NewPurchase({ fromPhoto }) {
         <${Row} group label="付款"><${Chips} options=${['已付', '還沒付']} value=${f.paid ? '已付' : '還沒付'} onPick=${(v) => change({ paid: v !== '還沒付' })} /></${Row}></div>
       <div class="sec"><h3>品項</h3>${f.items.map((x) => { const maybe = x.maybe && S.byPart.get(x.maybe), linked = x.partId && S.byPart.get(x.partId); return html`<div class="item" key=${x.key}>
           <textarea rows="1" aria-label="品名" placeholder="品名" maxlength="90" value=${x.name} onInput=${(e) => { const name = e.target.value.replace(/\n/g, ''); const hit = matchPart(name); line(x.key, { name, partId: hit?.sure ? hit.part.id : '', maybe: hit && !hit.sure ? hit.part.id : '' }); }}></textarea>
-          <div class="item-num"><label>數量<input class="n" inputmode="numeric" value=${x.qty} onInput=${(e) => line(x.key, { qty: digits(e.target.value).slice(0, 5) })} /></label><label>單價<input class="n" inputmode="numeric" value=${x.cost} onInput=${(e) => line(x.key, { cost: digits(e.target.value) })} /></label><b class="n">${money((toNum(x.qty) || 0) * (toNum(x.cost) || 0))}</b><button class="x" aria-label=${`刪掉 ${x.name || '這一項'}`} onClick=${() => change({ items: f.items.filter((y) => y.key !== x.key) })}>✕</button></div>
+          <div class="item-num"><label>數量<input class="n" inputmode="numeric" value=${x.qty} onInput=${(e) => line(x.key, { qty: digits(e.target.value).slice(0, 5) })} /></label><label>單價<input class="n" inputmode="numeric" value=${x.cost} onInput=${(e) => line(x.key, { cost: e.target.value })} /></label><b class="n">${money((toNum(x.qty) || 0) * (toNum(x.cost) || 0))}</b><button class="x" aria-label=${`刪掉 ${x.name || '這一項'}`} onClick=${() => change({ items: f.items.filter((y) => y.key !== x.key) })}>✕</button></div>
           ${linked ? html`<p class="fine2">加到現有庫存（目前 ${linked.qty} 個）<button class="plain" onClick=${() => line(x.key, { partId: '', maybe: '' })}>改成新料件</button></p>`
             : maybe ? html`<p class="fine2">跟「${maybe.name}」是同一個嗎？<button class="plain" onClick=${() => line(x.key, { partId: maybe.id, name: maybe.name, maybe: '' })}>是，加進去</button></p>`
               : x.name.trim() && html`<p class="fine2">新料件，分類「${guessCat(x.name)}」</p>`}</div>`; })}
@@ -155,9 +155,10 @@ function Purchase({ x }) {
   const edit = (patch, msg = '已儲存') => save([up('purchases', x.id, patch)], msg);
   const show = async () => { setImg(''); try { setImg((await backend.photo(x.id)) || 'none'); } catch { setImg('none'); } };
   const cancel = async () => {
-    if (!(await ask({ title: '作廢這張進貨單？', body: `這 ${x.items.length} 項會從庫存扣回去，報表也不會再算。建錯單、重複進貨時才用。`, ok: '作廢', red: true }))) return;
+    const gone = x.items.filter((it) => S.byPart.has(it.partId) && S.byPart.get(it.partId).qty < it.qty).length;
+    if (!(await ask({ title: '作廢這張進貨單？', body: `這 ${x.items.length} 項會從庫存扣回去，報表也不會再算。建錯單、重複進貨時才用。${gone ? `其中 ${gone} 項已經用掉或賣掉了，作廢後庫存會變成負的，要再盤點。` : ''}`, ok: '作廢', red: true }))) return;
     const ops = [up('purchases', x.id, { voided: true, paidAt: null })];
-    for (const it of x.items) if (S.byPart.has(it.partId)) ops.push(up('parts', it.partId, { qty: inc(-it.qty) }), partMove(it.partId, { kind: 'void', delta: -it.qty, vendor: vendorName(x), purchaseId: x.id }));
+    for (const it of x.items) if (S.byPart.has(it.partId)) ops.push(up('parts', it.partId, { qty: inc(-it.qty), ...(it.was != null && S.byPart.get(it.partId).cost === it.cost ? { cost: it.was } : {}) }), partMove(it.partId, { kind: 'void', delta: -it.qty, vendor: vendorName(x), purchaseId: x.id }));
     save(ops, '已作廢，庫存已扣回');
   };
   return html`<${BackBar} to="進貨單">${x.no}</${BackBar}>

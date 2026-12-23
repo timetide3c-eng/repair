@@ -1,7 +1,7 @@
 // tickets.js：維修單清單、開單、內頁
-import { Auto, BRANDS, BackBar, Chips, FLOW, Head, ISSUES, MODELS, Missing, Modal, ModelInput, NumberDialog, OPEN, Pane, Row, S, SHOP_NAME, STATUS, Slip, WARRANTY, Who, ago, ask, back, backend, cleanPhone, customerOf, customerOps, cx, daysAgo, device, digits, dueOf, findByPhone, go, html, imeiLooksWrong, inc, money, moveOp, myName, nextNo, norm, now, partMove, partsCost, put, replace, returnPartOps, save, searchTickets, showDate, showPhone, showTime, tail, takePartOps, toNum, toast, up, useMemo, useRef, useState, warrantyText } from './core.js?v=3';
-import { NgDialog } from './ng.js?v=3';
-import { linkOps, refuseOps, toConfirm } from './cards.js?v=3';
+import { Auto, BRANDS, BackBar, Chips, FLOW, Head, ISSUES, MODELS, Missing, Modal, ModelInput, NumberDialog, OPEN, Pane, Row, S, SHOP_NAME, STATUS, Slip, WARRANTY, Who, ago, ask, back, backend, cleanPhone, customerOf, customerOps, cx, daysAgo, device, digits, dueOf, findByPhone, go, html, imeiLooksWrong, inc, money, moveOp, myName, nextNo, norm, now, okPhone, partMove, partsCost, put, replace, returnPartOps, save, searchTickets, set, showDate, showPhone, showTime, tail, takePartOps, toNum, toast, up, useMemo, useRef, useState, warrantyText } from './core.js?v=4';
+import { NgDialog } from './ng.js?v=4';
+import { linkOps, refuseOps, toConfirm } from './cards.js?v=4';
 
 // ═════════ 維修單 ═════════
 
@@ -32,14 +32,14 @@ export function Tickets({ id, q }) {
     <${Head} title="維修單" kw=${kw} setKw=${setKw} hint="末三碼、姓名、型號、IMEI" tab=${tab} setTab=${(k) => { setTab(k); setMax(60); }}
       action=${html`<a class="btn" href="#/t/new">開新單</a>`}
       tabs=${[['open', '進行中', openCount], ...OPEN.map((k) => [k, STATUS[k].name, count[k] || 0]), ['done', '已結案']]} />
-    ${!found && asks.length > 0 && html`<div class="fresh"><h2>客人用 Google 登入，要看自己的紀錄</h2>${asks.map((x) => html`<div class="asklink" key=${x.key}><p><b>${x.req.name || '沒有名字'}</b>（${x.req.email}）要連到 <b class="n">${showPhone(x.phone)}</b> ${x.c.name || ''}，連上後看得到這位客人的 ${S.tickets.filter((t) => t.customerId === x.c.id).length + S.sales.filter((y) => y.customerId === x.c.id && !y.voided).length + S.phones.filter((h) => h.customerId === x.c.id).length} 筆紀錄和金額。</p><div class="acts"><button class="btn small" onClick=${() => save(linkOps(x.req, x.c.id), '已連結，客人現在看得到了')}>是本人，連結</button><button class="btn small line" onClick=${() => save(refuseOps(x), '已拒絕')}>不是</button></div></div>`)}</div>`}
-    ${!found && S.intakes.length > 0 && html`<div class="fresh"><h2>客人剛填的單，點開確認後收件</h2><div class="slips">${S.intakes.map((i) => html`<${Slip} key=${i.id} href=${'#/t/new?i=' + i.id} on=${id === 'new' && q.get('i') === i.id} tint="amber" stub=${tail(i.phone)} sub=${clock(i.createdAt)} title=${device(i)}>
+    ${!found && asks.length > 0 && html`<div class="fresh"><h2>客人用 Google 登入，要看自己的紀錄</h2>${asks.map((x) => html`<div class="asklink" key=${x.key}><p>帳號 <b>${x.req.email}</b>（自己填的名字：「${x.req.name || '沒填'}」）要看 <b class="n">${showPhone(x.phone)}</b> ${x.c.name || ''}，${(x.c.accounts || []).filter((a) => a.ok).map((a) => `這支電話已經連了 ${a.email}，`)}連上後看得到這位客人的 ${S.tickets.filter((t) => t.customerId === x.c.id).length + S.sales.filter((y) => y.customerId === x.c.id && !y.voided).length + S.phones.filter((h) => h.customerId === x.c.id).length} 筆紀錄和金額。</p><div class="acts"><button class="btn small" onClick=${async () => { if (await ask({ title: `讓 ${x.req.email} 看到 ${showPhone(x.phone)} ${x.c.name} 的紀錄？`, body: '請客人打開「我的紀錄」，頁面最下面的信箱跟這裡一樣才能連結。人不在店裡就先不要。', ok: '核對過了，連結' })) save(linkOps(x.req, x.c.id), '已連結，客人現在看得到了'); }}>是本人，連結</button><button class="btn small line" onClick=${() => save(refuseOps(x), '已拒絕')}>不是</button></div></div>`)}</div>`}
+    ${!found && S.intakes.length > 0 && html`<div class="fresh"><h2>客人剛填的單，點開確認後收件</h2><div class="slips">${S.intakes.map((i) => html`<${Slip} key=${i.id} href=${'#/t/new?i=' + encodeURIComponent(i.id)} on=${id === 'new' && q.get('i') === i.id} tint="amber" stub=${tail(i.phone)} sub=${clock(i.createdAt)} title=${device(i)}>
       <span class="l2 wrap2">${i.issues || i.desc}</span><span class="l2">${i.name}</span></${Slip}>`)}</div></div>`}
     ${found && html`<p class="sum">找到 ${found.length} 張，包含已結案的</p>`}
     ${!found && tab === 'open' ? OPEN.map((k) => { const g = rows.filter((t) => t.status === k); return g.length > 0 && html`<div key=${k}><h2 class="group">${STATUS[k].name}<span class="n">${g.length}</span></h2><div class="slips">${g.map(slip)}</div></div>`; })
       : html`<div class="slips" style="margin-top:12px">${rows.slice(0, max).map(slip)}</div>`}
     ${(found || tab !== 'open') && rows.length > max && html`<button class="btn line more" onClick=${() => setMax(max + 100)}>再看 ${Math.min(100, rows.length - max)} 張</button>`}
-    ${rows.length === 0 && !(tab === 'open' && !found && S.intakes.length) && html`<div class="empty"><p>${found ? '找不到符合的維修單。試試客人的末三碼或型號。' : tab === 'done' ? '還沒有結案的維修單。' : '目前沒有要處理的維修單。'}</p>${!found && tab === 'open' && html`<a class="btn" href="#/t/new">開第一張維修單</a>`}</div>`}
+    ${rows.length === 0 && !(tab === 'open' && !found && S.intakes.length) && html`<div class="empty"><p>${found ? '找不到符合的維修單。試試客人的末三碼或型號。' : tab === 'done' ? '還沒有結案的維修單。' : '目前沒有要處理的維修單。'}</p>${!found && tab === 'open' && html`<a class="btn" href="#/t/new">${S.tickets.length ? '開新單' : '開第一張維修單'}</a>`}</div>`}
   </section>
   <${Pane} id=${id} empty="點左邊的維修單看內容">
     ${id === 'new' ? html`<${NewTicket} key=${'new' + q.toString()} intakeId=${q.get('i')} customerId=${q.get('c')} />` : current ? html`<${Ticket} key=${id} t=${current} />` : html`<${Missing} what="這張維修單" to="維修單" />`}
@@ -47,10 +47,19 @@ export function Tickets({ id, q }) {
 }
 export const clock = (t) => { const m = Math.floor((Date.now() - t) / 6e4); return m < 1 ? '剛剛' : m < 60 ? `${m} 分鐘前` : m < 1440 ? `${Math.floor(m / 60)} 小時前` : showDate(t); };
 
+// 開單開到一半去接電話、不小心按到返回，回來可以接著填（登出或關掉分頁就清掉，螢幕密碼不留）
+const DRAFT = 'shiji-draft';
+const draft = {
+  get: () => { try { return JSON.parse(sessionStorage.getItem(DRAFT)); } catch { return null; } },
+  set: (f) => { try { sessionStorage.setItem(DRAFT, JSON.stringify({ ...f, passcode: '' })); } catch {} },
+  clear: () => { try { sessionStorage.removeItem(DRAFT); } catch {} },
+};
+
 export function NewTicket({ intakeId, customerId }) {
-  const intake = useRef(S.intakes.find((i) => i.id === intakeId)).current;
-  const [f, setF] = useState(() => {
-    const base = { link: true, customerId: '', phone: '', name: '', line: '', brand: 'iPhone', model: '', color: '', imei: '', issues: [], desc: '', passcode: '', price: '', deposit: '', note: '' };
+  const intake = useRef(S.intakes.find((i) => i.id === intakeId)).current, plainNew = !intakeId && !customerId;
+  const linked = intake?.uid && S.customers.find((c) => c.accounts?.some((a) => a.uid === intake.uid && a.ok));
+  const start = (kept) => {
+    const base = { link: false, customerId: '', phone: '', name: '', line: '', brand: 'iPhone', model: '', color: '', imei: '', issues: [], desc: '', passcode: '', price: '', deposit: '', note: '' };
     if (intake) {
       const phone = cleanPhone(intake.phone), old = findByPhone(phone);
       const known = String(intake.issues || '').split('、').filter(Boolean).slice(0, 14);
@@ -58,16 +67,17 @@ export function NewTicket({ intakeId, customerId }) {
     } else if (customerId && S.byCustomer.has(customerId)) {
       const c = S.byCustomer.get(customerId);
       Object.assign(base, { customerId, phone: c.phone, name: c.name, line: c.line || '' });
-    }
+    } else if (kept) Object.assign(base, kept, { kept: true });
     return base;
-  });
+  };
+  const [f, setF] = useState(() => start(plainNew && draft.get()));
   const [err, setErr] = useState('');
-  const change = (patch) => { setErr(''); setF((o) => ({ ...o, ...patch })); };
+  const change = (patch) => { setErr(''); setF((o) => { const next = { ...o, ...patch }; if (plainNew) draft.set(next); return next; }); };
   if (intakeId && !intake) return html`<${Missing} what="這張客人填的單" to="維修單" />`;
 
   const submit = () => {
     if (!f.name.trim() && !f.phone) return setErr('至少要有姓名或電話，之後才找得到人');
-    if (f.phone && f.phone.length < 9) return setErr('電話好像少打了幾碼');
+    if (f.phone && !okPhone(f.phone)) return setErr('電話好像不對，看一下有沒有少打');
     if (!f.model.trim() && !f.issues.length && !f.desc.trim()) return setErr('至少寫一下型號或故障狀況');
     const id = backend.newId();
     const who = customerOps({ ...f, name: f.name.trim(), line: f.line.trim() });
@@ -78,7 +88,9 @@ export function NewTicket({ intakeId, customerId }) {
       warrantyDays: 180, from: intake ? 'web' : 'shop', log: [{ s: 'check', t: Date.now(), by: myName() }], createdAt: now(),
     })];
     if (intake) ops.push({ op: 'delete', path: ['intakes', intake.id] });
-    if (intake?.uid && f.link) ops.push(...linkOps({ uid: intake.uid, email: intake.email, name: intake.name }, who.id));
+    // 沒勾「本人在場」就先不給看，維修單列表會再問一次是不是本人
+    if (intake?.uid && !linked) ops.push(...linkOps({ uid: intake.uid, email: intake.email, name: intake.name, phone: f.phone }, who.id, f.link));
+    if (plainNew) draft.clear();
     save(ops, intake ? '收件了，維修單已建立' : '維修單已建立');
     replace('t/' + id);
   };
@@ -89,9 +101,10 @@ export function NewTicket({ intakeId, customerId }) {
   };
 
   return html`<${BackBar} to="維修單" />
+    ${f.kept && html`<p class="fine kept">接著上次沒開完的單。<button class="plain" onClick=${() => { draft.clear(); setF(start()); }}>清空重填</button></p>`}
     <div class="sheet"><div class="top" data-tint=${intake ? 'amber' : 'blue'}><div class="top-row"><h2>${intake ? `${intake.name} 填的維修單` : '開新維修單'}</h2>${f.phone.length >= 9 && html`<span class="big">${tail(f.phone)}</span>`}</div>${intake && html`<p>${clock(intake.createdAt)}送出，確認內容後按收件</p>`}</div>
       <div class="sec"><h3>客人</h3><div class="rows"><${Who} f=${f} change=${change} /></div>${intake && f.customerId && intake.name !== f.name && html`<p class="fine">客人這次填的名字是「${intake.name}」</p>`}
-        ${intake?.uid && html`<label class="tick"><input type="checkbox" checked=${f.link} onChange=${(e) => change({ link: e.target.checked })} /><span>把紀錄連到他的 Google 帳號（${intake.email}）<small>客人本人在場才勾，連上後他登入就看得到這支電話的紀錄和金額</small></span></label>`}</div>
+        ${linked ? html`<p class="fine">他的 Google 帳號（${intake.email}）已經連到 ${linked.name || showPhone(linked.phone)}。</p>` : intake?.uid && html`<label class="tick"><input type="checkbox" checked=${f.link} onChange=${(e) => change({ link: e.target.checked })} /><span>把紀錄連到他的 Google 帳號（${intake.email}）<small>客人本人在場才勾，連上後他登入就看得到這支電話的紀錄和金額</small></span></label>`}</div>
       <div class="sec"><h3>手機</h3>
         <${Row} group label="品牌"><${Chips} options=${BRANDS} value=${f.brand} onPick=${(brand) => change({ brand })} /></${Row}>
         <${Row} label="型號"><${ModelInput} brand=${f.brand} maxlength="40" placeholder=${f.brand === 'iPhone' ? '例：iPhone 13 Pro' : '例：Galaxy S24'} value=${f.model} onInput=${(e) => change({ model: e.target.value })} /></${Row}>
@@ -116,8 +129,13 @@ export function Ticket({ t }) {
   const edit = (patch) => save([up('tickets', t.id, { ...patch, ...('deposit' in patch && !t.deposit ? { depositAt: Date.now() } : {}) })], '已儲存');
   const cost = partsCost(t) + (t.extraCost || 0);
 
-  const move = (to) => {
+  const move = async (to) => {
     if (to === t.status) return;
+    if (t.closedAt && to !== 'closed' && !(await ask({ title: '重開這張單？', body: `${showDate(t.closedAt)} 已經結案。重開後那天的收入會拿掉，再結案會算在新的日期。`, ok: '重開' }))) return;
+    if (to === 'closed' && t.price != null && dueOf(t) < 0) {
+      if (await ask({ title: '訂金比報價多', body: `要退客人 ${money(-dueOf(t))}，報價維持 ${money(t.price)}。`, ok: '退款並結案' })) save([moveOp(t, 'closed', { paid: dueOf(t) })], '已結案');
+      return;
+    }
     if (to === 'closed') return setDlg('close');
     save([moveOp(t, to)], `改成「${STATUS[to].name}」`);
   };
@@ -126,7 +144,7 @@ export function Ticket({ t }) {
     const r = await ask({ title: `刪除 ${device(t)} 這張維修單？`, body: '客戶紀錄裡也會一起消失，刪了就找不回來。', ok: '刪除', red: true, check: used ? '用掉的料件加回庫存' : '' });
     if (!r) return;
     const ops = used && r.tick ? returnPartOps(t, t.parts) : [];
-    save([...ops, up('tickets', t.id, { deleted: true })], '已刪除');
+    save([...ops, up('tickets', t.id, { deleted: true, passcode: '' })], '已刪除');
     go('t');
   };
   const words = `${c.name || ''}您好，您的 ${device(t)} 修好了，可以來取件。\n到店報手機末三碼 ${tail(c.phone)} 就可以${dueOf(t) > 0 ? `，尾款 ${money(dueOf(t))}` : ''}。\n${SHOP_NAME}`;
@@ -179,7 +197,7 @@ export function Ticket({ t }) {
 function GiveBack({ t, onClose }) {
   const [fee, setFee] = useState(''), [stock, setStock] = useState(true);
   const used = (t.parts || []).length > 0, n = toNum(fee) || 0, due = n - (t.deposit || 0);
-  const done = () => { onClose(); save([...(used && stock ? returnPartOps(t, t.parts) : []), moveOp(t, 'returned', { warrantyDays: 0, price: n, paid: due })], '已結案，未修退回'); };
+  const done = () => { onClose(); save([...(used && stock ? returnPartOps(t, t.parts) : []), moveOp(t, 'returned', { was: { price: t.price ?? null, warrantyDays: t.warrantyDays ?? 0 }, warrantyDays: 0, price: n, paid: due })], '已結案，未修退回'); };
   return html`<${Modal} title="沒修，把手機退回給客人" onClose=${onClose} end=${html`<button class="btn full" onClick=${done}>${due > 0 ? `收 ${money(due)} 並結案` : due < 0 ? `退客人 ${money(-due)} 並結案` : '退回並結案'}</button>`}>
     <label><p style="margin-bottom:8px">要收檢測費嗎？不收就空著</p><input class="big-in" inputmode="numeric" autofocus placeholder="0" value=${fee} onInput=${(e) => setFee(digits(e.target.value))} /></label>
     ${t.deposit ? html`<p style="padding-top:10px">客人付過訂金 ${money(t.deposit)}。</p>` : ''}
@@ -202,9 +220,12 @@ export function PartPicker({ t, onClose }) {
     if (i < 0) return 0;
     return /[a-z0-9]/.test(text[i + m.length] || '') ? 1 : 2; // iPhone 13 不要先跳出 iPhone 13 Pro 的料
   };
+  // 觸控失靈要換的是螢幕，充不進電先看充電孔
+  const need = { 觸控: '螢幕', 螢幕: '螢幕', 充不進電: '充電孔', 聽筒: '聲音', 喇叭: '聲音', 麥克風: '聲音', 不開機: '電池' };
+  const fits = (p) => (t.issues || []).some((i) => i.includes(p.cat) || Object.keys(need).some((w) => i.includes(w) && need[w] === p.cat));
   const k = norm(kw);
   const rows = S.parts.filter((p) => !k || norm([p.name, p.fit, p.cat, p.place].join('|')).includes(k))
-    .map((p) => [score(p), p]).sort((a, b) => b[0] - a[0] || (b[1].qty > 0) - (a[1].qty > 0) || a[1].name.localeCompare(b[1].name, 'zh-Hant')).map((x) => x[1]).slice(0, 60);
+    .map((p) => [score(p), p]).sort((a, b) => b[0] - a[0] || fits(b[1]) - fits(a[1]) || (a[1].cat === '配件') - (b[1].cat === '配件') || (b[1].qty > 0) - (a[1].qty > 0) || a[1].name.localeCompare(b[1].name, 'zh-Hant')).map((x) => x[1]).slice(0, 60);
   const take = (p) => {
     onClose();
     save(takePartOps(t, p, 1), `用了 1 個 ${p.name}，剩 ${p.qty - 1}`, () => { const cur = S.tickets.find((x) => x.id === t.id); const line = (cur?.parts || []).find((x) => x.id === p.id); if (!line) return []; const rest = cur.parts.map((x) => (x.id === p.id ? { ...x, qty: x.qty - 1 } : x)).filter((x) => x.qty > 0); return [up('tickets', t.id, { parts: rest }), up('parts', p.id, { qty: inc(1) }), partMove(p.id, { kind: 'back', delta: 1, ticketId: t.id, ticketNo: t.no })]; });

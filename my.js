@@ -1,7 +1,7 @@
 // my.js：客人用 Google 登入，看自己的維修和購買紀錄。
 // 只讀得到 cards/{自己的帳號} 這一份，內容由後台整理，安全規則擋掉其他所有資料。
-import { html, render, useState, useEffect } from './lib-ui.js?v=3';
-import { FIREBASE } from './config.js?v=3';
+import { html, render, useState, useEffect } from './lib-ui.js?v=4';
+import { FIREBASE } from './config.js?v=4';
 
 const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO;
 const UA = navigator.userAgent;
@@ -11,12 +11,12 @@ const inApp = /Line\/|FBAN|FBAV|Instagram|Threads|Barcelona/i.test(UA);
 
 const money = (n) => '$' + Math.round(n || 0).toLocaleString('en-US');
 const day = (t) => { const d = new Date(t); return (d.getFullYear() === new Date().getFullYear() ? '' : d.getFullYear() + '/') + `${d.getMonth() + 1}/${d.getDate()}`; };
-const cleanPhone = (s) => { const d = String(s).replace(/\D/g, ''); return (d.length >= 11 ? d.replace(/^(00)?8860?/, '0') : d).slice(0, 10); };
+const cleanPhone = (s) => { const d = String(s).normalize('NFKC').replace(/\D/g, ''); return (d.length >= 11 ? d.replace(/^(00)?8860?/, '0') : d).slice(0, 10); };
 const showPhone = (p) => (/^09\d{8}$/.test(p || '') ? `${p.slice(0, 4)}-${p.slice(4, 7)}-${p.slice(7)}` : p || '');
 
 async function connect() {
-  if (DEMO) return (await import('./demo.js?v=3')).demoMember();
-  const fb = await import('./lib-firebase.js?v=3');
+  if (DEMO) return (await import('./demo.js?v=4')).demoMember();
+  const fb = await import('./lib-firebase.js?v=4');
   const app = fb.initializeApp(FIREBASE);
   const auth = fb.initializeAuth(app, { persistence: [fb.indexedDBLocalPersistence, fb.browserLocalPersistence], popupRedirectResolver: fb.browserPopupRedirectResolver });
   const db = fb.initializeFirestore(app, {});
@@ -63,7 +63,7 @@ function AskPhone({ me, user, refused, back }) {
   const [phone, setPhone] = useState(''), [name, setName] = useState(user.displayName || ''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
   const send = async (e) => {
     e.preventDefault();
-    if (!/^0\d{8,9}$/.test(phone)) return setErr('號碼好像不對，要 0 開頭、9 到 10 碼');
+    if (!/^(09\d{8}|0[1-8]\d{7,8})$/.test(phone)) return setErr('號碼好像不對，手機是 09 開頭共 10 碼');
     setBusy(true); setErr('');
     try { await me.ask(name.trim().slice(0, 40), phone); back && back(); } catch { setErr('沒有送出去，檢查網路再試一次。'); }
     setBusy(false);

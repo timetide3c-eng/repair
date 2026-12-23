@@ -1,7 +1,7 @@
 // cards.js：客人用 Google 登入後看得到的那一張紀錄。
-import { OPEN, S, STATUS, backend, device, dueOf, findByPhone, now, put, save, up, warrantyEnd } from './core.js?v=3';
-import { saleName } from './sales.js?v=3';
-import { phoneName } from './phones.js?v=3';
+import { OPEN, S, STATUS, backend, device, dueOf, findByPhone, now, put, save, up, warrantyEnd } from './core.js?v=4';
+import { saleName } from './sales.js?v=4';
+import { phoneName } from './phones.js?v=4';
 
 // 客人不能直接讀維修單，後台把他自己的部分整理成一份放進 cards/{他的帳號}，成本和店內備註都不會放進去。
 
@@ -33,7 +33,7 @@ export function refreshCards(wait = 1500) {
       const sig = signature([card, c.accounts.map((a) => [a.uid, a.ok])]);
       if (sig === c.cardSig) continue;
       // 店家還沒確認是本人的帳號，只給一張空的，不放任何紀錄
-      for (const a of c.accounts) ops.push(put('cards', a.uid, { ...(a.ok ? card : { name: a.name, phone: c.phone, spent: 0, rows: [], wait: card.rows.length > 0 }), updatedAt: now() }));
+      for (const a of c.accounts) ops.push(put('cards', a.uid, { ...(a.ok ? card : { name: a.name, phone: a.phone || '', spent: 0, rows: [], wait: card.rows.length > 0 }), updatedAt: now() }));
       ops.push(up('customers', c.id, { cardSig: sig }));
     }
     for (let i = 0; i < ops.length; i += 300) backend.commit(ops.slice(i, i + 300)).catch((e) => console.error('cards', e));
@@ -45,7 +45,7 @@ export function linkOps(req, customerId, ok = true) {
   const ops = [];
   for (const c of S.customers) if (c.id !== customerId && c.accounts?.some((a) => a.uid === req.uid)) ops.push(up('customers', c.id, { accounts: c.accounts.filter((a) => a.uid !== req.uid), cardSig: '' }));
   const mine = S.byCustomer.get(customerId)?.accounts || [];
-  ops.push(up('customers', customerId, { accounts: [...mine.filter((a) => a.uid !== req.uid), { uid: req.uid, email: req.email || '', name: req.name || '', ok }], cardSig: '' }));
+  ops.push(up('customers', customerId, { accounts: [...mine.filter((a) => a.uid !== req.uid), { uid: req.uid, email: req.email || '', name: req.name || '', phone: req.phone || '', ok }], cardSig: '' }));
   ops.push({ op: 'delete', path: ['links', req.uid] });
   return ops;
 }
@@ -59,18 +59,21 @@ export function autoLink() {
   for (const r of S.links) {
     if (handled.has(r.id)) continue;
     const old = findByPhone(r.phone);
+    // 已經連好的帳號又送一次同一支電話，不用再問
+    if (old?.accounts?.some((a) => a.uid === r.id && a.ok)) { handled.add(r.id); save([{ op: 'delete', path: ['links', r.id] }]); continue; }
     if (old && (hasPast(old.id) || old.accounts?.length)) continue;
     handled.add(r.id);
-    const req = { uid: r.id, email: r.email, name: r.name };
+    const req = { uid: r.id, email: r.email, name: r.name, phone: r.phone };
     if (old) { save(linkOps(req, old.id, false)); continue; }
-    const id = backend.newId();
+    // 用電話當編號，兩台後台同時開著也只會建一位
+    const id = S.byCustomer.has('p' + r.phone) ? backend.newId() : 'p' + r.phone;
     const move = linkOps(req, id, false).filter((o) => o.path[1] !== id); // 這位是新客人，下面直接建好
-    save([put('customers', id, { name: r.name || '', phone: r.phone, line: '', note: '', accounts: [{ ...req, ok: false }], cardSig: '', createdAt: now() }), ...move]);
+    save([put('customers', id, { name: '', phone: r.phone, line: '', note: r.name ? `網路上自己填的名字：${r.name}` : '', accounts: [{ ...req, ok: false }], cardSig: '', createdAt: now() }), ...move]);
   }
 }
 // 要請店家確認的：有紀錄的電話來申請、或沒確認過的連結開始有紀錄
 export function toConfirm() {
-  const out = S.links.map((r) => ({ key: r.id, req: { uid: r.id, email: r.email, name: r.name }, c: findByPhone(r.phone), phone: r.phone, link: true })).filter((x) => x.c);
+  const out = S.links.map((r) => ({ key: r.id, req: { uid: r.id, email: r.email, name: r.name, phone: r.phone }, c: findByPhone(r.phone), phone: r.phone, link: true })).filter((x) => x.c);
   for (const c of S.customers) for (const a of c.accounts || []) if (!a.ok && hasPast(c.id)) out.push({ key: a.uid, req: a, c, phone: c.phone, link: false });
   return out;
 }

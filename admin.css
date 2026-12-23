@@ -12,7 +12,7 @@
   --paper: #FFFFFF;
   --ink: #15242D;
   --ink-2: #4A5D68;
-  --ink-3: #5F717B;
+  --ink-3: #4F616B;
   --mat: #17556B;        /* 防靜電墊的藍綠 */
   --mat-d: #0E3E50;
   --mat-l: #E1EDF2;
@@ -237,6 +237,8 @@ th, td { padding: 7px 10px 7px 0; border-bottom: 1px solid var(--rule); text-ali
 td.r, th.r { text-align: right; font-family: var(--num); }
 
 .toast { position: fixed; z-index: 60; left: 12px; right: 12px; bottom: calc(var(--nav) + env(safe-area-inset-bottom) + 12px); display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 50px; padding: 8px 16px; border-radius: 6px; background: var(--ink); color: #fff; }
+.toast { pointer-events: none; }
+.toast button { pointer-events: auto; }
 .toast.bad { background: var(--red); }
 .toast button { min-height: 40px; border: 0; background: none; color: #FFD27A; font-weight: 700; white-space: nowrap; }
 .strip { padding: 8px 14px; background: var(--amber); color: var(--ink); font-size: 14px; font-weight: 600; text-align: center; }
@@ -321,12 +323,12 @@ td.r, th.r { text-align: right; font-family: var(--num); }
 .item:first-of-type { border-top: 0; }
 .item textarea { display: block; width: 100%; min-height: 40px; padding: 7px 8px; border: 0; border-radius: 4px; background: var(--grey-p); resize: none; field-sizing: content; line-height: 1.45; }
 .item textarea:focus, .item-num input:focus { outline: 0; background: var(--amber-l); }
-.item-num { display: flex; align-items: center; gap: 10px; padding-top: 6px; }
+.item-num { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 6px; }
 .item-num label { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--ink-2); white-space: nowrap; }
 .item-num input { width: 78px; height: 40px; padding: 0 8px; border: 0; border-radius: 4px; background: var(--grey-p); color: var(--ink); font-size: 16px; }
 .item-num label:first-child input { width: 52px; }
-.item-num > b { margin-left: auto; white-space: nowrap; }
-.item-num .x { flex: none; width: 36px; height: 40px; border: 0; background: none; color: var(--ink-2); }
+.item-num > b { flex: 1; text-align: right; white-space: nowrap; }
+.item-num .x { flex: none; margin-left: auto; width: 40px; height: 40px; border: 0; background: none; color: var(--ink-2); }
 .step { display: inline-flex; align-items: center; }
 .step button { width: 40px; height: 40px; border: 0; border-radius: 5px; background: var(--grey-p); font-size: 20px; }
 .step button:disabled { color: #9AA9B1; cursor: default; }
@@ -373,3 +375,17 @@ h3 + .entry { border-top: 0; }
 .bars.many i { border-radius: 3px 3px 0 0; }
 .bars .on i { opacity: 1; }
 .bars small { flex: none; width: 100%; height: 24px; margin-top: 0; padding-top: 5px; border-top: 1px solid var(--ink-3); font-size: 13px; line-height: 1.2; color: var(--ink-2); text-align: center; white-space: nowrap; overflow: visible; }
+
+/* 手指比滑鼠粗：觸控螢幕上的小按鈕放大到好按的大小 */
+.kept { padding: 0 4px 8px; }
+@media (pointer: coarse) {
+  .btn.small { min-height: 44px; }
+  .top .who a { display: inline-block; padding: 9px 0; margin: -9px 0; }
+  .group .plain { min-height: 44px; }
+}
+@media (max-width: 420px) {
+  .item-num { gap: 6px; }
+  .item-num .step button { width: 38px; }
+  .item-num input { width: 66px; }
+  .item-num .x { width: 34px; }
+}

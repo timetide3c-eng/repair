@@ -2,8 +2,8 @@
 //
 // 省流量的做法：每台裝置會把看過的資料存一份在自己身上，下次打開只跟資料庫要
 // 「上次之後有變動的」。這樣資料累積到幾千筆，還是在免費額度內，搜尋也不用等網路。
-import { FIREBASE, RECAPTCHA_KEY, AI_MODELS } from './config.js?v=3';
-import * as fb from './lib-firebase.js?v=3';
+import { FIREBASE, RECAPTCHA_KEY, AI_MODELS } from './config.js?v=4';
+import * as fb from './lib-firebase.js?v=4';
 
 // ── 存在這台裝置上的快取（IndexedDB） ─────────────────────────────
 const local = (() => {
@@ -80,9 +80,9 @@ export function createBackend() {
 
     async signOut() {
       stops.forEach((s) => s());
+      try { localStorage.removeItem('shiji-role'); sessionStorage.clear(); } catch {}
       await fb.signOut(auth);
       await local.clear();
-      try { localStorage.removeItem('shiji-role'); } catch {}
       // 把這台裝置上的客戶資料一起清掉
       try { await fb.terminate(db); await fb.clearIndexedDbPersistence(db); } catch {}
       location.reload();
@@ -181,7 +181,7 @@ export function createBackend() {
 
     // 客人剛送出、還沒收的單
     watchIntakes(onData, onError) {
-      const q = fb.query(fb.collection(db, 'intakes'), fb.orderBy('createdAt'), fb.limit(50));
+      const q = fb.query(fb.collection(db, 'intakes'), fb.orderBy('createdAt', 'desc'), fb.limit(50));
       return keep(fb.onSnapshot(q, (s) => onData(s.docs.map((d) => plain(d.id, d.data({ serverTimestamps: 'estimate' })))), onError));
     },
     // 客人申請連結帳號，還沒確認的

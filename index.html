@@ -101,7 +101,7 @@ footer a { color: #fff; }
     <form class="paper" id="form" novalidate>
       <p class="me" id="me" hidden></p>
       <label class="row"><span>姓名</span><span><input name="name" maxlength="30" autocomplete="name" placeholder="怎麼稱呼你"><small class="bad" data-err="name" hidden></small></span></label>
-      <label class="row"><span>電話</span><span><input class="num" name="phone" type="tel" inputmode="numeric" maxlength="16" autocomplete="tel-national" placeholder="0912-345-678"><small class="bad" data-err="phone" hidden></small><small>手機送修時接不到，可以留家人或朋友的號碼</small></span></label>
+      <label class="row"><span>電話</span><span><input class="num" name="phone" type="tel" inputmode="numeric" maxlength="16" autocomplete="tel-national" placeholder="0912-345-678"><small class="bad" data-err="phone" hidden></small><small>請填自己的號碼。送修時接不到的話，把家人的號碼寫在說明</small></span></label>
       <label class="row"><span>LINE ID</span><span><input name="line" maxlength="40" autocomplete="off" autocapitalize="off" placeholder="選填"></span></label>
       <fieldset><legend>手機品牌</legend><div class="chips" id="brands"></div></fieldset>
       <label class="row"><span>型號</span><span><input name="model" maxlength="40" autocomplete="off" list="models" placeholder="例：iPhone 13 Pro"><small>不確定可以空著，店員會幫你看</small></span></label>
@@ -117,12 +117,12 @@ footer a { color: #fff; }
   <footer id="shop" hidden></footer>
 </div>
 <script type="module">
-import { FIREBASE, BRANDS, ISSUES, MODELS } from './config.js?v=3';
+import { FIREBASE, BRANDS, ISSUES, MODELS } from './config.js?v=4';
 
 const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO;
 const $ = (id) => document.getElementById(id);
 const form = $('form');
-const phoneOf = () => { const d = form.phone.value.replace(/\D/g, ''); return d.length >= 11 ? d.replace(/^(00)?8860?/, '0') : d; };
+const phoneOf = () => { const v = form.phone.value, d = (v.normalize ? v.normalize('NFKC') : v).replace(/\D/g, ''); return d.length >= 11 ? d.replace(/^(00)?8860?/, '0') : d; };
 const randomId = () => { const a = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'; return [...crypto.getRandomValues(new Uint8Array(20))].map((n) => a[n % a.length]).join(''); };
 let id = randomId(), unsure = false;
 
@@ -131,7 +131,7 @@ let me = null;
 try { me = JSON.parse(sessionStorage.getItem('shiji-me')); if (!me || me.until < Date.now() + 60000) me = null; } catch (e) {}
 if (me) {
   form.name.value = (me.name || '').slice(0, 30); form.phone.value = me.phone || '';
-  $('me').textContent = '已登入 ' + me.email + '，店家收件後會自動連到您的紀錄。'; $('me').hidden = false;
+  $('me').textContent = '已登入 ' + me.email + '，店家收件、確認是本人後，會出現在「我的紀錄」。'; $('me').hidden = false;
 }
 if (DEMO) $('mine').href = 'my.html?demo';
 
@@ -154,7 +154,7 @@ showTail();
 const say = (name, text) => { const el = form.querySelector(`[data-err="${name}"]`); el.textContent = text; el.hidden = false; };
 
 async function send(data) {
-  if (DEMO) { (await import('./demo.js?v=3')).demoIntake({ id, ...data }); return; }
+  if (DEMO) { (await import('./demo.js?v=4')).demoIntake({ id, ...data }); return; }
   const root = `projects/${FIREBASE.projectId}/databases/(default)/documents`;
   const signed = me && me.until > Date.now() ? me : null;
   const body = signed ? Object.assign({ uid: signed.uid, email: signed.email }, data) : data;
@@ -181,7 +181,7 @@ form.addEventListener('submit', async (e) => {
   };
   let first = null;
   if (!data.name) { say('name', '寫一下怎麼稱呼你'); first = first || form.name; }
-  if (!/^0\d{8,9}$/.test(data.phone)) { say('phone', data.phone ? '號碼好像不對，要 0 開頭、9 到 10 碼' : '要有電話才聯絡得到你'); first = first || form.phone; }
+  if (!/^(09\d{8}|0[1-8]\d{7,8})$/.test(data.phone)) { say('phone', data.phone ? '號碼好像不對，手機是 09 開頭共 10 碼' : '要有電話才聯絡得到你'); first = first || form.phone; }
   if (!data.issues && !data.desc) { say('issues', '點選上面的故障狀況，或在這裡寫幾個字'); first = first || form.desc; }
   if (first) return first.focus();
   $('send').disabled = true; $('send').textContent = '送出中…';

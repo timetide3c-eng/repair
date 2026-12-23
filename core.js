@@ -1,6 +1,6 @@
 // core.js：後台各頁共用的工具、資料狀態、動作和小元件。
-import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=3';
-import { SHOP_NAME, BRANDS, ISSUES, MODELS, FIREBASE } from './config.js?v=3';
+import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=4';
+import { SHOP_NAME, BRANDS, ISSUES, MODELS, FIREBASE } from './config.js?v=4';
 export { html, render, useState, useEffect, useMemo, useRef, SHOP_NAME, BRANDS, ISSUES, MODELS, FIREBASE };
 
 export const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO;
@@ -9,13 +9,15 @@ export const FORM_URL = new URL('./', location.href.split(/[?#]/)[0]).href;
 
 // ═════════ 小工具 ═════════
 
-export const digits = (s) => String(s ?? '').replace(/\D/g, '');
+export const digits = (s) => String(s ?? '').normalize('NFKC').replace(/\D/g, '');
 export const cleanPhone = (s) => { const d = digits(s); return (d.length >= 11 ? d.replace(/^(00)?8860?/, '0') : d).slice(0, 10); };
 export const showPhone = (p) => (/^09\d{8}$/.test(p || '') ? `${p.slice(0, 4)}-${p.slice(4, 7)}-${p.slice(7)}` : p || '');
+// 手機要 09 開頭共 10 碼，市話要有區碼
+export const okPhone = (p) => /^(09\d{8}|0[1-8]\d{7,8})$/.test(p || '');
 export const tail = (p) => (p ? p.slice(-3) : '');
 export const norm = (s) => String(s ?? '').toLowerCase().replace(/[\s\-－（）()／/]/g, '');
 export const money = (n) => (n < 0 ? '-$' : '$') + Math.abs(Math.round(Number(n) || 0)).toLocaleString('en-US');
-export const toNum = (s) => { const d = digits(s); return d === '' ? null : Number(d.slice(0, 9)); };
+export const toNum = (s) => { const d = digits(String(s ?? '').normalize('NFKC').replace(/\.\d*\s*$/, '')); return d === '' ? null : Number(d.slice(0, 9)); };
 export const pad = (n) => String(n).padStart(2, '0');
 export const ymd = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 export const showDate = (t) => {
@@ -60,7 +62,7 @@ export const PART_CATS = ['螢幕', '電池', '充電孔', '鏡頭', '背蓋', '
 export const guessCat = (name) => {
   const rules = [
     [/保護貼|玻璃貼|滿版|鏡頭貼|手機殼|保護殼|皮套|充電線|傳輸線|快充線|充電頭|豆腐頭|耳機|行動電源|支架|記憶卡|充電器/, '配件'],
-    [/側鍵|按鍵|開機鍵|音量鍵|home鍵/i, '按鍵'], [/螢幕|總成|面板|oled|lcd|液晶/i, '螢幕'], [/電池/, '電池'], [/尾插|充電|type-?c/i, '充電孔'],
+    [/^膠|膠(\(|（|$)|(電池|防水|液晶|背|框)膠/, '耗材'], [/側鍵|按鍵|開機鍵|音量鍵|home鍵|開機排/i, '按鍵'], [/螢幕|總成|面板|oled|lcd|液晶/i, '螢幕'], [/電池/, '電池'], [/尾插|充電|type-?c/i, '充電孔'],
     [/鏡頭/, '鏡頭'], [/背蓋|後蓋|背板|後玻璃/, '背蓋'], [/聽筒|喇叭|麥克風|揚聲/, '聲音'], [/排線/, '排線'], [/膠|螺絲|膜|工具|清潔/, '耗材']];
   return (rules.find(([re]) => re.test(name)) || [0, '其他'])[1];
 };
@@ -141,7 +143,7 @@ export function nextNo() {
 export function moveOp(t, to, extra = {}) {
   const data = { status: to, log: logged(to), ...extra };
   if (to === 'ready') data.readyAt = Date.now();
-  if (to === 'closed' || to === 'returned') { data.closedAt = Date.now(); data.passcode = ''; } else if (t.closedAt) { data.closedAt = null; data.paid = null; }
+  if (to === 'closed' || to === 'returned') { data.closedAt = Date.now(); data.passcode = ''; } else if (t.closedAt) { data.closedAt = null; data.paid = null; if (t.status === 'returned' && t.was) Object.assign(data, t.was); }
   return up('tickets', t.id, data);
 }
 
@@ -201,7 +203,7 @@ export function customerOps(f) {
   const old = f.customerId ? S.byCustomer.get(f.customerId) : findByPhone(f.phone);
   if (old) {
     const patch = {};
-    if (f.name && f.name !== old.name) patch.name = f.name;
+    if (f.name && f.name !== old.name) { patch.name = f.name; if (old.name && old.accounts?.length) Object.assign(patch, { accounts: old.accounts.map((a) => ({ ...a, ok: false })), cardSig: '' }); }
     if (f.line && f.line !== old.line) patch.line = f.line;
     if (f.phone && f.phone !== old.phone) patch.phone = f.phone;
     return { id: old.id, ops: Object.keys(patch).length ? [up('customers', old.id, patch)] : [] };
@@ -234,8 +236,8 @@ export function readRoute() {
 }
 export let depth = 0, listY = 0;
 export const go = (path) => { location.hash = '#/' + path; };
-export const replace = (path) => { history.replaceState(null, '', '#/' + path); set({ route: readRoute() }); };
-export const back = () => (depth > 0 ? history.back() : go(S.route.tab));
+export const replace = (path) => { history.replaceState(null, '', '#/' + path); set({ route: readRoute() }); scrollTo(0, 0); };
+export const back = () => { if (depth > 0) { depth--; history.back(); } else go(S.route.tab); };
 addEventListener('click', (e) => { if (e.target.closest?.('a[href^="#/"]')) depth++; }, true);
 addEventListener('hashchange', () => {
   const was = S.route, next = readRoute();
@@ -278,9 +280,9 @@ export const ICON = {
 };
 export const Icon = ({ of }) => html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${ICON[of]}</svg>`;
 
-export function Nav({ tab }) {
+export function Nav({ tab, asks = 0 }) {
   const items = [['t', '維修單'], ['p', '料件'], ['h', '手機'], ['c', '客戶'], S.role === 'owner' && ['r', '報表'], ['s', '設定']].filter(Boolean);
-  const here = 'pknivl'.includes(tab) ? 'p' : tab, fresh = S.intakes.length + S.links.length;
+  const here = 'pknivl'.includes(tab) ? 'p' : tab, fresh = S.intakes.length + asks;
   return html`<nav class="nav" aria-label="主選單">
     <img class="home" src="logo-small.svg" alt="拾機" />
     ${items.map(([k, name]) => html`<a key=${k} href=${'#/' + k} class=${k === 's' ? 'last' : ''} aria-current=${here === k ? 'page' : null}>
@@ -291,7 +293,9 @@ export function Nav({ tab }) {
 // 料件底下的分頁
 export function StockTabs({ on }) {
   const wait = (S.returns || []).filter((r) => r.status === 'wait').reduce((n, r) => n + r.qty, 0);
-  return html`<nav class="subs" aria-label="料件分頁">${[['p', '庫存'], ['k', '銷售'], ['i', '進貨單'], ['n', 'NG 待退', wait], ['v', '廠商'], ['l', '進出紀錄']].map(([k, name, n]) => html`<a key=${k} href=${'#/' + k} aria-current=${on === k ? 'page' : null}>${name}${n > 0 && html`<span class="n">${n}</span>`}</a>`)}</nav>`;
+  const ref = useRef();
+  useEffect(() => { const el = ref.current?.querySelector('[aria-current]'); if (el) ref.current.scrollLeft = el.offsetLeft - 60; }, [on]);
+  return html`<nav class="subs" ref=${ref} aria-label="料件分頁">${[['p', '庫存'], ['k', '銷售'], ['i', '進貨單'], ['n', 'NG 待退', wait], ['v', '廠商'], ['l', '進出紀錄']].map(([k, name, n]) => html`<a key=${k} href=${'#/' + k} aria-current=${on === k ? 'page' : null}>${name}${n > 0 && html`<span class="n">${n}</span>`}</a>`)}</nav>`;
 }
 
 export function Head({ title, action, kw, setKw, hint, tabs, tab, setTab, sub }) {
@@ -329,8 +333,7 @@ export function Auto({ value, onSave, number, clean, area, ...rest }) {
     live.current.editing = false;
     if (!editing) return;
     const out = number ? toNum(raw) : clean ? clean(raw) : raw.trim();
-    if (show(out) !== show(old)) cb(out);
-    setText(show(out));
+    setText(show(show(out) !== show(old) && cb(out) === false ? old : out)); // onSave 回傳 false 代表沒存，欄位要變回來
   };
   useEffect(() => () => flush(), []);
   const props = { ...rest, value: text, autocomplete: 'off', onInput: (e) => { live.current.editing = true; live.current.text = e.target.value; setText(e.target.value); }, onBlur: flush };
@@ -383,8 +386,8 @@ export function Who({ f, change, line = true }) {
   }, [ph, f.name, picked, S.customers]);
   const past = picked ? S.tickets.filter((t) => t.customerId === picked.id).length : 0;
   return html`<div>
-    <${Row} label="電話" hint=${picked ? `老客戶，修過 ${past} 次` : ph && ph.length < 9 ? '還沒打完' : ''}>
-      <input class="n" type="tel" inputmode="numeric" autocomplete="off" placeholder="09 開頭，或直接打末三碼找老客戶" value=${showPhone(ph)} onInput=${(e) => { const phone = cleanPhone(e.target.value); const same = findByPhone(phone); change(same ? { phone, customerId: same.id, name: same.name || f.name, line: same.line || f.line } : { phone, customerId: '' }); }} /></${Row}>
+    <${Row} label="電話" hint=${picked ? `老客戶，修過 ${past} 次${(picked.accounts || []).filter((a) => a.ok).map((a) => `，${a.email} 登入看得到這筆`).join('')}` : ph && !okPhone(ph) ? '還沒打完' : ''}>
+      <input class="n" type="tel" inputmode="numeric" autocomplete="off" placeholder="打末三碼可以找老客戶" value=${showPhone(ph)} onInput=${(e) => { const phone = cleanPhone(e.target.value); const same = findByPhone(phone); change(same ? { phone, customerId: same.id, name: same.name || f.name, line: same.line || f.line } : { phone, customerId: '' }); }} /></${Row}>
     ${hits.length > 0 && html`<div class="hits">${hits.map((c) => html`<button type="button" key=${c.id} onClick=${() => change({ customerId: c.id, phone: c.phone, name: c.name, line: c.line || '' })}><span>${c.name || '沒留姓名'}</span><small class="n">${showPhone(c.phone)}</small></button>`)}</div>`}
     <${Row} label="姓名"><input autocomplete="off" placeholder="怎麼稱呼" maxlength="30" value=${f.name} onInput=${(e) => change({ name: e.target.value })} /></${Row}>
     ${line && html`<${Row} label="LINE"><input autocomplete="off" placeholder="選填" maxlength="40" value=${f.line} onInput=${(e) => change({ line: e.target.value })} /></${Row}>`}
