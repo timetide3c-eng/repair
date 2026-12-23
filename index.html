@@ -51,8 +51,8 @@ footer { padding: 20px 6px 0; color: #D5E5EB; font-size: 15px; line-height: 1.8;
 footer p { margin: 0; } footer a { color: #fff; }
 .strip { margin: 0 -12px; padding: 8px 14px; background: var(--amber); font-size: 14px; font-weight: 600; text-align: center; }
 </style>
-<link rel="stylesheet" href="look-board.css?v=6">
-<link rel="stylesheet" href="look-meter.css?v=6">
+<link rel="stylesheet" href="look-board.css?v=7">
+<link rel="stylesheet" href="look-meter.css?v=7">
 </head>
 <body>
 <p class="strip" id="strip" hidden>示範版，都是假資料</p>
@@ -66,7 +66,7 @@ footer p { margin: 0; } footer a { color: #fff; }
   <footer id="shop" hidden></footer>
 </div>
 <script type="module">
-import { shopInfo } from './shop.js?v=6';
+import { shopInfo } from './shop.js?v=7';
 const demo = new URLSearchParams(location.search).has('demo');
 if (demo) { document.getElementById('strip').hidden = false; document.querySelectorAll('nav a').forEach((a) => { a.href += '?demo'; }); }
 shopInfo(document.getElementById('shop'), demo).catch(() => {});

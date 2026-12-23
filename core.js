@@ -1,6 +1,6 @@
 // core.js：後台各頁共用的工具、資料狀態、動作和小元件。
-import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=6';
-import { SHOP_NAME, BRANDS, ISSUES, MODELS, FIREBASE } from './config.js?v=6';
+import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=7';
+import { SHOP_NAME, BRANDS, ISSUES, MODELS, FIREBASE } from './config.js?v=7';
 export { html, render, useState, useEffect, useMemo, useRef, SHOP_NAME, BRANDS, ISSUES, MODELS, FIREBASE };
 
 export const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO;
@@ -75,7 +75,7 @@ export const MOVE = { first: '建檔', in: '進貨', use: '維修用掉', sale: 
 
 export const S = {
   user: undefined, role: undefined, tickets: null, parts: null, phones: null, customers: null,
-  vendors: null, purchases: null, returns: null, moves: null, sales: null, expenses: [],
+  vendors: null, purchases: null, returns: null, moves: null, sales: null, drawer: null, closes: null, expenses: [],
   intakes: [], links: [], staff: [], shop: {}, toast: null, ask: null, waiting: 0, stuck: false, error: '',
   route: readRoute(), ui: document.documentElement.dataset.ui || 'slip', byCustomer: new Map(), byPart: new Map(), byVendor: new Map(),
 };
@@ -233,7 +233,7 @@ export function searchTickets(kw) {
 export function readRoute() {
   const [path, qs = ''] = (location.hash.replace(/^#\/?/, '') || 't').split('?');
   const [tab, id] = path.split('/');
-  return { tab: /^[tpknivlhcrs]$/.test(tab) ? tab : 't', id: id || '', q: new URLSearchParams(qs) };
+  return { tab: /^[tpknivlhcrsd]$/.test(tab) ? tab : 't', id: id || '', q: new URLSearchParams(qs) };
 }
 export let depth = 0, listY = 0;
 export const go = (path) => { location.hash = '#/' + path; };
@@ -276,14 +276,15 @@ export const ICON = {
   p: html`<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 12h18M10 8h4M10 16h4"/>`,
   h: html`<rect x="6.5" y="2.5" width="11" height="19" rx="2.4"/><path d="M10.5 18.5h3"/>`,
   c: html`<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.8-4 3.7-6 7.5-6s6.7 2 7.5 6"/>`,
+  d: html`<path d="M3.5 11h17v8.5h-17z"/><path d="M6.5 11V5h11v6M10 15.2h4"/>`,
   r: html`<path d="M4 4v16h16"/><path d="M8 16v-4M12.5 16V8M17 16v-6"/>`,
   s: html`<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/>`,
 };
 export const Icon = ({ of }) => html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${ICON[of]}</svg>`;
 
 export function Nav({ tab, asks = 0 }) {
-  const items = [['t', '維修單'], ['p', '料件'], ['h', '手機'], ['c', '客戶'], S.role === 'owner' && ['r', '報表'], ['s', '設定']].filter(Boolean);
-  const here = 'pknivl'.includes(tab) ? 'p' : tab, fresh = S.intakes.length + asks;
+  const items = [['t', '維修單'], ['p', '料件'], ['h', '手機'], ['c', '客戶'], S.role === 'owner' ? ['r', '報表'] : ['d', '日結'], ['s', '設定']];
+  const here = 'pknivl'.includes(tab) ? 'p' : tab === 'd' && S.role === 'owner' ? 'r' : tab, fresh = S.intakes.length + asks;
   return html`<nav class="nav" aria-label="主選單">
     <img class="home" src="logo-small.svg" alt="拾機" />
     ${items.map(([k, name]) => html`<a key=${k} href=${'#/' + k} class=${k === 's' ? 'last' : ''} aria-current=${here === k ? 'page' : null}>
@@ -347,6 +348,9 @@ export const Chips = ({ options, value, onPick, multi, names }) => html`<div cla
   return html`<button type="button" key=${o} aria-pressed=${on ? 'true' : 'false'} onClick=${() => onPick(multi ? (on ? value.filter((x) => x !== o) : [...(value || []), o]) : on ? '' : o)}>${names ? names(o) : o}</button>`;
 })}</div>`;
 
+// 錢怎麼收、怎麼付。只有現金會進出錢櫃，沒選過的都當現金
+export const PayBy = ({ value, onPick, out }) => html`<div class="payby"><${Chips} options=${['cash', 'bank']} value=${value === 'bank' ? 'bank' : 'cash'} onPick=${(v) => v && onPick(v)} names=${(k) => (k === 'cash' ? '現金' : out ? '轉帳' : '轉帳或刷卡')} /></div>`;
+
 export function Modal({ title, onClose, children, end, wide }) {
   const ref = useRef(), down = useRef(null);
   useEffect(() => { const d = ref.current; d.showModal(); return () => d.open && d.close(); }, []);
@@ -358,7 +362,7 @@ export function Modal({ title, onClose, children, end, wide }) {
 export function AskBox() {
   const a = S.ask;
   const [tick, setTick] = useState(true);
-  useEffect(() => setTick(true), [a]);
+  useEffect(() => setTick(a?.tick !== false), [a]);
   if (!a) return null;
   return html`<${Modal} title=${a.title} onClose=${() => a.done(null)} end=${html`<button class="btn line" onClick=${() => a.done(null)}>先不要</button><button class=${cx('btn', a.red && 'red')} onClick=${() => a.done({ tick })}>${a.ok}</button>`}>
     ${a.body && html`<p>${a.body}</p>`}

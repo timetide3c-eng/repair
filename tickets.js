@@ -1,8 +1,8 @@
 // tickets.js：維修單清單、開單、內頁
-import { Auto, BRANDS, BackBar, Chips, FLOW, Head, ISSUES, MODELS, Missing, Modal, ModelInput, NumberDialog, OPEN, Pane, Row, S, SHOP_NAME, STATUS, Slip, WARRANTY, Who, ago, ask, back, backend, cleanPhone, customerOf, customerOps, cx, daysAgo, device, digits, dueOf, findByPhone, go, html, imeiLooksWrong, inc, money, moveOp, myName, nextNo, norm, now, okPhone, partMove, partsCost, put, replace, returnPartOps, save, searchTickets, set, showDate, showPhone, showTime, tail, takePartOps, toNum, toast, up, useMemo, useRef, useState, warrantyText } from './core.js?v=6';
-import { ScanButton } from './camera.js?v=6';
-import { NgDialog } from './ng.js?v=6';
-import { linkOps, refuseOps, toConfirm } from './cards.js?v=6';
+import { Auto, BRANDS, BackBar, Chips, FLOW, Head, ISSUES, MODELS, Missing, Modal, ModelInput, NumberDialog, OPEN, Pane, PayBy, Row, S, SHOP_NAME, STATUS, Slip, WARRANTY, Who, ago, ask, back, backend, cleanPhone, customerOf, customerOps, cx, daysAgo, device, digits, dueOf, findByPhone, go, html, imeiLooksWrong, inc, money, moveOp, myName, nextNo, norm, now, okPhone, partMove, partsCost, put, replace, returnPartOps, save, searchTickets, set, showDate, showPhone, showTime, tail, takePartOps, toNum, toast, up, useMemo, useRef, useState, warrantyText } from './core.js?v=7';
+import { ScanButton } from './camera.js?v=7';
+import { NgDialog } from './ng.js?v=7';
+import { linkOps, refuseOps, toConfirm } from './cards.js?v=7';
 
 // ═════════ 維修單 ═════════
 
@@ -61,7 +61,7 @@ export function NewTicket({ intakeId, customerId }) {
   const intake = useRef(S.intakes.find((i) => i.id === intakeId)).current, plainNew = !intakeId && !customerId;
   const linked = intake?.uid && S.customers.find((c) => c.accounts?.some((a) => a.uid === intake.uid && a.ok));
   const start = (kept) => {
-    const base = { link: false, customerId: '', phone: '', name: '', line: '', brand: 'iPhone', model: '', color: '', imei: '', issues: [], desc: '', passcode: '', price: '', deposit: '', note: '' };
+    const base = { link: false, customerId: '', phone: '', name: '', line: '', brand: 'iPhone', model: '', color: '', imei: '', issues: [], desc: '', passcode: '', price: '', deposit: '', depositBy: 'cash', note: '' };
     if (intake) {
       const phone = cleanPhone(intake.phone), old = findByPhone(phone);
       const known = String(intake.issues || '').split('、').filter(Boolean).slice(0, 14);
@@ -86,7 +86,7 @@ export function NewTicket({ intakeId, customerId }) {
     const ops = [...who.ops, put('tickets', id, {
       no: nextNo(), status: 'check', customerId: who.id, name: f.name.trim(), phone: f.phone,
       brand: f.brand || '其他', model: f.model.trim(), color: f.color.trim(), imei: f.imei.trim(), issues: f.issues, desc: f.desc.trim(),
-      passcode: f.passcode.trim(), note: f.note.trim(), parts: [], price: toNum(f.price), deposit: toNum(f.deposit), depositAt: toNum(f.deposit) ? Date.now() : null, extraCost: null,
+      passcode: f.passcode.trim(), note: f.note.trim(), parts: [], price: toNum(f.price), deposit: toNum(f.deposit), depositAt: toNum(f.deposit) ? Date.now() : null, depositBy: f.depositBy || 'cash', extraCost: null,
       warrantyDays: 180, from: intake ? 'web' : 'shop', log: [{ s: 'check', t: Date.now(), by: myName() }], createdAt: now(),
     })];
     if (intake) ops.push({ op: 'delete', path: ['intakes', intake.id] });
@@ -117,7 +117,7 @@ export function NewTicket({ intakeId, customerId }) {
         <${Row} label="說明"><textarea placeholder="例：摔到右上角，觸控會自己跳" maxlength="500" value=${f.desc} onInput=${(e) => change({ desc: e.target.value })}></textarea></${Row}></div>
       <div class="sec"><h3>金額</h3>
         <${Row} label="報價"><input class="n" inputmode="numeric" placeholder="還沒報可以空著" value=${f.price} onInput=${(e) => change({ price: digits(e.target.value) })} /></${Row}>
-        <${Row} label="訂金"><input class="n" inputmode="numeric" placeholder="沒收就空著" value=${f.deposit} onInput=${(e) => change({ deposit: digits(e.target.value) })} /></${Row}>
+        <${Row} group label="訂金"><input class="n" aria-label="訂金" inputmode="numeric" placeholder="沒收就空著" value=${f.deposit} onInput=${(e) => change({ deposit: digits(e.target.value) })} />${toNum(f.deposit) > 0 && html`<${PayBy} value=${f.depositBy} onPick=${(depositBy) => change({ depositBy })} />`}</${Row}>
       </div>
     </div>
     ${intake && html`<div class="foot"><button class="plain red" onClick=${drop}>不收，刪掉這張</button></div>`}
@@ -125,17 +125,18 @@ export function NewTicket({ intakeId, customerId }) {
 }
 
 export function Ticket({ t }) {
-  const [dlg, setDlg] = useState('');
+  const [dlg, setDlg] = useState(''), [payBy, setPayBy] = useState('cash');
   const [allIssues, setAllIssues] = useState(false);
   const c = customerOf(t), st = STATUS[t.status] || STATUS.check;
-  const edit = (patch) => save([up('tickets', t.id, { ...patch, ...('deposit' in patch && !t.deposit ? { depositAt: Date.now() } : {}) })], '已儲存');
+  const edit = (patch) => save([up('tickets', t.id, { ...patch, ...('deposit' in patch && !t.deposit ? { depositAt: Date.now() } : {}), ...('extraCost' in patch && !t.extraCost ? { extraAt: Date.now() } : {}) })], '已儲存');
   const cost = partsCost(t) + (t.extraCost || 0);
 
   const move = async (to) => {
     if (to === t.status) return;
     if (t.closedAt && to !== 'closed' && !(await ask({ title: '重開這張單？', body: `${showDate(t.closedAt)} 已經結案。重開後那天的收入會拿掉，再結案會算在新的日期。`, ok: '重開' }))) return;
     if (to === 'closed' && t.price != null && dueOf(t) < 0) {
-      if (await ask({ title: '訂金比報價多', body: `要退客人 ${money(-dueOf(t))}，報價維持 ${money(t.price)}。`, ok: '退款並結案' })) save([moveOp(t, 'closed', { paid: dueOf(t) })], '已結案');
+      const r = await ask({ title: '訂金比報價多', body: `要退客人 ${money(-dueOf(t))}，報價維持 ${money(t.price)}。`, ok: '退款並結案', check: '從錢櫃拿現金退' });
+      if (r) save([moveOp(t, 'closed', { paid: dueOf(t), payBy: r.tick ? 'cash' : 'bank' })], '已結案');
       return;
     }
     if (to === 'closed') return setDlg('close');
@@ -172,9 +173,10 @@ export function Ticket({ t }) {
 
       <div class="sec"><h3>金額</h3>
         <${Row} label="報價"><${Auto} number value=${t.price} placeholder="還沒報價" onSave=${(price) => edit({ price })} /></${Row}>
-        <${Row} label="訂金"><${Auto} number value=${t.deposit} placeholder="沒收" onSave=${(deposit) => edit({ deposit })} /></${Row}>
-        <${Row} label="其他成本"><${Auto} number value=${t.extraCost} placeholder="外購料、外送工錢" onSave=${(extraCost) => edit({ extraCost })} /></${Row}>
+        <${Row} group label="訂金"><${Auto} number aria-label="訂金" value=${t.deposit} placeholder="沒收" onSave=${(deposit) => edit({ deposit })} />${t.deposit > 0 && html`<${PayBy} value=${t.depositBy} onPick=${(depositBy) => edit({ depositBy })} />`}</${Row}>
+        <${Row} group label="其他成本"><${Auto} number aria-label="其他成本" value=${t.extraCost} placeholder="外購料、外送工錢" onSave=${(extraCost) => edit({ extraCost })} />${t.extraCost > 0 && html`<${PayBy} out value=${t.extraBy} onPick=${(extraBy) => edit({ extraBy })} />`}</${Row}>
         <${Row} label="保固"><select value=${String(t.warrantyDays ?? 0)} onChange=${(e) => edit({ warrantyDays: +e.target.value })}>${[...new Set([...WARRANTY, t.warrantyDays ?? 0])].sort((a, b) => a - b).map((d) => html`<option key=${d} value=${String(d)}>${d ? `${d} 天` : '不保固'}</option>`)}</select></${Row}>
+        ${!OPEN.includes(t.status) && !!(t.paid ?? dueOf(t)) && html`<${Row} group label="怎麼收的"><${PayBy} value=${t.payBy} onPick=${(by) => edit({ payBy: by })} /></${Row}>`}
         <div class="due"><span>${OPEN.includes(t.status) ? '尾款' : '已收'}</span><span class="n">${money(OPEN.includes(t.status) ? dueOf(t) : (t.paid ?? dueOf(t)) + (t.deposit || 0))}</span></div>
         <p class="fine">成本 <span class="n">${money(cost)}</span>，毛利 <span class="n">${money((t.price || 0) - cost)}</span>${warrantyText(t) && html`<br />${warrantyText(t)}`}</p></div>
 
@@ -191,17 +193,17 @@ export function Ticket({ t }) {
     ${dlg?.id && html`<${NgDialog} p=${dlg} max=${dlg.qty} ticket=${t} onClose=${() => setDlg('')} />`}
     ${dlg === 'return' && html`<${GiveBack} t=${t} onClose=${() => setDlg('')} />`}
     ${dlg === 'close' && html`<${NumberDialog} title="取件結案" label="這次收的尾款" start=${Math.max(0, dueOf(t))} ok="收款並結案" onClose=${() => setDlg('')}
-      extra=${(n) => html`<p style="padding-top:10px">${t.price == null ? '這張還沒填報價，會用收到的金額當作維修費。' : n != null && n !== dueOf(t) ? `跟應收的 ${money(dueOf(t))} 不一樣，報價會改成 ${money(n + (t.deposit || 0))}。` : `報價 ${money(t.price)}${t.deposit ? `，已收訂金 ${money(t.deposit)}` : ''}。`}${t.warrantyDays ? `保固從今天起 ${t.warrantyDays} 天。` : ''}</p>`}
-      onDone=${(n) => { setDlg(''); save([moveOp(t, 'closed', { paid: n, price: n + (t.deposit || 0) })], '已結案'); }} />`}`;
+      extra=${(n) => html`${n > 0 && html`<${PayBy} value=${payBy} onPick=${setPayBy} />`}<p style="padding-top:10px">${t.price == null ? '這張還沒填報價，會用收到的金額當作維修費。' : n != null && n !== dueOf(t) ? `跟應收的 ${money(dueOf(t))} 不一樣，報價會改成 ${money(n + (t.deposit || 0))}。` : `報價 ${money(t.price)}${t.deposit ? `，已收訂金 ${money(t.deposit)}` : ''}。`}${t.warrantyDays ? `保固從今天起 ${t.warrantyDays} 天。` : ''}</p>`}
+      onDone=${(n) => { setDlg(''); save([moveOp(t, 'closed', { paid: n, payBy, price: n + (t.deposit || 0) })], '已結案'); }} />`}`;
 }
 
 // 沒修退回：可以收檢測費；訂金比檢測費多的部分就是要退給客人的
 function GiveBack({ t, onClose }) {
-  const [fee, setFee] = useState(''), [stock, setStock] = useState(true);
+  const [fee, setFee] = useState(''), [stock, setStock] = useState(true), [payBy, setPayBy] = useState('cash');
   const used = (t.parts || []).length > 0, n = toNum(fee) || 0, due = n - (t.deposit || 0);
-  const done = () => { onClose(); save([...(used && stock ? returnPartOps(t, t.parts) : []), moveOp(t, 'returned', { was: { price: t.price ?? null, warrantyDays: t.warrantyDays ?? 0 }, warrantyDays: 0, price: n, paid: due })], '已結案，未修退回'); };
+  const done = () => { onClose(); save([...(used && stock ? returnPartOps(t, t.parts) : []), moveOp(t, 'returned', { was: { price: t.price ?? null, warrantyDays: t.warrantyDays ?? 0 }, warrantyDays: 0, price: n, paid: due, payBy })], '已結案，未修退回'); };
   return html`<${Modal} title="沒修，把手機退回給客人" onClose=${onClose} end=${html`<button class="btn full" onClick=${done}>${due > 0 ? `收 ${money(due)} 並結案` : due < 0 ? `退客人 ${money(-due)} 並結案` : '退回並結案'}</button>`}>
-    <label><p style="margin-bottom:8px">要收檢測費嗎？不收就空著</p><input class="big-in" inputmode="numeric" autofocus placeholder="0" value=${fee} onInput=${(e) => setFee(digits(e.target.value))} /></label>
+    <label><p style="margin-bottom:8px">要收檢測費嗎？不收就空著</p><input class="big-in" inputmode="numeric" autofocus placeholder="0" value=${fee} onInput=${(e) => setFee(digits(e.target.value))} /></label>${due !== 0 && html`<${PayBy} out=${due < 0} value=${payBy} onPick=${setPayBy} />`}
     ${t.deposit ? html`<p style="padding-top:10px">客人付過訂金 ${money(t.deposit)}。</p>` : ''}
     ${used && html`<label class="tick"><input type="checkbox" checked=${stock} onChange=${(e) => setStock(e.target.checked)} /><span>用掉的料件加回庫存</span></label>`}</${Modal}>`;
 }

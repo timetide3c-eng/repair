@@ -1,15 +1,16 @@
 // admin.js：登入、版面、開始同步資料
-import { AskBox, DEMO, ModelLists, Nav, READY, S, ToastBox, backend, cx, hooks, html, render, set, setBackend, toast, useState, useStore } from './core.js?v=6';
-import { Tickets } from './tickets.js?v=6';
-import { Parts } from './stock.js?v=6';
-import { Purchases, Vendors } from './purchases.js?v=6';
-import { Ledger, Returns } from './ng.js?v=6';
-import { Sales } from './sales.js?v=6';
-import { Phones } from './phones.js?v=6';
-import { Customers } from './customers.js?v=6';
-import { autoLink, refreshCards, toConfirm } from './cards.js?v=6';
-import { Report } from './report.js?v=6';
-import { PrintCard, Settings } from './settings.js?v=6';
+import { AskBox, DEMO, ModelLists, Nav, READY, S, ToastBox, backend, cx, hooks, html, render, set, setBackend, toast, useState, useStore } from './core.js?v=7';
+import { Tickets } from './tickets.js?v=7';
+import { Parts } from './stock.js?v=7';
+import { Purchases, Vendors } from './purchases.js?v=7';
+import { Ledger, Returns } from './ng.js?v=7';
+import { Sales } from './sales.js?v=7';
+import { Phones } from './phones.js?v=7';
+import { Customers } from './customers.js?v=7';
+import { autoLink, refreshCards, toConfirm } from './cards.js?v=7';
+import { Daily } from './drawer.js?v=7';
+import { Report } from './report.js?v=7';
+import { PrintCard, Settings } from './settings.js?v=7';
 
 // ═════════ 進門 ═════════
 
@@ -37,15 +38,15 @@ function App() {
   if (!user) return html`<${Login} />`;
   if (!role) return html`<main class="door"><img src="logo-full.png" alt="拾機" /><h1>這個帳號沒有權限</h1><p>${user.email} 不在員工名單裡。請老闆到「設定」的「員工帳號」加入這個信箱。</p><button class="btn" onClick=${() => backend.signOut()}>換一個帳號</button></main>`;
   const loading = TABLES.some((k) => !S[k]);
-  const Page = { t: Tickets, p: Parts, k: Sales, i: Purchases, n: Returns, v: Vendors, l: Ledger, h: Phones, c: Customers, r: role === 'owner' ? Report : Settings, s: Settings }[r.tab];
-  const wide = 'lrs'.includes(r.tab);
+  const Page = { t: Tickets, p: Parts, k: Sales, i: Purchases, n: Returns, v: Vendors, l: Ledger, h: Phones, c: Customers, r: role === 'owner' ? Report : Daily, d: role === 'owner' ? Report : Daily, s: Settings }[r.tab];
+  const wide = 'lrsd'.includes(r.tab);
   const strip = S.newer ? html`<p class="strip" role="status">後台有新版本<button onClick=${() => location.reload()}>更新</button></p>` : S.stuck ? html`<p class="strip" role="status">沒有網路，${S.waiting} 筆修改會在連上後自動存</p>` : DEMO ? html`<p class="strip">示範版，都是假資料，隨便點沒關係</p>` : null;
   return html`${strip}<div class=${cx('shell', r.id && !wide && 'open', strip && 'has-strip')} data-tab=${r.tab}><${Nav} tab=${r.tab} asks=${loading ? 0 : toConfirm().length} />
     ${loading ? html`<section class="list wide-page"><p class="boot">${S.error || '讀取資料中…'}</p></section>` : html`<${Page} id=${wide ? '' : r.id} q=${r.q} />`}</div>
     <${ModelLists} /><datalist id="vendors">${(S.vendors || []).map((v) => html`<option key=${v.id} value=${v.name} />`)}</datalist><${AskBox} /><${ToastBox} />`;
 }
 
-const TABLES = ['tickets', 'parts', 'phones', 'customers', 'vendors', 'purchases', 'returns', 'moves', 'sales'];
+const TABLES = ['tickets', 'parts', 'phones', 'customers', 'vendors', 'purchases', 'returns', 'moves', 'sales', 'drawer', 'closes'];
 let started = false;
 function startWatching() {
   if (started) return;
@@ -68,7 +69,7 @@ function startWatching() {
   backend.watchLinks(notice('links', '有客人要連結紀錄'), fail);
   // 沒有自己選過介面的裝置，下次打開就跟著店家選的
   backend.watchShop((shop) => { try { localStorage.setItem('shiji-shop-ui', shop.ui || 'slip'); } catch {} set({ shop }); }, fail);
-  if (S.role === 'owner') backend.watchStaff((staff) => set({ staff }), fail);
+  backend.watchStaff((staff) => set({ staff }), fail); // 日結要選人，店員也要知道自己登記的名字
 }
 
 // LINE 內建瀏覽器打不開 Google 登入，直接請 LINE 換到外面的瀏覽器
@@ -76,7 +77,7 @@ if (!DEMO && /Line\//.test(navigator.userAgent) && !location.search.includes('op
 
 hooks.saved = () => refreshCards();
 
-const { createBackend } = await (DEMO ? import('./demo.js?v=6') : import('./data.js?v=6'));
+const { createBackend } = await (DEMO ? import('./demo.js?v=7') : import('./data.js?v=7'));
 if (READY) {
   setBackend(createBackend());
   backend.onUser(async (user) => {

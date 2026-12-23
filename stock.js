@@ -1,7 +1,7 @@
 // stock.js：料件庫存
-import { Auto, BackBar, Chips, Head, Missing, Modal, NumberDialog, PART_CATS, Pane, Row, S, Slip, ask, backend, digits, go, guessCat, html, money, norm, now, partMove, put, replace, save, showTime, toNum, toast, up, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=6';
-import { SnapButton, purchaseOps } from './purchases.js?v=6';
-import { MoveText, NgDialog } from './ng.js?v=6';
+import { Auto, BackBar, Chips, Head, Missing, Modal, NumberDialog, PART_CATS, Pane, Row, S, Slip, ask, backend, digits, go, guessCat, html, money, norm, now, partMove, put, replace, save, showTime, toNum, toast, up, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=7';
+import { PayChips, SnapButton, purchaseOps } from './purchases.js?v=7';
+import { MoveText, NgDialog } from './ng.js?v=7';
 
 // ═════════ 料件庫存 ═════════
 
@@ -44,7 +44,7 @@ export const newPartOps = (f) => {
 };
 
 // 有數量又有進價的時候要選，不選就不知道該不該算支出
-const PAID = ['今天付的', '還沒付', '本來就有的'];
+const PAID = ['今天付現金', '今天轉帳', '還沒付', '本來就有的'];
 export function NewPart() {
   const [f, setF] = useState({ name: '', cat: '', fit: '', qty: '', min: '', cost: '', price: '', place: '', vendor: '', pay: '' });
   const [err, setErr] = useState('');
@@ -55,11 +55,11 @@ export function NewPart() {
     const name = f.name.trim();
     if (!name) return setErr('料件要有名稱');
     if (S.parts.some((p) => norm(p.name) === norm(name))) return setErr('已經有同名的料件了，直接到那一項按「進貨」');
-    if (worth && !f.pay) return setErr('選一下這批的錢是今天付的、還沒付，還是本來就有的庫存');
+    if (worth && !f.pay) return setErr('選一下這批的錢是今天付的、還沒付，還是本來就有的');
     const it = { name, cat: f.cat, fit: f.fit.trim(), qty: toNum(f.qty), min: toNum(f.min), cost: toNum(f.cost), price: toNum(f.price), place: f.place.trim(), vendor: f.vendor.trim() };
-    if (worth && f.pay !== PAID[2]) { // 新買的：一起開一張進貨單，報表才有這筆支出
-      const made = purchaseOps({ vendor: it.vendor, no: '', date: ymd(), paid: f.pay === PAID[0], items: [it] });
-      save(made.ops, f.pay === PAID[0] ? `料件已新增，支出 ${money(worth)} 記在今天` : '料件已新增，付款後才算支出');
+    if (worth && f.pay !== PAID[3]) { // 新買的：一起開一張進貨單，報表才有這筆支出
+      const paid = f.pay !== PAID[2], made = purchaseOps({ vendor: it.vendor, no: '', date: ymd(), paid, payBy: f.pay === PAID[1] ? 'bank' : 'cash', items: [it] });
+      save(made.ops, paid ? `料件已新增，支出 ${money(worth)} 記在今天` : '料件已新增，付款後才算支出');
       return replace('p/' + made.partIds[0]);
     }
     const made = newPartOps(it);
@@ -74,7 +74,7 @@ export function NewPart() {
       <${Row} label="現有數量"><input class="n" inputmode="numeric" placeholder="0" value=${f.qty} onInput=${n('qty')} /></${Row}>
       <${Row} label="剩幾個就提醒"><input class="n" inputmode="numeric" value=${f.min} onInput=${n('min')} /></${Row}>
       <${Row} label="進價"><input class="n" inputmode="numeric" value=${f.cost} onInput=${n('cost')} /></${Row}>
-      ${worth > 0 && html`<${Row} group label="這批的錢" hint=${{ [PAID[0]]: `支出 ${money(worth)} 會記在今天`, [PAID[1]]: '付款那天才算支出', [PAID[2]]: '不算支出' }[f.pay]}><${Chips} options=${PAID} value=${f.pay} onPick=${(pay) => { setErr(''); setF({ ...f, pay }); }} /></${Row}>`}
+      ${worth > 0 && html`<${Row} group label="這批的錢" hint=${{ [PAID[0]]: `支出 ${money(worth)} 會記在今天，從錢櫃扣`, [PAID[1]]: `支出 ${money(worth)} 會記在今天`, [PAID[2]]: '付款那天才算支出', [PAID[3]]: '不算支出' }[f.pay]}><${Chips} options=${PAID} value=${f.pay} onPick=${(pay) => { setErr(''); setF({ ...f, pay }); }} /></${Row}>`}
       <${Row} label=${(f.cat || guessCat(f.name)) === '配件' ? '售價' : '維修報價'}><input class="n" inputmode="numeric" placeholder="選填，報價時參考" value=${f.price} onInput=${n('price')} /></${Row}>
       <${Row} label="放哪裡"><input maxlength="30" placeholder="例：A1 抽屜" value=${f.place} onInput=${change('place')} /></${Row}>
       <${Row} label="廠商"><input maxlength="40" list="vendors" placeholder="選填" value=${f.vendor} onInput=${change('vendor')} /></${Row}>
@@ -117,20 +117,20 @@ export function Part({ p }) {
 }
 
 export function StockIn({ p, onClose }) {
-  const [f, setF] = useState({ qty: '', cost: String(p.cost ?? ''), vendor: vendorName(p), paid: true });
+  const [f, setF] = useState({ qty: '', cost: String(p.cost ?? ''), vendor: vendorName(p), paid: true, payBy: 'cash' });
   const change = (patch) => setF((o) => ({ ...o, ...patch }));
   const n = toNum(f.qty), c = toNum(f.cost);
   const done = () => {
     if (!n) return;
     onClose();
-    const made = purchaseOps({ vendor: f.vendor, no: '', date: ymd(), paid: f.paid, items: [{ partId: p.id, name: p.name, qty: n, cost: c }] });
+    const made = purchaseOps({ vendor: f.vendor, no: '', date: ymd(), paid: f.paid, payBy: f.payBy, items: [{ partId: p.id, name: p.name, qty: n, cost: c }] });
     save(made.ops, `現在有 ${p.qty + n} 個${c ? (f.paid ? `，支出 ${money(n * c)} 記在今天` : '，付款後才算支出') : ''}`);
   };
   return html`<${Modal} title=${`進貨：${p.name}`} onClose=${onClose} end=${html`<button class="btn full" disabled=${!n} onClick=${done}>加進庫存</button>`}>
     <label><p style="margin-bottom:8px">進了幾個</p><input class="big-in" inputmode="numeric" autofocus value=${f.qty} onInput=${(e) => change({ qty: digits(e.target.value).slice(0, 5) })} onKeyDown=${(e) => e.key === 'Enter' && done()} /></label>
     <div class="rows" style="padding:12px 0"><${Row} label="單價" hint="會更新成這個料件的進價"><input class="n" inputmode="numeric" value=${f.cost} onInput=${(e) => change({ cost: e.target.value })} /></${Row}>
       <${Row} label="廠商"><input list="vendors" maxlength="40" placeholder="選填" value=${f.vendor} onInput=${(e) => change({ vendor: e.target.value })} /></${Row}>
-      <${Row} group label="付款"><${Chips} options=${['已付', '還沒付']} value=${f.paid ? '已付' : '還沒付'} onPick=${(v) => change({ paid: v !== '還沒付' })} /></${Row}></div></${Modal}>`;
+      <${Row} group label="付款"><${PayChips} f=${f} change=${change} /></${Row}></div></${Modal}>`;
 }
 
 // 從 Excel、Google 試算表或記事本整批貼上

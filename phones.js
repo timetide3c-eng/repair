@@ -1,6 +1,7 @@
 // phones.js：手機庫存
-import { Auto, BRANDS, BackBar, Chips, Head, KINDS, MODELS, Missing, Modal, ModelInput, Pane, Row, S, STORAGE, Slip, WARRANTY, Who, ask, backend, customerOf, customerOps, cx, daysAgo, device, digits, go, html, imeiLooksWrong, money, norm, now, okPhone, put, replace, save, showDate, showPhone, toNum, toast, up, useState, warrantyText, ymd } from './core.js?v=6';
-import { ScanButton } from './camera.js?v=6';
+import { Auto, BRANDS, BackBar, Chips, Head, KINDS, MODELS, Missing, Modal, ModelInput, Pane, PayBy, Row, S, STORAGE, Slip, WARRANTY, Who, ask, backend, customerOf, customerOps, cx, daysAgo, device, digits, go, html, imeiLooksWrong, money, norm, now, okPhone, put, replace, save, showDate, showPhone, toNum, toast, up, useState, warrantyText, ymd } from './core.js?v=7';
+import { cashOp, counted } from './money.js?v=7';
+import { ScanButton } from './camera.js?v=7';
 
 // ═════════ 手機庫存 ═════════
 
@@ -36,7 +37,7 @@ export function Phones({ id, q }) {
 
 const twin = (imei, id) => imei && S.phones.find((x) => x.imei === imei && x.id !== id && x.status !== 'sold');
 export function NewPhone({ like }) {
-  const [f, setF] = useState({ brand: like?.brand || 'iPhone', model: like?.model || '', storage: like?.storage || '', color: like?.color || '', kind: like?.kind || '二手', battery: '', imei: '', cost: String(like?.cost ?? ''), price: String(like?.price ?? ''), source: like?.source || '', note: '', inAt: ymd() });
+  const [f, setF] = useState({ brand: like?.brand || 'iPhone', model: like?.model || '', storage: like?.storage || '', color: like?.color || '', kind: like?.kind || '二手', battery: '', imei: '', cost: String(like?.cost ?? ''), price: String(like?.price ?? ''), source: like?.source || '', note: '', inAt: ymd(), costBy: 'cash' });
   const [err, setErr] = useState('');
   const change = (patch) => { setErr(''); setF((o) => ({ ...o, ...patch })); };
   const submit = () => {
@@ -45,7 +46,7 @@ export function NewPhone({ like }) {
     const dup = twin(imei);
     if (dup) return setErr(`這個 IMEI 已經在庫存裡了（${phoneName(dup)}）`);
     const id = backend.newId();
-    save([put('phones', id, { ...f, model: f.model.trim(), color: f.color.trim(), source: f.source.trim(), note: f.note.trim(), imei, battery: f.battery === '' ? null : Math.min(100, +f.battery), cost: toNum(f.cost), price: toNum(f.price), status: 'stock', createdAt: now() })], '手機已加入庫存');
+    save([put('phones', id, { ...f, model: f.model.trim(), color: f.color.trim(), source: f.source.trim(), note: f.note.trim(), imei, battery: f.battery === '' ? null : Math.min(100, +f.battery), cost: toNum(f.cost), price: toNum(f.price), status: 'stock', madeAt: Date.now(), createdAt: now() })], '手機已加入庫存');
     replace('h/' + id);
   };
   return html`<${BackBar} to="手機庫存" />
@@ -57,7 +58,7 @@ export function NewPhone({ like }) {
       <${Row} group label="機況"><${Chips} options=${KINDS} value=${f.kind} onPick=${(kind) => change({ kind })} /></${Row}>
       <${Row} label="電池健康度"><input class="n" inputmode="numeric" placeholder="例：88" value=${f.battery} onInput=${(e) => change({ battery: digits(e.target.value).slice(0, 3) })} /></${Row}>
       <${Row} group label="IMEI" bad=${true} hint=${imeiLooksWrong(f.imei) ? '檢查碼對不起來，可能打錯一碼' : ''}><span class="withbtn"><input class="n" aria-label="IMEI" inputmode="numeric" maxlength="24" placeholder="撥 *#06# 可以查" value=${f.imei} onInput=${(e) => change({ imei: e.target.value })} /><${ScanButton} onCode=${(imei) => { change({ imei }); const dup = twin(imei); if (dup) setErr(`這個 IMEI 已經在庫存裡了（${phoneName(dup)}）`); }} /></span></${Row}>
-      <${Row} label="進價"><input class="n" inputmode="numeric" value=${f.cost} onInput=${(e) => change({ cost: digits(e.target.value) })} /></${Row}>
+      <${Row} group label="進價"><input class="n" aria-label="進價" inputmode="numeric" value=${f.cost} onInput=${(e) => change({ cost: digits(e.target.value) })} />${toNum(f.cost) > 0 && html`<${PayBy} out value=${f.costBy} onPick=${(costBy) => change({ costBy })} />`}</${Row}>
       <${Row} label="標價"><input class="n" inputmode="numeric" value=${f.price} onInput=${(e) => change({ price: digits(e.target.value) })} /></${Row}>
       <${Row} label="進貨日" hint=${toNum(f.cost) ? `支出 ${money(toNum(f.cost))} 會記在${f.inAt && f.inAt !== ymd() ? ` ${showDate(f.inAt)}` : '今天'}` : ''}><input type="date" value=${f.inAt} onInput=${(e) => change({ inAt: e.target.value })} /></${Row}>
       <${Row} label="來源"><input maxlength="40" placeholder="例：廠商名、客人換購" value=${f.source} onInput=${(e) => change({ source: e.target.value })} /></${Row}>
@@ -71,7 +72,9 @@ export function Phone({ h }) {
   const edit = (patch, msg = '已儲存') => save([up('phones', h.id, patch)], msg);
   const buyer = customerOf(h);
   const undoSale = async () => {
-    if (await ask({ title: '取消這筆售出？', body: '手機會回到在庫，買家的購買紀錄也會拿掉。', ok: '取消售出' })) edit({ status: 'stock', soldAt: null, soldPrice: null, customerId: '', warrantyDays: 0 }, '已回到在庫');
+    const old = h.payBy !== 'bank' && h.soldPrice > 0 && counted(h.soldAt);
+    const r = await ask({ title: '取消這筆售出？', body: '手機會回到在庫，買家的購買紀錄也會拿掉。', ok: '取消售出', check: old ? `從錢櫃退 ${money(h.soldPrice)} 現金給客人` : '' });
+    if (r) save([up('phones', h.id, { status: 'stock', soldAt: null, soldPrice: null, customerId: '', warrantyDays: 0 }), ...(old && r.tick ? [cashOp('take', h.soldPrice, `退客人：${phoneName(h)}`.slice(0, 60))] : [])], '已回到在庫');
   };
   const remove = async () => {
     if (!(await ask({ title: `刪除 ${phoneName(h)}？`, body: '刪了就找不回來。賣掉的手機請用「賣出」，紀錄才會留著。', ok: '刪除', red: true }))) return;
@@ -83,7 +86,8 @@ export function Phone({ h }) {
       <div class="top" data-tint=${PHONE_TINT[h.status]}><div class="top-row"><span class=${cx('big', (h.battery == null || h.kind === '全新') && 'zh')}>${h.kind === '全新' ? '全新' : h.battery != null ? html`${h.battery}%<small>電池</small>` : h.kind}</span><div class="who"><h2>${phoneName(h)}</h2><p>${{ stock: '在庫', hold: '保留中', sold: `${showDate(h.soldAt)} 已售出` }[h.status]}</p></div></div></div>
       ${h.status === 'sold' ? html`<div class="sec"><h3>售出紀錄</h3><div class="rows">
           <${Row} group label="賣給"><p class="static">${h.customerId && S.byCustomer.has(h.customerId) ? html`<a href=${'#/c/' + h.customerId}>${buyer.name || showPhone(buyer.phone)}</a>` : '沒留資料'}</p></${Row}>
-          <${Row} group label="保固"><p class="static">${warrantyText(h) || '不保固'}</p></${Row}></div>
+          <${Row} group label="保固"><p class="static">${warrantyText(h) || '不保固'}</p></${Row}>
+          <${Row} group label="怎麼收的"><${PayBy} value=${h.payBy} onPick=${(payBy) => edit({ payBy })} /></${Row}></div>
           <div class="due"><span>售價</span><span class="n">${money(h.soldPrice)}</span></div><p class="fine">毛利 <span class="n">${money((h.soldPrice || 0) - (h.cost || 0))}</span></p></div>`
         : html`<div class="sec"><div class="acts" style="padding-bottom:12px"><button class="btn" onClick=${() => setSell(true)}>賣出</button><button class="btn line" onClick=${() => edit({ status: h.status === 'hold' ? 'stock' : 'hold' }, h.status === 'hold' ? '取消保留' : '已保留')}>${h.status === 'hold' ? '取消保留' : '保留給客人'}</button><a class="btn line" href=${'#/h/new?like=' + h.id}>再加一支同款</a></div></div>`}
       <div class="sec"><h3>手機資料</h3>
@@ -94,7 +98,7 @@ export function Phone({ h }) {
         <${Row} label="機況"><select value=${h.kind} onChange=${(e) => edit({ kind: e.target.value })}>${[...new Set([h.kind || '二手', ...KINDS])].map((x) => html`<option key=${x}>${x}</option>`)}</select></${Row}>
         <${Row} label="電池健康度"><${Auto} number value=${h.battery} placeholder="例：88" onSave=${(battery) => edit({ battery: battery == null ? null : Math.min(100, battery) })} /></${Row}>
         <${Row} group label="IMEI" bad=${true} hint=${imeiLooksWrong(h.imei) ? '檢查碼對不起來，可能打錯一碼' : ''}><span class="withbtn"><${Auto} class="n" aria-label="IMEI" value=${h.imei} maxlength="24" inputmode="numeric" placeholder="撥 *#06# 可以查" onSave=${(imei) => edit({ imei })} /><${ScanButton} onCode=${(imei) => { const dup = twin(imei, h.id); if (dup) toast(`這個 IMEI 已經在庫存裡了（${phoneName(dup)}），沒有存`, { bad: true }); else edit({ imei }, `IMEI 已填入 ${imei}`); }} /></span></${Row}>
-        <${Row} label="進價"><${Auto} number value=${h.cost} onSave=${(cost) => edit({ cost })} /></${Row}>
+        <${Row} group label="進價"><${Auto} number aria-label="進價" value=${h.cost} onSave=${(cost) => edit({ cost })} />${h.cost > 0 && html`<${PayBy} out value=${h.costBy} onPick=${(costBy) => edit({ costBy })} />`}</${Row}>
         <${Row} label="標價"><${Auto} number value=${h.price} onSave=${(price) => edit({ price })} /></${Row}>
         <${Row} label="進貨日" hint=${h.cost ? '報表的支出算在這一天' : ''}><input type="date" value=${h.inAt || ''} onChange=${(e) => edit({ inAt: e.target.value })} /></${Row}>
         <${Row} label="來源"><${Auto} value=${h.source} maxlength="40" onSave=${(source) => edit({ source })} /></${Row}>
@@ -107,16 +111,16 @@ export function Phone({ h }) {
 export function SellPhone({ h, onClose }) {
   const [price, setPrice] = useState(String(h.price ?? ''));
   const [days, setDays] = useState(h.kind === '全新' ? 365 : h.kind === '零件機' ? 0 : 90);
-  const [f, setF] = useState({ phone: '', name: '', line: '', customerId: '' });
+  const [f, setF] = useState({ phone: '', name: '', line: '', customerId: '' }), [payBy, setPayBy] = useState('cash');
   const n = toNum(price), badPhone = f.phone && !okPhone(f.phone);
   const done = () => {
     onClose();
     const who = f.phone || f.name.trim() ? customerOps({ ...f, name: f.name.trim() }) : { id: '', ops: [] };
-    save([...who.ops, up('phones', h.id, { status: 'sold', soldAt: Date.now(), soldPrice: n, customerId: who.id, warrantyDays: days })], `已賣出，毛利 ${money(n - (h.cost || 0))}`);
+    save([...who.ops, up('phones', h.id, { status: 'sold', soldAt: Date.now(), soldPrice: n, payBy, customerId: who.id, warrantyDays: days })], `已賣出，毛利 ${money(n - (h.cost || 0))}`);
   };
   return html`<${Modal} title=${`賣出 ${phoneName(h)}`} onClose=${onClose} end=${html`<button class="btn full" disabled=${n == null || badPhone} onClick=${done}>確認賣出</button>`}>
     <label><p style="margin-bottom:8px">實際賣多少</p><input class="big-in" inputmode="numeric" value=${price} onInput=${(e) => setPrice(digits(e.target.value))} /></label>
-    <div class="rows" style="padding:10px 0"><${Row} label="保固"><select value=${String(days)} onChange=${(e) => setDays(+e.target.value)}>${WARRANTY.map((d) => html`<option key=${d} value=${String(d)}>${d ? `${d} 天` : '不保固'}</option>`)}</select></${Row}>
+    <div class="rows" style="padding:10px 0"><${Row} group label="怎麼收"><${PayBy} value=${payBy} onPick=${setPayBy} /></${Row}><${Row} label="保固"><select value=${String(days)} onChange=${(e) => setDays(+e.target.value)}>${WARRANTY.map((d) => html`<option key=${d} value=${String(d)}>${d ? `${d} 天` : '不保固'}</option>`)}</select></${Row}>
     <${Who} f=${f} change=${(patch) => setF((o) => ({ ...o, ...patch }))} line=${false} /></div>
     <p class="fine">買家可以不填。有填的話，客戶紀錄裡會看到這支手機。</p></${Modal}>`;
 }

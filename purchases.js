@@ -1,6 +1,7 @@
 // purchases.js：拍照進貨、進貨單、廠商
-import { Auto, BackBar, Chips, Head, Missing, Pane, Row, S, Slip, ask, backend, cx, digits, findVendor, go, guessCat, html, inc, matchPart, money, myName, norm, now, partMove, push, put, replace, save, set, showDate, toNum, up, useEffect, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=6';
-import { Lens } from './camera.js?v=6';
+import { Auto, BackBar, Chips, Head, Missing, Pane, PayBy, Row, S, Slip, ask, backend, cx, digits, findVendor, go, guessCat, html, inc, matchPart, money, myName, norm, now, partMove, push, put, replace, save, set, showDate, toNum, up, useEffect, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=7';
+import { cashOp, counted } from './money.js?v=7';
+import { Lens } from './camera.js?v=7';
 
 // 進貨單 → 一次完成：廠商建檔、料件建檔或加庫存、更新進價、寫進出紀錄、存照片
 export function purchaseOps(f) {
@@ -24,12 +25,14 @@ export function purchaseOps(f) {
     items.push({ partId, name: S.byPart.get(partId)?.name || it.name, qty: it.qty, cost: it.cost ?? null, was: S.byPart.get(partId)?.cost ?? null });
   }
   const at = new Date(f.date + 'T12:00').getTime() || Date.now();
-  ops.push(put('purchases', id, { vendorId: v.id, vendor: v.name, no: f.no || '', date: f.date, at, items, total: sumOf(items), paidAt: f.paid ? payDay(f.paidOn) : null, photo: !!f.photo, note: '', by: myName(), createdAt: now() }));
+  ops.push(put('purchases', id, { vendorId: v.id, vendor: v.name, no: f.no || '', date: f.date, at, items, total: sumOf(items), paidAt: f.paid ? payDay(f.paidOn) : null, payBy: f.payBy || 'cash', photo: !!f.photo, note: '', by: myName(), createdAt: now() }));
   if (f.photo) ops.push({ op: 'set', path: ['photos', id], data: { img: f.photo, at: now() } });
   return { id, ops, partIds: items.map((x) => x.partId) };
 }
 // 支出算在付款那天。單子常常是前幾天開的，所以預設是今天，不是單子上的日期
 export const payDay = (day) => (!day || day === ymd() ? Date.now() : new Date(day + 'T12:00').getTime());
+// 付款三選一：現金、轉帳、還沒付
+export const PayChips = ({ f, change }) => html`<${Chips} options=${['cash', 'bank', 'owe']} value=${!f.paid ? 'owe' : f.payBy === 'bank' ? 'bank' : 'cash'} names=${(k) => ({ cash: '付現金', bank: '轉帳', owe: '還沒付' })[k]} onPick=${(v) => v && change(v === 'owe' ? { paid: false } : { paid: true, payBy: v })} />`;
 const sumOf = (items) => items.reduce((a, x) => a + (x.qty || 0) * (x.cost || 0), 0);
 const brief = (items) => (items || []).map((x) => x.name).join('、');
 
@@ -74,7 +77,7 @@ export function Purchases({ id }) {
 const blank = () => ({ key: Math.random().toString(36).slice(2), name: '', slip: '', qty: '1', cost: '', partId: '', maybe: '' });
 
 function NewPurchase({ fromPhoto }) {
-  const [f, setF] = useState({ vendor: '', no: '', date: ymd(), paid: true, paidOn: ymd(), total: null, items: fromPhoto ? [] : [blank()] });
+  const [f, setF] = useState({ vendor: '', no: '', date: ymd(), paid: true, payBy: 'cash', paidOn: ymd(), total: null, items: fromPhoto ? [] : [blank()] });
   const [photo, setPhoto] = useState(''), [busy, setBusy] = useState(fromPhoto), [note, setNote] = useState(''), [err, setErr] = useState(''), [big, setBig] = useState(false);
   const change = (patch) => { setErr(''); setF((o) => ({ ...o, ...patch })); };
   const line = (key, patch) => change({ items: f.items.map((x) => (x.key === key ? { ...x, ...patch } : x)) });
@@ -140,7 +143,7 @@ function NewPurchase({ fromPhoto }) {
         <${Row} label="廠商" hint=${fresh ? '新廠商，會自動加進名單' : ''}><input list="vendors" maxlength="40" placeholder="廠商名稱" value=${f.vendor} onInput=${(e) => change({ vendor: e.target.value })} /></${Row}>
         <${Row} label="單號" bad hint=${twin ? `這個單號 ${showDate(twin.date)} 進過了` : ''}><input class="n" maxlength="40" placeholder="選填" value=${f.no} onInput=${(e) => change({ no: e.target.value })} /></${Row}>
         <${Row} label="單子日期"><input type="date" value=${f.date} onInput=${(e) => change({ date: e.target.value || ymd() })} /></${Row}>
-        <${Row} group label="付款"><${Chips} options=${['已付', '還沒付']} value=${f.paid ? '已付' : '還沒付'} onPick=${(v) => change({ paid: v !== '還沒付' })} /></${Row}>
+        <${Row} group label="付款"><${PayChips} f=${f} change=${change} /></${Row}>
         ${f.paid && html`<${Row} label="付款日" hint=${f.paidOn === ymd() ? '支出會記在今天' : `支出會記在 ${showDate(f.paidOn)}`}><input type="date" value=${f.paidOn} max=${ymd()} onInput=${(e) => change({ paidOn: e.target.value || ymd() })} /></${Row}>`}</div>
       <div class="sec"><h3>品項</h3>${f.items.map((x) => { const maybe = x.maybe && S.byPart.get(x.maybe), linked = x.partId && S.byPart.get(x.partId); return html`<div class="item" key=${x.key}>
           <textarea rows="1" aria-label="品名" placeholder="品名" maxlength="90" value=${x.name} onInput=${(e) => { const name = e.target.value.replace(/\n/g, ''); const hit = matchPart(name); line(x.key, { name, partId: hit?.sure ? hit.part.id : '', maybe: hit && !hit.sure ? hit.part.id : '' }); }}></textarea>
@@ -158,21 +161,25 @@ function NewPurchase({ fromPhoto }) {
 function Purchase({ x }) {
   const [img, setImg] = useState(null), [big, setBig] = useState(false);
   const edit = (patch, msg = '已儲存') => save([up('purchases', x.id, patch)], msg);
+  const pay = async () => { const r = await ask({ title: '這張單付款了？', body: `${money(x.total)} 會記在今天的支出。`, ok: '付款了', check: '從錢櫃拿現金付' }); if (r) edit({ paidAt: Date.now(), payBy: r.tick ? 'cash' : 'bank' }, '已記成付款'); };
   const show = async () => { setImg(''); try { setImg((await backend.photo(x.id)) || 'none'); } catch { setImg('none'); } };
   const cancel = async () => {
     const gone = x.items.filter((it) => S.byPart.has(it.partId) && S.byPart.get(it.partId).qty < it.qty).length;
-    if (!(await ask({ title: '作廢這張進貨單？', body: `這 ${x.items.length} 項會從庫存扣回去，報表也不會再算。建錯單、重複進貨時才用。${gone ? `其中 ${gone} 項已經用掉或賣掉了，作廢後庫存會變成負的，要再盤點。` : ''}`, ok: '作廢', red: true }))) return;
-    const ops = [up('purchases', x.id, { voided: true, paidAt: null })];
+    const old = x.paidAt && x.payBy !== 'bank' && counted(x.paidAt);
+    const r = await ask({ title: '作廢這張進貨單？', body: `這 ${x.items.length} 項會從庫存扣回去，報表也不會再算。建錯單、重複進貨時才用。${gone ? `其中 ${gone} 項已經用掉或賣掉了，作廢後庫存會變成負的，要再盤點。` : ''}`, ok: '作廢', red: true, check: old ? `廠商退了 ${money(x.total)} 現金，放回錢櫃` : '', tick: false });
+    if (!r) return;
+    const ops = [up('purchases', x.id, { voided: true, paidAt: null }), ...(old && r.tick ? [cashOp('add', x.total, `廠商退款：${vendorName(x) || brief(x.items)}`.slice(0, 60))] : [])];
     for (const it of x.items) if (S.byPart.has(it.partId)) ops.push(up('parts', it.partId, { qty: inc(-it.qty), ...(it.was != null && S.byPart.get(it.partId).cost === it.cost ? { cost: it.was } : {}) }), partMove(it.partId, { kind: 'void', delta: -it.qty, vendor: vendorName(x), purchaseId: x.id }));
     save(ops, '已作廢，庫存已扣回');
   };
   return html`<${BackBar} to="進貨單">${x.no}</${BackBar}>
     <div class="sheet"><div class="top" data-tint=${x.voided ? 'grey' : x.paidAt ? 'blue' : 'yellow'}><div class="top-row"><span class="big mid">${money(x.total)}</span><div class="who"><h2>${vendorName(x) || '沒填廠商'}</h2><p>${showDate(x.date)}，${x.voided ? '已作廢' : x.paidAt ? '已付' : '還沒付'}</p></div></div></div>
-      ${!x.voided && html`<div class="sec"><div class="acts" style="padding-bottom:12px">${x.paidAt ? html`<button class="btn line" onClick=${() => edit({ paidAt: null }, '改成還沒付')}>改成還沒付</button>` : html`<button class="btn" onClick=${() => edit({ paidAt: Date.now() }, '已記成付款')}>付款了</button>`}${x.vendorId && html`<a class="btn line" href=${'#/v/' + x.vendorId}>看這家廠商</a>`}</div></div>`}
+      ${!x.voided && html`<div class="sec"><div class="acts" style="padding-bottom:12px">${x.paidAt ? html`<button class="btn line" onClick=${() => edit({ paidAt: null }, '改成還沒付')}>改成還沒付</button>` : html`<button class="btn" onClick=${pay}>付款了</button>`}${x.vendorId && html`<a class="btn line" href=${'#/v/' + x.vendorId}>看這家廠商</a>`}</div></div>`}
       <div class="sec"><h3>品項</h3>${x.items.map((it, i) => html`<div class="used" key=${i}><div><p>${S.byPart.has(it.partId) ? html`<a href=${'#/p/' + it.partId}>${it.name}</a>` : it.name}</p><p class="n">${money(it.cost)} × ${it.qty}</p></div><span></span><b class="n">${money((it.cost || 0) * it.qty)}</b></div>`)}</div>
       <div class="sec">
         <${Row} label="單號"><${Auto} class="n" value=${x.no} maxlength="40" onSave=${(no) => edit({ no })} /></${Row}>
         <${Row} label="單子日期"><input type="date" value=${x.date} onChange=${(e) => { const date = e.target.value; if (date) edit({ date, at: new Date(date + 'T12:00').getTime() }); }} /></${Row}>
+        ${x.paidAt && html`<${Row} group label="怎麼付的"><${PayBy} out value=${x.payBy} onPick=${(payBy) => edit({ payBy })} /></${Row}>`}
         ${x.paidAt && html`<${Row} label="付款日" hint="報表的支出算在這一天"><input type="date" value=${ymd(x.paidAt)} max=${ymd()} onChange=${(e) => { if (e.target.value) edit({ paidAt: payDay(e.target.value) }); }} /></${Row}>`}
         <${Row} label="備註"><${Auto} area value=${x.note} maxlength="500" onSave=${(note) => edit({ note })} /></${Row}></div>
       ${x.photo && html`<div class="sec"><h3>進貨單照片${img == null && html`<button class="btn small line" onClick=${show}>打開</button>`}</h3>${img === '' ? html`<p class="fine">讀取中…</p>` : img === 'none' ? html`<p class="fine">照片讀不到，檢查一下網路。</p>` : img && html`<button class=${cx('shot', big && 'open')} aria-label="放大照片" onClick=${() => setBig(!big)}><img src=${img} alt="進貨單照片" /></button>`}</div>`}
@@ -205,7 +212,7 @@ function Vendor({ v }) {
   const edit = (patch) => save([up('vendors', v.id, patch)], '已儲存');
   const buys = S.purchases.filter((x) => x.vendorId === v.id && !x.voided).sort((a, b) => b.at - a.at), ng = S.returns.filter((r) => r.vendorId === v.id && r.status === 'wait');
   const owe = buys.filter((x) => !x.paidAt), oweSum = owe.reduce((a, x) => a + x.total, 0);
-  const payAll = async () => { if (await ask({ title: `${v.name} 的 ${owe.length} 張單都付清了？`, body: `總共 ${money(oweSum)}，會記在今天的支出。`, ok: '都付清了' })) save(owe.map((x) => up('purchases', x.id, { paidAt: Date.now() })), '已記成付款'); };
+  const payAll = async () => { const r = await ask({ title: `${v.name} 的 ${owe.length} 張單都付清了？`, body: `總共 ${money(oweSum)}，會記在今天的支出。`, ok: '都付清了', check: '從錢櫃拿現金付' }); if (r) save(owe.map((x) => up('purchases', x.id, { paidAt: Date.now(), payBy: r.tick ? 'cash' : 'bank' })), '已記成付款'); };
   const remove = async () => { if (await ask({ title: `刪除「${v.name}」？`, body: '以前的進貨單會留著，只是不再連到這家廠商。', ok: '刪除', red: true })) { save([up('vendors', v.id, { deleted: true })], '已刪除'); go('v'); } };
   return html`<${BackBar} to="廠商" />
     <div class="sheet"><div class="top" data-tint=${ng.length ? 'pink' : 'grey'}><div class="top-row"><span class="big mid">${money(buys.reduce((a, x) => a + x.total, 0))}</span><div class="who"><h2>${v.name}</h2><p>累計進貨 ${buys.length} 張</p></div></div></div>

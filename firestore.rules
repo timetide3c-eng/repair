@@ -2,7 +2,7 @@ rules_version = '2';
 
 // 拾機維修系統的資料庫規則
 //   老闆：讀寫全部，並且可以新增員工
-//   員工：讀寫全部，但看不到雜支、不能新增員工，也不能把資料整筆刪掉
+//   員工：讀寫全部，但看不到轉帳的雜支、不能新增員工，也不能把資料整筆刪掉；日結只能用自己的名字，存了不能改
 //   客人（沒登入）：只能「送出」一張維修單，看不到、改不了任何資料
 //   客人（登入 Google）：可以申請連結自己的電話；店家確認後，只看得到自己那一張紀錄
 // 這份放在公開的 GitHub，所以老闆的信箱用 OWNER_EMAIL 代替；
@@ -91,8 +91,19 @@ service cloud.firestore {
     // 進銷存紀錄只能新增，不能改、不能刪
     match /moves/{id}     { allow read, create: if isStaff(); }
 
-    // 雜支（房租、薪水）只有老闆看得到
+    // 轉帳付的雜支（房租、薪水）只有老闆看得到
     match /expenses/{id}  { allow read, write: if isOwner(); }
+    // 錢櫃裡的現金進出：現金雜支、放零錢、收走。店員也要看得到，日結才對得起來
+    match /drawer/{id}    { allow read, create, update: if isStaff(); allow delete: if isOwner(); }
+    // 日結：誰做的綁在登入的帳號上，店員只能用自己的名字；存了只有老闆能作廢
+    match /closes/{id} {
+      allow read: if isStaff();
+      allow create: if isOwner()
+        || (isStaff()
+          && request.resource.data.mail == myEmail()
+          && request.resource.data.who == get(/databases/$(database)/documents/staff/$(myEmail())).data.name);
+      allow update, delete: if isOwner();
+    }
 
     // 店家電話、地址：客人頁要顯示，所以可以公開讀；只有店裡的人能改
     match /config/shop {

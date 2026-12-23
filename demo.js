@@ -1,6 +1,6 @@
 // demo.js：示範模式（admin.html?demo）。全部是假資料，只存在這個瀏覽器，不會連到真的資料庫。
-const KEY = 'shiji-demo-3', INTAKE_KEY = 'shiji-demo-intakes';
-const DAY = 864e5;
+const KEY = 'shiji-demo-4', INTAKE_KEY = 'shiji-demo-intakes';
+const DAY = 864e5, STAFF = new URLSearchParams(location.search).has('staff'); // ?demo&staff：看店員登入後的樣子
 const at = (days, h = 14, m = 0) => { const d = new Date(Date.now() - days * DAY); d.setHours(h, m, 0, 0); return Math.min(d.getTime(), Date.now() - 6e4); };
 const ymd = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const no = (t, n) => ymd(t).slice(2).replace(/-/g, '') + '-' + String(n).padStart(2, '0');
@@ -60,11 +60,11 @@ function seed() {
   const jobs = [['iPhone', 'iPhone 13', '螢幕破裂', 3600, 'p1'], ['iPhone', 'iPhone 12', '電池不耐用', 1190, 'p7'], ['Samsung', 'Galaxy A54', '螢幕破裂', 3200, ''], ['iPhone', 'iPhone 14 Pro', '電池不耐用', 1590, 'p9'], ['iPhone', 'iPhone 12', '充不進電', 1200, 'p10'], ['iPhone', 'iPhone 14', '背蓋破裂', 1800, 'p13'], ['OPPO', 'Reno 8', '螢幕破裂', 2900, ''], ['iPhone', 'iPhone 11', '電池不耐用', 990, 'p6'], ['iPhone', 'iPhone 14', '螢幕破裂', 3200, 'p3'], ['iPhone', 'iPhone 12 Pro', '螢幕破裂', 2600, 'p5']];
   for (let i = 0; i < 38; i++) {
     const d = 1 + Math.floor(i * 0.85), [brand, model, issue, price, pid] = jobs[(i * 7) % jobs.length];
-    tickets.push(T('x' + i, d + 1, 4 + (i % 5), 'closed', 'c' + (9 + ((i * 5) % 6)), brand, model, [issue], '', { price, paid: price, parts: pid ? [use(pid)] : [], extraCost: pid ? null : Math.round(price * 0.045) * 10, closedAt: at(d, 12 + (i % 8), (i * 13) % 60) }));
+    tickets.push(T('x' + i, d + 1, 4 + (i % 5), 'closed', 'c' + (9 + ((i * 5) % 6)), brand, model, [issue], '', { price, paid: price, payBy: i % 4 === 1 ? 'bank' : 'cash', parts: pid ? [use(pid)] : [], extraCost: pid ? null : Math.round(price * 0.045) * 10, closedAt: at(d, 12 + (i % 8), (i * 13) % 60) }));
   }
 
   const P = (id, brand, model, storage, color, kind, battery, imei, cost, price, days, more = {}) =>
-    ({ id, brand, model, storage, color, kind, battery, imei, cost, price, note: '', source: '', inAt: ymd(at(days)), status: 'stock', createdAt: at(days), updatedAt: at(days), ...more });
+    ({ id, brand, model, storage, color, kind, battery, imei, cost, price, note: '', source: '', inAt: ymd(at(days)), costBy: 'bank', status: 'stock', createdAt: at(days), updatedAt: at(days), ...more });
   const phones = [
     P('h1', 'iPhone', 'iPhone 14 Pro', '256GB', '深紫色', '二手', 88, '356938035643809', 15500, 19800, 12, { note: '右下角小碰傷' }),
     P('h2', 'iPhone', 'iPhone 13', '128GB', '午夜色', '二手', 84, '490154203237518', 8200, 11500, 33),
@@ -73,11 +73,11 @@ function seed() {
     P('h5', 'Samsung', 'Galaxy S24', '256GB', '鈷藍黑', '福利品', 97, '', 13800, 16900, 36),
     P('h6', 'iPhone', 'iPhone 11', '64GB', '黑色', '二手', 76, '', 2800, 4500, 90, { status: 'sold', soldAt: at(20), soldPrice: 4300, customerId: 'c6', warrantyDays: 90 }),
     P('h7', 'iPhone', 'iPhone X', '64GB', '太空灰', '零件機', null, '', 600, 1000, 60, { note: '螢幕好、主機板壞' }),
-    P('h8', 'iPhone', 'iPhone 13 Pro', '256GB', '石墨色', '二手', 86, '', 12000, 15800, 52, { status: 'sold', soldAt: at(6, 17), soldPrice: 15800, customerId: 'c10', warrantyDays: 90 }),
+    P('h8', 'iPhone', 'iPhone 13 Pro', '256GB', '石墨色', '二手', 86, '', 12000, 15800, 52, { status: 'sold', soldAt: at(6, 17), soldPrice: 15800, payBy: 'bank', customerId: 'c10', warrantyDays: 90 }),
     P('h9', 'Samsung', 'Galaxy A55', '128GB', '冰藍', '福利品', 95, '', 7000, 9800, 47, { status: 'sold', soldAt: at(15, 19), soldPrice: 9500, customerId: 'c12', warrantyDays: 90 }),
   ];
   const vendors = [['v1', '示範電子零件行', '02-0000-0000', 'demo_parts', 'NG 七天內換'], ['v2', '示範配件批發', '', '', '月底結帳']].map(([id, name, phone, line, note]) => ({ id, name, phone, line, note, createdAt: at(120), updatedAt: at(120) }));
-  const Buy = (id, d, vendorId, no, items, paid) => { const t = at(d, 12); return { id, vendorId, vendor: '', no, date: ymd(t), at: t, items: items.map(([pid, qty]) => { const x = parts.find((y) => y.id === pid); return { partId: pid, name: x.name, qty, cost: x.cost }; }), total: items.reduce((a, [pid, qty]) => a + qty * parts.find((y) => y.id === pid).cost, 0), paidAt: paid ? t : null, photo: false, note: '', by: '店長', createdAt: t, updatedAt: t }; };
+  const Buy = (id, d, vendorId, no, items, paid) => { const t = at(d, 12); return { id, vendorId, vendor: '', no, date: ymd(t), at: t, items: items.map(([pid, qty]) => { const x = parts.find((y) => y.id === pid); return { partId: pid, name: x.name, qty, cost: x.cost }; }), total: items.reduce((a, [pid, qty]) => a + qty * parts.find((y) => y.id === pid).cost, 0), paidAt: paid ? t : null, payBy: 'bank', photo: false, note: '', by: '店長', createdAt: t, updatedAt: t }; };
   const purchases = [Buy('b1', 1, 'v1', 'DM43333', [['p2', 1], ['p8', 2], ['p12', 5]], false), Buy('b2', 6, 'v1', 'DM43190', [['p3', 2], ['p13', 1]], true), Buy('b3', 15, 'v2', 'A-1208', [['p15', 20], ['p17', 10], ['p18', 5]], true), Buy('b4', 11, 'v1', 'DM43044', [['p1', 2], ['p7', 4]], true), Buy('b5', 22, 'v1', 'DM42817', [['p5', 3], ['p9', 3], ['p6', 5]], true)];
   const Sell = (id, d, h, customerId, items) => { const t = at(d, h, 20); const list = items.map(([pid, qty]) => { const x = parts.find((y) => y.id === pid); return { partId: pid, name: x.name, qty, price: x.price, cost: x.cost }; }); return { id, customerId, items: list, total: list.reduce((a, i) => a + i.qty * i.price, 0), by: '店長', createdAt: t, updatedAt: t }; };
   const sales = [Sell('s1', 0, 11, 'c1', [['p15', 1]]), Sell('s2', 1, 15, '', [['p17', 1], ['p18', 1]]), Sell('s3', 3, 18, 'c2', [['p19', 1]]), Sell('s4', 9, 13, '', [['p15', 2]]), Sell('s5', 23, 16, 'c1', [['p17', 1]])];
@@ -91,9 +91,23 @@ function seed() {
   for (const t of tickets) for (const x of t.parts) log(x.id, t.createdAt + 36e5, { kind: 'use', delta: -x.qty, ticketId: t.id, ticketNo: t.no });
   for (const x of sales) for (const i of x.items) log(i.partId, x.createdAt, { kind: 'sale', delta: -i.qty, saleId: x.id });
   for (const r of returns) log(r.partId, r.createdAt, { kind: 'ng', delta: -r.qty, vendor: '示範電子零件行', reason: r.reason, returnId: r.id });
-  const Pay = (id, d, cat, amount, note) => ({ id, date: ymd(at(d)), cat, amount, note, by: '店長', createdAt: at(d), updatedAt: at(d) });
-  const expenses = [Pay('e1', 0, '餐飲', 180, '便當飲料'), Pay('e2', 2, '運費', 240, '寄件'), Pay('e3', 18, '房租', 18000, `${new Date(at(18)).getMonth() + 1} 月店租`), Pay('e4', 12, '水電', 2350, '電費')];
-  return { customers, parts, tickets, phones, vendors, purchases, sales, returns, moves, expenses, cards: [], staff: [{ id: 'staff@example.com', name: '小幫手' }], shop: { tel: '', line: '', ig: 'timetide_3c', addr: '', hours: '' } };
+  const Pay = (id, d, cat, amount, note, more = { pay: 'bank' }) => ({ id, date: ymd(at(d)), cat, amount, note, by: '店長', madeAt: at(d), createdAt: at(d), updatedAt: at(d), ...more });
+  const expenses = [Pay('e3', 18, '房租', 18000, `${new Date(at(18)).getMonth() + 1} 月店租`), Pay('e4', 12, '水電', 2350, '電費')];
+  const drawer = [Pay('d1', 0, '餐飲', 180, '便當飲料', { kind: 'out' }), Pay('d2', 2, '運費', 240, '寄件', { kind: 'out' }), Pay('d3', 6, '工具', 350, '螺絲起子', { kind: 'out' })];
+  // 每天打烊日結一次：錢櫃固定留 3000，其他收走
+  const closes = [];
+  for (let d = 14, keep = 3000; d >= 1; d--) {
+    const day = ymd(at(d));
+    if (d === 9) continue; // 有一天忘了日結
+    const span = d === 8 ? [ymd(at(9)), day] : [day], on = (t) => t && span.includes(ymd(t));
+    const cash = tickets.reduce((a, t) => a + (t.status === 'closed' && on(t.closedAt) && t.payBy !== 'bank' ? t.paid : 0) + (t.deposit && on(t.createdAt) ? t.deposit : 0) - (on(t.closedAt) ? t.extraCost || 0 : 0), 0)
+      + sales.reduce((a, x) => a + (on(x.createdAt) ? x.total : 0), 0) + phones.reduce((a, h) => a + (h.soldPrice && on(h.soldAt) && h.payBy !== 'bank' ? h.soldPrice : 0) - (span.includes(h.inAt) && h.costBy !== 'bank' ? h.cost : 0), 0)
+      - purchases.reduce((a, x) => a + (on(x.paidAt) && x.payBy !== 'bank' ? x.total : 0), 0) - drawer.reduce((a, x) => a + (span.includes(x.date) ? x.amount : 0), 0);
+    const off = { 3: -50, 7: 20, 11: -100 }[d] || 0, due = keep + cash, count = due + off, t = at(d, 21, 30), who = d % 3 ? '小幫手' : '阿華', take = Math.max(0, count - 3000);
+    closes.push({ id: 'z' + d, kind: 'close', date: day, at: t, due, count, off, take, keep: count - take, who, by: '店長', mail: 'demo@example.com', note: off === -100 ? '找錯錢' : '', createdAt: t, updatedAt: t });
+    keep = count - take;
+  }
+  return { customers, parts, tickets, phones, vendors, purchases, sales, returns, moves, expenses, drawer, closes, cards: [], staff: [{ id: 'staff@example.com', name: '小幫手' }, { id: 'n-demo', name: '阿華' }], shop: { tel: '', line: '', ig: 'timetide_3c', addr: '', hours: '' } };
 }
 
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
@@ -119,11 +133,11 @@ export function createBackend() {
 
   return {
     demo: true,
-    onUser(cb) { setTimeout(() => cb({ uid: 'demo', email: 'demo@example.com', displayName: '店長' }), 0); return () => {}; },
+    onUser(cb) { setTimeout(() => cb(STAFF ? { uid: 'demo-2', email: 'staff@example.com', displayName: 'Helper' } : { uid: 'demo', email: 'demo@example.com', displayName: '店長' }), 0); return () => {}; },
     signIn: async () => {},
     async signOut() { try { localStorage.removeItem(KEY); localStorage.removeItem(INTAKE_KEY); } catch {} location.reload(); },
-    cachedRole: () => 'owner',
-    access: async () => 'owner',
+    cachedRole: () => (STAFF ? 'staff' : 'owner'),
+    access: async () => (STAFF ? 'staff' : 'owner'),
     watchAll: (name, cb) => on(name, () => cb(db[name].filter((r) => !r.deleted).map((r) => ({ ...r })))),
     watchIntakes: (cb) => on('intakes', () => cb([...intakes()])),
     watchStaff: (cb) => on('staff', () => cb([...db.staff])),

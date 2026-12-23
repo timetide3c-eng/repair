@@ -2,8 +2,8 @@
 //
 // 省流量的做法：每台裝置會把看過的資料存一份在自己身上，下次打開只跟資料庫要
 // 「上次之後有變動的」。這樣資料累積到幾千筆，還是在免費額度內，搜尋也不用等網路。
-import { FIREBASE, RECAPTCHA_KEY, AI_MODELS } from './config.js?v=6';
-import * as fb from './lib-firebase.js?v=6';
+import { FIREBASE, RECAPTCHA_KEY, AI_MODELS } from './config.js?v=7';
+import * as fb from './lib-firebase.js?v=7';
 
 // ── 存在這台裝置上的快取（IndexedDB） ─────────────────────────────
 const local = (() => {
@@ -50,7 +50,7 @@ const encode = (data) => {
   return out;
 };
 
-const TRACKED = new Set(['tickets', 'parts', 'phones', 'customers', 'vendors', 'purchases', 'returns', 'moves', 'expenses', 'sales']);
+const TRACKED = new Set(['tickets', 'parts', 'phones', 'customers', 'vendors', 'purchases', 'returns', 'moves', 'expenses', 'sales', 'drawer', 'closes']);
 const OVERLAP = 2 * 60 * 1000;
 
 export function createBackend() {

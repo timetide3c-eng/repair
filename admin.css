@@ -432,5 +432,18 @@ dialog.lens[open] { display: flex; flex-direction: column; }
 
 /* 報表：日報上的「這週、這個月」 */
 .wide { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
-.wide button { flex: 1 1 130px; min-height: 44px; padding: 6px 12px; border: 1px solid var(--ink-2); border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.wide b { margin-left: 4px; }
+.wide button { flex: 1 1 130px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--ink-2); border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.wide b { font-size: 17px; }
+
+/* 現金或轉帳 */
+.payby { margin: 8px 0 4px; }
+.dlg .body > .payby { margin-top: 12px; }
+.payby .chips button { min-width: 72px; }
+
+/* 錢櫃和日結 */
+.sumline .plain { padding: 0 0 0 6px; }
+.gap { padding: 10px 2px 2px; font-size: 16px; }
+.gap b { font-size: 19px; }
+.under { width: 100%; height: 46px; margin-top: 8px; padding: 0 12px; border: 1.5px solid #7A8A93; border-radius: 5px; background: var(--paper); }
+.endcol { flex: 1; min-width: 0; }
+.endcol .alert { padding: 0 2px 8px; }

@@ -1,13 +1,13 @@
 // settings.js：設定、匯出、立牌
-import { Auto, DEMO, FORM_URL, HOME_URL, Head, MOVE, Row, S, SHOP_NAME, STATUS, ask, backend, csv, customerOf, cx, device, download, html, myName, now, partsCost, put, save, set, showPhone, showTime, toast, useEffect, useState, vendorName, ymd } from './core.js?v=6';
-import { copy } from './tickets.js?v=6';
-import { saleName } from './sales.js?v=6';
+import { Auto, DEMO, FORM_URL, HOME_URL, Head, MOVE, Row, S, SHOP_NAME, STATUS, ask, backend, csv, customerOf, cx, device, download, html, myName, now, partsCost, put, save, set, showPhone, showTime, toast, useEffect, useState, vendorName, ymd } from './core.js?v=7';
+import { copy } from './tickets.js?v=7';
+import { saleName } from './sales.js?v=7';
 
 // ═════════ 設定 ═════════
 
 export function useQr(text) {
   const [svg, setSvg] = useState(null);
-  useEffect(() => { let on = true; import('./lib-qr.js?v=6').then((m) => on && setSvg(m.qrSvg(text))); return () => { on = false; }; }, [text]);
+  useEffect(() => { let on = true; import('./lib-qr.js?v=7').then((m) => on && setSvg(m.qrSvg(text))); return () => { on = false; }; }, [text]);
   return svg && html`<svg viewBox=${`0 0 ${svg.size} ${svg.size}`} role="img" aria-label="客人填單 QR 碼" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff" /><path d=${svg.path} fill="#000" /></svg>`;
 }
 
@@ -26,9 +26,9 @@ export function Settings() {
   const qr = useQr(FORM_URL);
   const shop = (k) => (v) => save([put('config', 'shop', { ...S.shop, [k]: v })], '已儲存，客人的頁面會一起更新');
   const [mail, setMail] = useState(''), [who, setWho] = useState('');
-  const good = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail.trim());
-  const addStaff = () => { const id = mail.trim().toLowerCase(); save([put('staff', id, { name: who.trim() || id.split('@')[0], addedAt: now() })], `${id} 可以登入後台了`); setMail(''); setWho(''); };
-  const dropStaff = async (s) => { if (await ask({ title: `移除 ${s.name}？`, body: `${s.id} 之後讀不到、也改不了後台的資料。他的手機可能還留著之前看過的客戶資料，最好當面請他按登出。`, ok: '移除', red: true })) save([{ op: 'delete', path: ['staff', s.id] }], '已移除'); };
+  const gmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail.trim()), good = gmail || (!mail.trim() && who.trim());
+  const addStaff = () => { const id = gmail ? mail.trim().toLowerCase() : 'n-' + backend.newId(); save([put('staff', id, { name: who.trim() || id.split('@')[0], addedAt: now() })], gmail ? `${id} 可以登入後台了` : `日結時選得到「${who.trim()}」了`); setMail(''); setWho(''); };
+  const dropStaff = async (s) => { if (await ask({ title: `移除 ${s.name}？`, body: !s.id.includes('@') ? '日結時就選不到他了，以前的日結紀錄會留著。' : `${s.id} 之後讀不到、也改不了後台的資料。他的手機可能還留著之前看過的客戶資料，最好當面請他按登出。`, ok: '移除', red: true })) save([{ op: 'delete', path: ['staff', s.id] }], '已移除'); };
   const leave = async () => { if (S.waiting && !(await ask({ title: `還有 ${S.waiting} 筆修改沒上傳`, body: '現在登出，這些修改會不見。先連上網路等它存完比較好。', ok: '還是要登出', red: true }))) return; backend.signOut(); };
 
   return html`<section class="list wide-page"><${Head} title="設定" />
@@ -40,9 +40,9 @@ export function Settings() {
         <div class="acts" style="justify-content:center"><button class="btn small" onClick=${() => copy(FORM_URL, '填單網址已複製')}>複製填單網址</button><button class="btn small line" onClick=${() => print()}>列印立牌</button></div></div></div></div>
       <div class="sheet"><div class="sec"><h3>店家資訊</h3><p class="fine">會顯示在首頁和填單頁的最下面，空著就不顯示。</p>
         ${[['tel', '電話', '門市或手機', 20], ['line', 'LINE ID', '例：@shiji', 40], ['ig', 'IG 帳號', '例：timetide_3c', 40], ['addr', '地址', '', 80], ['hours', '營業時間', '例：每天 12:00 到 21:00', 60]].map(([k, name, hint, max]) => html`<${Row} key=${k} label=${name}><${Auto} value=${S.shop[k]} maxlength=${max} placeholder=${hint} onSave=${shop(k)} /></${Row}>`)}</div></div>
-      ${S.role === 'owner' && html`<div class="sheet"><div class="sec"><h3>員工帳號</h3><p class="fine">加進來的 Google 帳號可以處理維修、庫存和客戶資料，但看不到財務報表，也不能再加別人。</p>
-        ${S.staff.map((s) => html`<div class="who-row" key=${s.id}><div><p>${s.name}</p><p>${s.id}</p></div><button class="btn small line" onClick=${() => dropStaff(s)}>移除</button></div>`)}
-        <div class="addstaff"><input type="email" autocomplete="off" placeholder="員工的 Gmail" aria-label="員工的 Gmail" value=${mail} onInput=${(e) => setMail(e.target.value)} /><input autocomplete="off" placeholder="名字" aria-label="員工名字" maxlength="20" value=${who} onInput=${(e) => setWho(e.target.value)} /><button class="btn" disabled=${!good} onClick=${addStaff}>加入員工</button></div></div></div>`}
+      ${S.role === 'owner' && html`<div class="sheet"><div class="sec"><h3>員工和日結人員</h3><p class="fine">有填 Gmail 的可以登入後台，處理維修、庫存、客戶資料和日結，但看不到財務報表，也不能再加別人。只填名字的不能登入，日結時選得到人。</p>
+        ${S.staff.map((s) => html`<div class="who-row" key=${s.id}><div><p>${s.name}</p><p>${s.id.includes('@') ? s.id : '只用在日結'}</p></div><button class="btn small line" onClick=${() => dropStaff(s)}>移除</button></div>`)}
+        <div class="addstaff"><input type="email" autocomplete="off" placeholder="Gmail，不用登入就空著" aria-label="員工的 Gmail" value=${mail} onInput=${(e) => setMail(e.target.value)} /><input autocomplete="off" placeholder="名字" aria-label="員工名字" maxlength="20" value=${who} onInput=${(e) => setWho(e.target.value)} /><button class="btn" disabled=${!good} onClick=${addStaff}>加入員工</button></div></div></div>`}
       ${S.role === 'owner' && html`<div class="sheet"><div class="sec"><h3>匯出資料</h3><p class="fine">存到這台裝置。表格檔可以用 Excel 打開，裡面有客戶個資，請收好。</p><div class="acts" style="padding-bottom:16px">
         ${Object.entries(EXPORTS).map(([k, [name]]) => html`<button key=${k} class="btn small line" onClick=${() => exportCsv(k)}>${name}</button>`)}<button class="btn small" onClick=${exportAll}>完整備份</button></div></div></div>`}
       <div class="sheet"><div class="sec"><h3>帳號</h3><p>${myName()}<br /><span class="muted">${S.user.email}</span></p><p class="fine">登出時會把這台裝置上的客戶資料一起清掉。</p><div class="acts" style="padding-bottom:16px"><button class="btn small line" onClick=${leave}>${DEMO ? '重設示範資料' : '登出'}</button></div></div></div>
@@ -57,6 +57,7 @@ const EXPORTS = {
   purchases: ['進貨單', () => S.purchases.flatMap((x) => x.items.map((i) => ({ x, i }))), [['日期', (r) => r.x.date], ['廠商', (r) => vendorName(r.x)], ['單號', (r) => r.x.no], ['狀態', (r) => (r.x.voided ? '已作廢' : r.x.paidAt ? '已付' : '還沒付')], ['品項', (r) => r.i.name], ['數量', (r) => r.i.qty], ['單價', (r) => r.i.cost], ['小計', (r) => r.i.qty * (r.i.cost || 0)]]],
   returns: ['NG', () => S.returns, [['日期', (r) => ymd(r.createdAt)], ['品項', (r) => r.name], ['數量', (r) => r.qty], ['單價', (r) => r.cost], ['廠商', vendorName], ['問題', (r) => r.reason], ['維修單', (r) => r.ticketNo], ['結果', (r) => ({ wait: '待退', swap: '換新', refund: '退錢', scrap: '報廢' })[r.status]], ['退款', (r) => r.refund], ['處理日', (r) => r.doneAt && ymd(r.doneAt)]]],
   moves: ['進出紀錄', () => S.moves, [['時間', (m) => `${ymd(m.at)} ${showTime(m.at).split(' ')[1]}`], ['料件', (m) => m.name], ['類型', (m) => MOVE[m.kind]], ['增減', (m) => m.delta], ['單價', (m) => m.cost], ['廠商', (m) => m.vendor], ['維修單', (m) => m.ticketNo], ['經手', (m) => m.by]]],
+  closes: ['日結', () => S.closes.filter((c) => c.kind === 'close'), [['日期', (c) => c.date], ['時間', (c) => showTime(c.at).split(' ')[1]], ['狀態', (c) => (c.voided ? '已作廢' : '')], ['錢櫃該有', (c) => c.due], ['實際', (c) => c.count], ['差額', (c) => c.off], ['收走', (c) => c.take], ['留在錢櫃', (c) => c.keep], ['日結人員', (c) => c.who], ['登入帳號', (c) => c.mail], ['備註', (c) => c.note]]],
   customers: ['客戶', () => S.customers, [['姓名', (c) => c.name], ['電話', (c) => showPhone(c.phone)], ['LINE', (c) => c.line], ['備註', (c) => c.note], ['維修次數', (c) => S.tickets.filter((t) => t.customerId === c.id).length], ['建檔', (c) => ymd(c.createdAt)]]],
 };
 function exportCsv(kind) {
@@ -65,7 +66,7 @@ function exportCsv(kind) {
   toast(`已匯出 ${rows().length} 筆${name}`);
 }
 function exportAll() {
-  const keep = ['tickets', 'customers', 'phones', 'parts', 'vendors', 'purchases', 'returns', 'sales', 'moves', 'expenses', 'shop'];
+  const keep = ['tickets', 'customers', 'phones', 'parts', 'vendors', 'purchases', 'returns', 'sales', 'moves', 'expenses', 'drawer', 'closes', 'shop'];
   download(`拾機備份_${ymd()}.json`, JSON.stringify({ at: new Date().toISOString(), ...Object.fromEntries(keep.map((k) => [k, S[k]])) }, null, 1), 'application/json');
   toast('完整備份已下載');
 }
