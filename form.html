@@ -7,6 +7,8 @@
 <meta name="description" content="手機送修先填這張，填完跟店員報手機末三碼就可以。">
 <meta name="theme-color" content="#17556B">
 <meta name="referrer" content="same-origin">
+<script>/* 店家選的介面。第一次來還不知道是哪一種，最多等 0.5 秒 */ (function () { var d = document.documentElement, q = /[?&]ui=(\w+)/.exec(location.search), u = q && q[1]; try { u = u || localStorage.getItem('shiji-shop-ui'); } catch (e) {} d.setAttribute('data-ui', u || 'slip'); if (!u && !/[?&]demo/.test(location.search)) { d.setAttribute('data-wait', ''); setTimeout(function () { d.removeAttribute('data-wait'); }, 500); } })();</script>
+<style>[data-wait] body { visibility: hidden; }</style>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
@@ -37,7 +39,7 @@ header .mine { flex: none; padding: 10px 14px; border-radius: 6px; background: r
 .stub p { margin-top: 4px; font-size: 16px; line-height: 1.4; }
 .tail { flex: none; margin-left: 14px; text-align: center; }
 .tail b { display: block; min-width: 118px; font: 700 54px/1 var(--num); font-variant-numeric: tabular-nums; }
-.tail b.none { color: rgba(21,36,45,.32); }
+.tail b.none { color: rgba(21,36,45,.58); }
 .tail small { font-size: 14px; }
 
 .paper { background: var(--paper); border-radius: 0 0 5px 5px; padding: 10px 18px 20px; }
@@ -47,7 +49,7 @@ header .mine { flex: none; padding: 10px 14px; border-radius: 6px; background: r
 .row input, .row textarea { display: block; width: 100%; min-height: 48px; margin: 4px 0; padding: 10px; border: 0; border-radius: 4px; background: transparent; }
 .row input:focus, .row textarea:focus { outline: 0; background: var(--amber-l); }
 .row textarea { min-height: 92px; resize: vertical; }
-.row ::placeholder { color: #6F808A; }
+.row ::placeholder { color: #5A6A74; opacity: 1; }
 .row small { display: block; padding: 0 10px 10px; font-size: 15px; line-height: 1.45; color: var(--ink-2); }
 .row .bad { color: var(--red); font-weight: 600; }
 .num { font-family: var(--num); font-size: 19px; }
@@ -85,6 +87,8 @@ footer { padding: 22px 6px 0; color: #D5E5EB; font-size: 15px; line-height: 1.8;
 footer a { color: #fff; }
 .strip { margin: 0 -12px; padding: 8px 14px; background: var(--amber); font-size: 14px; font-weight: 600; text-align: center; }
 </style>
+<link rel="stylesheet" href="look-board.css?v=6">
+<link rel="stylesheet" href="look-meter.css?v=6">
 </head>
 <body>
 <p class="strip" id="strip" hidden>示範版，資料不會真的送出去</p>
@@ -118,8 +122,8 @@ footer a { color: #fff; }
   <footer id="shop" hidden></footer>
 </div>
 <script type="module">
-import { FIREBASE, BRANDS, ISSUES, MODELS } from './config.js?v=5';
-import { shopInfo } from './shop.js?v=5';
+import { FIREBASE, BRANDS, ISSUES, MODELS } from './config.js?v=6';
+import { shopInfo } from './shop.js?v=6';
 
 const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO;
 const $ = (id) => document.getElementById(id);
@@ -156,7 +160,7 @@ showTail();
 const say = (name, text) => { const el = form.querySelector(`[data-err="${name}"]`); el.textContent = text; el.hidden = false; };
 
 async function send(data) {
-  if (DEMO) { (await import('./demo.js?v=5')).demoIntake({ id, ...data }); return; }
+  if (DEMO) { (await import('./demo.js?v=6')).demoIntake({ id, ...data }); return; }
   const root = `projects/${FIREBASE.projectId}/databases/(default)/documents`;
   const signed = me && me.until > Date.now() ? me : null;
   const body = signed ? Object.assign({ uid: signed.uid, email: signed.email }, data) : data;

@@ -32,6 +32,8 @@
 | `camera.js` | 開鏡頭：拍進貨單、掃 IMEI 條碼 |
 | `my.html`、`my.js` | 客人查紀錄的頁面 |
 | `admin.html`、`admin.css`、`admin.js` | 後台的外框、樣式、登入和換頁 |
+| `ui-board.css`、`ui-meter.css` | 後台另外兩種介面：看板、儀表（預設的「維修單」在 `admin.css`） |
+| `look-board.css`、`look-meter.css` | 客人頁面的另外兩種介面 |
 | `core.js` | 後台共用的小工具和畫面元件 |
 | `tickets.js` | 維修單 |
 | `stock.js`、`purchases.js`、`ng.js`、`sales.js` | 料件庫存、進貨單和廠商、NG 待退和進出紀錄、賣配件 |

@@ -1,20 +1,30 @@
 // settings.js：設定、匯出、立牌
-import { Auto, DEMO, FORM_URL, HOME_URL, Head, MOVE, Row, S, SHOP_NAME, STATUS, ask, backend, csv, customerOf, device, download, html, myName, now, partsCost, put, save, showPhone, showTime, toast, useEffect, useState, vendorName, ymd } from './core.js?v=5';
-import { copy } from './tickets.js?v=5';
-import { saleName } from './sales.js?v=5';
+import { Auto, DEMO, FORM_URL, HOME_URL, Head, MOVE, Row, S, SHOP_NAME, STATUS, ask, backend, csv, customerOf, cx, device, download, html, myName, now, partsCost, put, save, set, showPhone, showTime, toast, useEffect, useState, vendorName, ymd } from './core.js?v=6';
+import { copy } from './tickets.js?v=6';
+import { saleName } from './sales.js?v=6';
 
 // ═════════ 設定 ═════════
 
 export function useQr(text) {
   const [svg, setSvg] = useState(null);
-  useEffect(() => { let on = true; import('./lib-qr.js?v=5').then((m) => on && setSvg(m.qrSvg(text))); return () => { on = false; }; }, [text]);
+  useEffect(() => { let on = true; import('./lib-qr.js?v=6').then((m) => on && setSvg(m.qrSvg(text))); return () => { on = false; }; }, [text]);
   return svg && html`<svg viewBox=${`0 0 ${svg.size} ${svg.size}`} role="img" aria-label="客人填單 QR 碼" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff" /><path d=${svg.path} fill="#000" /></svg>`;
 }
+
+// 三種介面。每台裝置自己選；客人看到的頁面由店家統一選一種
+const LOOKS = [['slip', '維修單', '像紙本聯單，左邊大字是末三碼'], ['board', '看板', '照進度一欄一欄排，字最大'], ['meter', '儀表', '深色不刺眼，一頁看最多筆']];
+const MINI = {
+  slip: html`<rect width="120" height="80" fill="#17556B"/><path d="M8 10h104v18H8zM8 32h104v18H8zM8 54h104v18H8z" fill="#fff"/><path d="M8 10h28v18H8z" fill="#D3E6F4"/><path d="M8 32h28v18H8z" fill="#FBE9A4"/><path d="M8 54h28v18H8z" fill="#CBEACD"/><path d="M15 19h14M15 41h14M15 63h14" stroke="#15242D" stroke-width="5"/><path d="M42 16h40M42 38h32M42 60h44" stroke="#15242D" stroke-width="3"/><path d="M42 22h56M42 44h48M42 66h52" stroke="#9FB0B8" stroke-width="2.5"/><path d="M36 10v62" stroke="#15242D" stroke-width="1" stroke-dasharray="1.5 2"/>`,
+  board: html`<rect width="120" height="80" fill="#F4F3F0"/><rect x="7" y="8" width="32" height="10" rx="3" fill="#FFCB2E"/><rect x="44" y="8" width="32" height="10" rx="3" fill="#BFD3FF"/><rect x="81" y="8" width="32" height="10" rx="3" fill="#A9E2B4"/><path d="M7 26a3 3 0 0 1 3-3h26a3 3 0 0 1 3 3v18a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3zM44 26a3 3 0 0 1 3-3h26a3 3 0 0 1 3 3v18a3 3 0 0 1-3 3H47a3 3 0 0 1-3-3zM44 55a3 3 0 0 1 3-3h26a3 3 0 0 1 3 3v18a3 3 0 0 1-3 3H47a3 3 0 0 1-3-3zM81 26a3 3 0 0 1 3-3h26a3 3 0 0 1 3 3v18a3 3 0 0 1-3 3H84a3 3 0 0 1-3-3z" fill="#fff"/><path d="M13 32h14M50 32h14M50 61h14M87 32h14" stroke="#1C1B1A" stroke-width="6"/><path d="M13 41h20M50 41h18M50 70h20M87 41h16" stroke="#B9B5AD" stroke-width="2.5"/>`,
+  meter: html`<rect width="120" height="80" fill="#24272B"/><path d="M8 20h104M8 32h104M8 44h104M8 56h104M8 68h104" stroke="#3F444A" stroke-width="1"/><g fill="#7FB2FF"><circle cx="13" cy="14" r="2.6"/><circle cx="13" cy="26" r="2.6"/></g><circle cx="13" cy="38" r="2.6" fill="#F0C24B"/><circle cx="13" cy="50" r="2.6" fill="#6FD08C"/><circle cx="13" cy="62" r="2.6" fill="#6FD08C"/><path d="M21 14h14M21 26h14M21 38h14M21 50h14M21 62h14" stroke="#EDEAE2" stroke-width="5"/><path d="M44 14h34M44 26h26M44 38h38M44 50h30M44 62h36" stroke="#A9ADB2" stroke-width="2.5"/><path d="M96 14h14M99 26h11M96 38h14M101 50h9M96 62h14" stroke="#EDEAE2" stroke-width="3"/>`,
+};
+const lookName = (ui) => (LOOKS.find((x) => x[0] === ui) || LOOKS[0])[1];
+const pickLook = (ui) => { try { localStorage.setItem('shiji-ui', ui); } catch {} document.documentElement.dataset.ui = ui; set({ ui }); };
 
 export function Settings() {
   const link = FORM_URL + (DEMO ? '?demo' : '');
   const qr = useQr(FORM_URL);
-  const shop = (k) => (v) => save([put('config', 'shop', { ...S.shop, [k]: v })], '已儲存，客人填單頁會一起更新');
+  const shop = (k) => (v) => save([put('config', 'shop', { ...S.shop, [k]: v })], '已儲存，客人的頁面會一起更新');
   const [mail, setMail] = useState(''), [who, setWho] = useState('');
   const good = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail.trim());
   const addStaff = () => { const id = mail.trim().toLowerCase(); save([put('staff', id, { name: who.trim() || id.split('@')[0], addedAt: now() })], `${id} 可以登入後台了`); setMail(''); setWho(''); };
@@ -23,10 +33,12 @@ export function Settings() {
 
   return html`<section class="list wide-page"><${Head} title="設定" />
     <div class="cols">
+      <div class="sheet"><div class="sec"><h3>介面</h3><div class="looks">${LOOKS.map(([k, name, about]) => html`<button key=${k} aria-pressed=${S.ui === k ? 'true' : 'false'} onClick=${() => pickLook(k)}><svg viewBox="0 0 120 80" aria-hidden="true">${MINI[k]}</svg><strong>${name}</strong><small>${about}</small></button>`)}</div>
+        <p class="fine">只改這台裝置。客人看到的頁面現在是「${lookName(S.shop.ui)}」。${(S.shop.ui || 'slip') !== S.ui && html`<button class="plain" onClick=${() => shop('ui')(S.ui)}>客人的頁面也改成「${lookName(S.ui)}」</button>`}</p></div></div>
       <div class="sheet"><div class="sec"><h3>首頁網址</h3><p>記這一個就好。客人填單、客人查紀錄、店家後台，都從這裡進去。</p><p class="link"><a class="n" href=${HOME_URL + (DEMO ? '?demo' : '')} target="_blank" rel="noopener">${HOME_URL.replace(/^https?:\/\//, '')}</a></p><div class="acts" style="padding-bottom:16px"><button class="btn small" onClick=${() => copy(HOME_URL, '首頁網址已複製')}>複製網址</button></div></div></div>
       <div class="sheet"><div class="sec"><h3>填單 QR 碼</h3><div class="qr">${qr}<p>放在櫃檯，客人掃了直接填維修單。<br />填完會出現在「維修單」最上面。</p><a href=${link} target="_blank" rel="noopener">${FORM_URL.replace(/^https?:\/\//, '')}</a>
         <div class="acts" style="justify-content:center"><button class="btn small" onClick=${() => copy(FORM_URL, '填單網址已複製')}>複製填單網址</button><button class="btn small line" onClick=${() => print()}>列印立牌</button></div></div></div></div>
-      <div class="sheet"><div class="sec"><h3>店家資訊</h3><p class="fine">會顯示在客人填單頁的最下面，空著就不顯示。</p>
+      <div class="sheet"><div class="sec"><h3>店家資訊</h3><p class="fine">會顯示在首頁和填單頁的最下面，空著就不顯示。</p>
         ${[['tel', '電話', '門市或手機', 20], ['line', 'LINE ID', '例：@shiji', 40], ['ig', 'IG 帳號', '例：timetide_3c', 40], ['addr', '地址', '', 80], ['hours', '營業時間', '例：每天 12:00 到 21:00', 60]].map(([k, name, hint, max]) => html`<${Row} key=${k} label=${name}><${Auto} value=${S.shop[k]} maxlength=${max} placeholder=${hint} onSave=${shop(k)} /></${Row}>`)}</div></div>
       ${S.role === 'owner' && html`<div class="sheet"><div class="sec"><h3>員工帳號</h3><p class="fine">加進來的 Google 帳號可以處理維修、庫存和客戶資料，但看不到財務報表，也不能再加別人。</p>
         ${S.staff.map((s) => html`<div class="who-row" key=${s.id}><div><p>${s.name}</p><p>${s.id}</p></div><button class="btn small line" onClick=${() => dropStaff(s)}>移除</button></div>`)}

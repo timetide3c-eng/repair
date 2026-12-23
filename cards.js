@@ -1,7 +1,7 @@
 // cards.js：客人用 Google 登入後看得到的那一張紀錄。
-import { OPEN, S, STATUS, backend, device, dueOf, findByPhone, now, put, save, up, warrantyEnd } from './core.js?v=5';
-import { saleName } from './sales.js?v=5';
-import { phoneName } from './phones.js?v=5';
+import { OPEN, S, STATUS, backend, device, dueOf, findByPhone, now, put, save, up, warrantyEnd } from './core.js?v=6';
+import { saleName } from './sales.js?v=6';
+import { phoneName } from './phones.js?v=6';
 
 // 客人不能直接讀維修單，後台把他自己的部分整理成一份放進 cards/{他的帳號}，成本和店內備註都不會放進去。
 

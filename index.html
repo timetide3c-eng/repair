@@ -7,6 +7,8 @@
 <meta name="description" content="手機送修填維修單，查自己的維修進度、花費和保固。">
 <meta name="theme-color" content="#17556B">
 <meta name="referrer" content="same-origin">
+<script>/* 店家選的介面。第一次來還不知道是哪一種，最多等 0.5 秒 */ (function () { var d = document.documentElement, q = /[?&]ui=(\w+)/.exec(location.search), u = q && q[1]; try { u = u || localStorage.getItem('shiji-shop-ui'); } catch (e) {} d.setAttribute('data-ui', u || 'slip'); if (!u && !/[?&]demo/.test(location.search)) { d.setAttribute('data-wait', ''); setTimeout(function () { d.removeAttribute('data-wait'); }, 500); } })();</script>
+<style>[data-wait] body { visibility: hidden; }</style>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <script>/* 登入過後台的裝置，把「店家後台」排到最上面 */ try { if (localStorage.getItem('shiji-role')) document.documentElement.className = 'staff'; } catch (e) {}</script>
@@ -49,6 +51,8 @@ footer { padding: 20px 6px 0; color: #D5E5EB; font-size: 15px; line-height: 1.8;
 footer p { margin: 0; } footer a { color: #fff; }
 .strip { margin: 0 -12px; padding: 8px 14px; background: var(--amber); font-size: 14px; font-weight: 600; text-align: center; }
 </style>
+<link rel="stylesheet" href="look-board.css?v=6">
+<link rel="stylesheet" href="look-meter.css?v=6">
 </head>
 <body>
 <p class="strip" id="strip" hidden>示範版，都是假資料</p>
@@ -62,7 +66,7 @@ footer p { margin: 0; } footer a { color: #fff; }
   <footer id="shop" hidden></footer>
 </div>
 <script type="module">
-import { shopInfo } from './shop.js?v=5';
+import { shopInfo } from './shop.js?v=6';
 const demo = new URLSearchParams(location.search).has('demo');
 if (demo) { document.getElementById('strip').hidden = false; document.querySelectorAll('nav a').forEach((a) => { a.href += '?demo'; }); }
 shopInfo(document.getElementById('shop'), demo).catch(() => {});

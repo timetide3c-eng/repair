@@ -1,6 +1,6 @@
 // purchases.js：拍照進貨、進貨單、廠商
-import { Auto, BackBar, Chips, Head, Missing, Pane, Row, S, Slip, ask, backend, cx, digits, findVendor, go, guessCat, html, inc, matchPart, money, myName, norm, now, partMove, push, put, replace, save, set, showDate, toNum, up, useEffect, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=5';
-import { Lens } from './camera.js?v=5';
+import { Auto, BackBar, Chips, Head, Missing, Pane, Row, S, Slip, ask, backend, cx, digits, findVendor, go, guessCat, html, inc, matchPart, money, myName, norm, now, partMove, push, put, replace, save, set, showDate, toNum, up, useEffect, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=6';
+import { Lens } from './camera.js?v=6';
 
 // 進貨單 → 一次完成：廠商建檔、料件建檔或加庫存、更新進價、寫進出紀錄、存照片
 export function purchaseOps(f) {
@@ -18,16 +18,18 @@ export function purchaseOps(f) {
     } else {
       partId = backend.newId();
       made.set(key, partId);
-      ops.push(put('parts', partId, { name: it.name, cat: it.cat || guessCat(it.name), fit: '', qty: it.qty, min: 0, cost: it.cost ?? null, price: null, place: '', vendorId: v.id, vendor: v.name, note: '', createdAt: now() }));
+      ops.push(put('parts', partId, { name: it.name, cat: it.cat || guessCat(it.name), fit: it.fit || '', qty: it.qty, min: it.min ?? 0, cost: it.cost ?? null, price: it.price ?? null, place: it.place || '', vendorId: v.id, vendor: v.name, note: '', createdAt: now() }));
     }
     ops.push(partMove(partId, { name: S.byPart.get(partId)?.name || it.name, kind: 'in', delta: it.qty, cost: it.cost ?? null, vendor: v.name, purchaseId: id }));
     items.push({ partId, name: S.byPart.get(partId)?.name || it.name, qty: it.qty, cost: it.cost ?? null, was: S.byPart.get(partId)?.cost ?? null });
   }
   const at = new Date(f.date + 'T12:00').getTime() || Date.now();
-  ops.push(put('purchases', id, { vendorId: v.id, vendor: v.name, no: f.no || '', date: f.date, at, items, total: sumOf(items), paidAt: f.paid ? at : null, photo: !!f.photo, note: '', by: myName(), createdAt: now() }));
+  ops.push(put('purchases', id, { vendorId: v.id, vendor: v.name, no: f.no || '', date: f.date, at, items, total: sumOf(items), paidAt: f.paid ? payDay(f.paidOn) : null, photo: !!f.photo, note: '', by: myName(), createdAt: now() }));
   if (f.photo) ops.push({ op: 'set', path: ['photos', id], data: { img: f.photo, at: now() } });
-  return { id, ops };
+  return { id, ops, partIds: items.map((x) => x.partId) };
 }
+// 支出算在付款那天。單子常常是前幾天開的，所以預設是今天，不是單子上的日期
+export const payDay = (day) => (!day || day === ymd() ? Date.now() : new Date(day + 'T12:00').getTime());
 const sumOf = (items) => items.reduce((a, x) => a + (x.qty || 0) * (x.cost || 0), 0);
 const brief = (items) => (items || []).map((x) => x.name).join('、');
 
@@ -72,7 +74,7 @@ export function Purchases({ id }) {
 const blank = () => ({ key: Math.random().toString(36).slice(2), name: '', slip: '', qty: '1', cost: '', partId: '', maybe: '' });
 
 function NewPurchase({ fromPhoto }) {
-  const [f, setF] = useState({ vendor: '', no: '', date: ymd(), paid: true, total: null, items: fromPhoto ? [] : [blank()] });
+  const [f, setF] = useState({ vendor: '', no: '', date: ymd(), paid: true, paidOn: ymd(), total: null, items: fromPhoto ? [] : [blank()] });
   const [photo, setPhoto] = useState(''), [busy, setBusy] = useState(fromPhoto), [note, setNote] = useState(''), [err, setErr] = useState(''), [big, setBig] = useState(false);
   const change = (patch) => { setErr(''); setF((o) => ({ ...o, ...patch })); };
   const line = (key, patch) => change({ items: f.items.map((x) => (x.key === key ? { ...x, ...patch } : x)) });
@@ -125,7 +127,7 @@ function NewPurchase({ fromPhoto }) {
       if (keep.length > 900000) keep = await shrink(blob, 1000, 0.5);
     }
     const made = purchaseOps({ ...f, vendor: f.vendor, items, photo: keep });
-    save(made.ops, `進貨完成，${items.length} 項已入庫`);
+    save(made.ops, `${items.length} 項已入庫，${f.paid ? `支出 ${money(sum)} 記在${f.paidOn === ymd() ? '今天' : ' ' + showDate(f.paidOn)}` : '還沒付款，先不算支出'}`);
     replace('i/' + made.id);
   };
 
@@ -137,8 +139,9 @@ function NewPurchase({ fromPhoto }) {
       <div class="sec">
         <${Row} label="廠商" hint=${fresh ? '新廠商，會自動加進名單' : ''}><input list="vendors" maxlength="40" placeholder="廠商名稱" value=${f.vendor} onInput=${(e) => change({ vendor: e.target.value })} /></${Row}>
         <${Row} label="單號" bad hint=${twin ? `這個單號 ${showDate(twin.date)} 進過了` : ''}><input class="n" maxlength="40" placeholder="選填" value=${f.no} onInput=${(e) => change({ no: e.target.value })} /></${Row}>
-        <${Row} label="日期"><input type="date" value=${f.date} onInput=${(e) => change({ date: e.target.value || ymd() })} /></${Row}>
-        <${Row} group label="付款"><${Chips} options=${['已付', '還沒付']} value=${f.paid ? '已付' : '還沒付'} onPick=${(v) => change({ paid: v !== '還沒付' })} /></${Row}></div>
+        <${Row} label="單子日期"><input type="date" value=${f.date} onInput=${(e) => change({ date: e.target.value || ymd() })} /></${Row}>
+        <${Row} group label="付款"><${Chips} options=${['已付', '還沒付']} value=${f.paid ? '已付' : '還沒付'} onPick=${(v) => change({ paid: v !== '還沒付' })} /></${Row}>
+        ${f.paid && html`<${Row} label="付款日" hint=${f.paidOn === ymd() ? '支出會記在今天' : `支出會記在 ${showDate(f.paidOn)}`}><input type="date" value=${f.paidOn} max=${ymd()} onInput=${(e) => change({ paidOn: e.target.value || ymd() })} /></${Row}>`}</div>
       <div class="sec"><h3>品項</h3>${f.items.map((x) => { const maybe = x.maybe && S.byPart.get(x.maybe), linked = x.partId && S.byPart.get(x.partId); return html`<div class="item" key=${x.key}>
           <textarea rows="1" aria-label="品名" placeholder="品名" maxlength="90" value=${x.name} onInput=${(e) => { const name = e.target.value.replace(/\n/g, ''); const hit = matchPart(name); line(x.key, { name, partId: hit?.sure ? hit.part.id : '', maybe: hit && !hit.sure ? hit.part.id : '' }); }}></textarea>
           <div class="item-num"><label>數量<input class="n" inputmode="numeric" value=${x.qty} onInput=${(e) => line(x.key, { qty: digits(e.target.value).slice(0, 5) })} /></label><label>單價<input class="n" inputmode="numeric" value=${x.cost} onInput=${(e) => line(x.key, { cost: e.target.value })} /></label><b class="n">${money((toNum(x.qty) || 0) * (toNum(x.cost) || 0))}</b><button class="x" aria-label=${`刪掉 ${x.name || '這一項'}`} onClick=${() => change({ items: f.items.filter((y) => y.key !== x.key) })}>✕</button></div>
@@ -169,7 +172,8 @@ function Purchase({ x }) {
       <div class="sec"><h3>品項</h3>${x.items.map((it, i) => html`<div class="used" key=${i}><div><p>${S.byPart.has(it.partId) ? html`<a href=${'#/p/' + it.partId}>${it.name}</a>` : it.name}</p><p class="n">${money(it.cost)} × ${it.qty}</p></div><span></span><b class="n">${money((it.cost || 0) * it.qty)}</b></div>`)}</div>
       <div class="sec">
         <${Row} label="單號"><${Auto} class="n" value=${x.no} maxlength="40" onSave=${(no) => edit({ no })} /></${Row}>
-        <${Row} label="日期"><input type="date" value=${x.date} onChange=${(e) => { const date = e.target.value; if (date) edit({ date, at: new Date(date + 'T12:00').getTime(), ...(x.paidAt === x.at ? { paidAt: new Date(date + 'T12:00').getTime() } : {}) }); }} /></${Row}>
+        <${Row} label="單子日期"><input type="date" value=${x.date} onChange=${(e) => { const date = e.target.value; if (date) edit({ date, at: new Date(date + 'T12:00').getTime() }); }} /></${Row}>
+        ${x.paidAt && html`<${Row} label="付款日" hint="報表的支出算在這一天"><input type="date" value=${ymd(x.paidAt)} max=${ymd()} onChange=${(e) => { if (e.target.value) edit({ paidAt: payDay(e.target.value) }); }} /></${Row}>`}
         <${Row} label="備註"><${Auto} area value=${x.note} maxlength="500" onSave=${(note) => edit({ note })} /></${Row}></div>
       ${x.photo && html`<div class="sec"><h3>進貨單照片${img == null && html`<button class="btn small line" onClick=${show}>打開</button>`}</h3>${img === '' ? html`<p class="fine">讀取中…</p>` : img === 'none' ? html`<p class="fine">照片讀不到，檢查一下網路。</p>` : img && html`<button class=${cx('shot', big && 'open')} aria-label="放大照片" onClick=${() => setBig(!big)}><img src=${img} alt="進貨單照片" /></button>`}</div>`}
     </div>

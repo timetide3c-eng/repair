@@ -1,8 +1,8 @@
 // tickets.js：維修單清單、開單、內頁
-import { Auto, BRANDS, BackBar, Chips, FLOW, Head, ISSUES, MODELS, Missing, Modal, ModelInput, NumberDialog, OPEN, Pane, Row, S, SHOP_NAME, STATUS, Slip, WARRANTY, Who, ago, ask, back, backend, cleanPhone, customerOf, customerOps, cx, daysAgo, device, digits, dueOf, findByPhone, go, html, imeiLooksWrong, inc, money, moveOp, myName, nextNo, norm, now, okPhone, partMove, partsCost, put, replace, returnPartOps, save, searchTickets, set, showDate, showPhone, showTime, tail, takePartOps, toNum, toast, up, useMemo, useRef, useState, warrantyText } from './core.js?v=5';
-import { ScanButton } from './camera.js?v=5';
-import { NgDialog } from './ng.js?v=5';
-import { linkOps, refuseOps, toConfirm } from './cards.js?v=5';
+import { Auto, BRANDS, BackBar, Chips, FLOW, Head, ISSUES, MODELS, Missing, Modal, ModelInput, NumberDialog, OPEN, Pane, Row, S, SHOP_NAME, STATUS, Slip, WARRANTY, Who, ago, ask, back, backend, cleanPhone, customerOf, customerOps, cx, daysAgo, device, digits, dueOf, findByPhone, go, html, imeiLooksWrong, inc, money, moveOp, myName, nextNo, norm, now, okPhone, partMove, partsCost, put, replace, returnPartOps, save, searchTickets, set, showDate, showPhone, showTime, tail, takePartOps, toNum, toast, up, useMemo, useRef, useState, warrantyText } from './core.js?v=6';
+import { ScanButton } from './camera.js?v=6';
+import { NgDialog } from './ng.js?v=6';
+import { linkOps, refuseOps, toConfirm } from './cards.js?v=6';
 
 // ═════════ 維修單 ═════════
 
@@ -27,20 +27,21 @@ export function Tickets({ id, q }) {
     .sort((a, b) => (tab === 'done' ? (b.closedAt || 0) - (a.closedAt || 0) : (a.status === 'ready' ? (a.readyAt || 0) - (b.readyAt || 0) : a.createdAt - b.createdAt)));
   const slip = (t) => html`<${TicketSlip} key=${t.id} t=${t} on=${t.id === id} />`;
   const openCount = OPEN.reduce((n, k) => n + (count[k] || 0), 0);
-  const current = all.find((t) => t.id === id), asks = toConfirm();
+  const current = all.find((t) => t.id === id), asks = toConfirm(), board = S.ui === 'board' && tab === 'open' && !found; // 看板這一款：客人剛填的單也是一欄
+  const fresh = S.intakes.map((i) => html`<${Slip} key=${i.id} href=${'#/t/new?i=' + encodeURIComponent(i.id)} on=${id === 'new' && q.get('i') === i.id} tint="amber" stub=${tail(i.phone)} sub=${clock(i.createdAt)} title=${device(i)}>
+      <span class="l2 wrap2">${i.issues || i.desc}</span><span class="l2">${i.name}</span></${Slip}>`);
 
   return html`<section class="list">
     <${Head} title="維修單" kw=${kw} setKw=${setKw} hint="末三碼、姓名、型號、IMEI" tab=${tab} setTab=${(k) => { setTab(k); setMax(60); }}
       action=${html`<a class="btn" href="#/t/new">開新單</a>`}
       tabs=${[['open', '進行中', openCount], ...OPEN.map((k) => [k, STATUS[k].name, count[k] || 0]), ['done', '已結案']]} />
     ${!found && asks.length > 0 && html`<div class="fresh"><h2>客人用 Google 登入，要看自己的紀錄</h2>${asks.map((x) => html`<div class="asklink" key=${x.key}><p>帳號 <b>${x.req.email}</b>（自己填的名字：「${x.req.name || '沒填'}」）要看 <b class="n">${showPhone(x.phone)}</b> ${x.c.name || ''}，${(x.c.accounts || []).filter((a) => a.ok).map((a) => `這支電話已經連了 ${a.email}，`)}連上後看得到這位客人的 ${S.tickets.filter((t) => t.customerId === x.c.id).length + S.sales.filter((y) => y.customerId === x.c.id && !y.voided).length + S.phones.filter((h) => h.customerId === x.c.id).length} 筆紀錄和金額。</p><div class="acts"><button class="btn small" onClick=${async () => { if (await ask({ title: `讓 ${x.req.email} 看到 ${showPhone(x.phone)} ${x.c.name} 的紀錄？`, body: '請客人打開「我的紀錄」，頁面最下面的信箱跟這裡一樣才能連結。人不在店裡就先不要。', ok: '核對過了，連結' })) save(linkOps(x.req, x.c.id), '已連結，客人現在看得到了'); }}>是本人，連結</button><button class="btn small line" onClick=${() => save(refuseOps(x), '已拒絕')}>不是</button></div></div>`)}</div>`}
-    ${!found && S.intakes.length > 0 && html`<div class="fresh"><h2>客人剛填的單，點開確認後收件</h2><div class="slips">${S.intakes.map((i) => html`<${Slip} key=${i.id} href=${'#/t/new?i=' + encodeURIComponent(i.id)} on=${id === 'new' && q.get('i') === i.id} tint="amber" stub=${tail(i.phone)} sub=${clock(i.createdAt)} title=${device(i)}>
-      <span class="l2 wrap2">${i.issues || i.desc}</span><span class="l2">${i.name}</span></${Slip}>`)}</div></div>`}
+    ${!found && !board && S.intakes.length > 0 && html`<div class="fresh"><h2>客人剛填的單，點開確認後收件</h2><div class="slips">${fresh}</div></div>`}
     ${found && html`<p class="sum">找到 ${found.length} 張，包含已結案的</p>`}
-    ${!found && tab === 'open' ? OPEN.map((k) => { const g = rows.filter((t) => t.status === k); return g.length > 0 && html`<div key=${k}><h2 class="group">${STATUS[k].name}<span class="n">${g.length}</span></h2><div class="slips">${g.map(slip)}</div></div>`; })
+    ${!found && tab === 'open' ? (rows.length > 0 || board) && html`<div class="board">${board && fresh.length > 0 && html`<div class="col" data-tint="amber"><h2 class="group">客人剛填<span class="n">${fresh.length}</span></h2><div class="slips">${fresh}</div></div>`}${OPEN.map((k) => { const g = rows.filter((t) => t.status === k); return (g.length > 0 || board) && html`<div class="col" key=${k} data-tint=${STATUS[k].tint}><h2 class="group">${STATUS[k].name}<span class="n">${g.length}</span></h2><div class="slips">${g.map(slip)}</div></div>`; })}</div>`
       : html`<div class="slips" style="margin-top:12px">${rows.slice(0, max).map(slip)}</div>`}
     ${(found || tab !== 'open') && rows.length > max && html`<button class="btn line more" onClick=${() => setMax(max + 100)}>再看 ${Math.min(100, rows.length - max)} 張</button>`}
-    ${rows.length === 0 && !(tab === 'open' && !found && S.intakes.length) && html`<div class="empty"><p>${found ? '找不到符合的維修單。試試客人的末三碼或型號。' : tab === 'done' ? '還沒有結案的維修單。' : '目前沒有要處理的維修單。'}</p>${!found && tab === 'open' && html`<a class="btn" href="#/t/new">${S.tickets.length ? '開新單' : '開第一張維修單'}</a>`}</div>`}
+    ${rows.length === 0 && !board && !(tab === 'open' && !found && S.intakes.length) && html`<div class="empty"><p>${found ? '找不到符合的維修單。試試客人的末三碼或型號。' : tab === 'done' ? '還沒有結案的維修單。' : '目前沒有要處理的維修單。'}</p>${!found && tab === 'open' && html`<a class="btn" href="#/t/new">${S.tickets.length ? '開新單' : '開第一張維修單'}</a>`}</div>`}
   </section>
   <${Pane} id=${id} empty="點左邊的維修單看內容">
     ${id === 'new' ? html`<${NewTicket} key=${'new' + q.toString()} intakeId=${q.get('i')} customerId=${q.get('c')} />` : current ? html`<${Ticket} key=${id} t=${current} />` : html`<${Missing} what="這張維修單" to="維修單" />`}

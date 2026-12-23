@@ -1,0 +1,231 @@
+/* 介面三「儀表」：晚上的維修桌，看電錶和電源供應器。
+   一列就是一張單，左邊一顆燈說明狀態，數字像讀數；用線分隔，不用紙卡，一個畫面看得到兩倍的單。
+   暖灰底、淡米色字，沒有純白也沒有大片亮面。燈的形狀也不一樣，分不出顏色的人一樣看得懂。 */
+
+[data-ui="meter"] {
+  color-scheme: dark;
+  --bench: #2C2926;
+  --bench-2: #3E3935;
+  --rule: #4C4641;
+  --paper: #34302D;
+  --ink: #EDE7DC;
+  --ink-2: #C0B7AA;
+  --ink-3: #A79E92;
+  --mat: #8CCFDF;          /* 連結 */
+  --mat-d: #211E1C;
+  --mat-l: #3F3A36;
+  --amber: #F0B03C;
+  --amber-l: #3E321A;
+  --amber-ink: #F6D48A;
+  --red: #FFA396;
+  /* 燈號 */
+  --blue-p: #86ADFF;
+  --yellow-p: #FFD74F;
+  --green-p: #93D85F;
+  --pink-p: #FF8279;
+  --grey-p: #221F1D;       /* 欄位的底，凹下去的 */
+  --well: #1F1C1A;         /* 讀數窗 */
+  --edge: #877D72;         /* 欄位的框 */
+  --go: #23778D;
+  --go-d: #2D8CA4;
+  --stub: 78px;
+  --nav: 56px;
+}
+[data-ui="meter"] body { font-size: 16px; line-height: 1.45; }
+[data-ui="meter"] [data-tint="grey"] { --tint: #A79E92; }
+[data-ui="meter"] [data-tint="amber"] { --tint: #FF9F38; }
+[data-ui="meter"] [data-tint="mat"] { --tint: #35CBD8; }
+
+/* ── 按鈕 ── */
+[data-ui="meter"] .btn { background: var(--go); color: #F2F8F8; border-radius: 5px; }
+[data-ui="meter"] .btn:hover { background: var(--go-d); }
+[data-ui="meter"] .btn:disabled { background: var(--bench-2); color: var(--ink-3); }
+[data-ui="meter"] .btn.line { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1px var(--edge); }
+[data-ui="meter"] .btn.line:hover { background: var(--bench-2); }
+[data-ui="meter"] .btn.red { background: #A63A30; color: #FBEDEA; }
+[data-ui="meter"] .btn.red:hover { background: #BC4539; }
+
+/* ── 選單、標題、篩選 ── */
+[data-ui="meter"] .nav { background: var(--mat-d); border-top: 1px solid var(--rule); }
+[data-ui="meter"] .nav a { color: var(--ink-3); font-weight: 500; }
+[data-ui="meter"] .nav a[aria-current] { color: var(--ink); box-shadow: inset 0 2px 0 var(--amber); }
+[data-ui="meter"] .nav .dot { color: #1C1A18; }
+[data-ui="meter"] .head h1 { font-size: 21px; }
+[data-ui="meter"] .find input { height: 42px; border-radius: 5px; background: var(--grey-p); box-shadow: inset 0 0 0 1px var(--edge); }
+[data-ui="meter"] .find input:focus { box-shadow: inset 0 0 0 2px var(--amber); }
+[data-ui="meter"] .find button { height: 42px; }
+[data-ui="meter"] .tabs { gap: 0; padding-bottom: 0; border-bottom: 1px solid var(--rule); }
+[data-ui="meter"] .tabs button { min-height: 40px; padding: 4px 11px; border-radius: 0; background: none; color: var(--ink-2); font-weight: 500; }
+[data-ui="meter"] .tabs button .n { color: var(--ink-3); }
+[data-ui="meter"] .tabs button:hover { color: var(--ink); }
+[data-ui="meter"] .tabs button[aria-pressed="true"] { background: none; color: var(--ink); font-weight: 700; box-shadow: inset 0 -3px 0 var(--amber); }
+[data-ui="meter"] .tabs button[aria-pressed="true"] .n { color: var(--ink); }
+[data-ui="meter"] .subs { border-bottom-width: 1px; border-color: var(--rule); }
+[data-ui="meter"] .subs a { min-height: 40px; font-weight: 500; }
+[data-ui="meter"] .subs a[aria-current] { font-weight: 700; }
+[data-ui="meter"] .subs .n { color: #1C1A18; }
+[data-ui="meter"] .strip { background: #4B3B15; color: #F8DC9F; }
+[data-ui="meter"] .strip button { background: var(--amber); color: #1C1A18; }
+
+/* ── 一列一張單 ── */
+[data-ui="meter"] .group { align-items: center; margin: 0 -12px; padding: 6px 14px 5px; border-bottom: 1px solid var(--rule); background: #35312D; color: var(--ink-2); font-size: 14px; font-weight: 600; }
+[data-ui="meter"] .group .n { color: var(--ink); }
+[data-ui="meter"] .col + .col .group { margin-top: 0; }
+[data-ui="meter"] .group + .sum { padding: 9px 2px 0; }
+[data-ui="meter"] .slips { gap: 0; }
+[data-ui="meter"] .slip { min-height: 56px; border-radius: 0; background: none; border-bottom: 1px solid var(--rule); overflow: visible; }
+[data-ui="meter"] .slip::before, [data-ui="meter"] .slip::after { display: none; }
+[data-ui="meter"] .slip .stub { display: grid; grid-template-columns: 10px minmax(0, 1fr); column-gap: 9px; row-gap: 1px; align-content: center; justify-items: start; padding: 7px 0 7px 2px; border: 0; background: none; color: inherit; text-align: left; }
+[data-ui="meter"] .slip .stub::before { content: ""; grid-row: 1; align-self: center; width: 10px; height: 10px; border-radius: 50%; background: var(--tint); box-shadow: 0 0 9px var(--tint); }
+[data-ui="meter"] .slip .stub b { grid-column: 2; font-size: 22px; line-height: 24px; letter-spacing: .02em; }
+[data-ui="meter"] .slip .stub b.zh { font: 600 16px/24px var(--num), var(--text); }
+[data-ui="meter"] .slip .stub small { grid-column: 2; font-size: 13px; line-height: 18px; color: var(--ink-2); white-space: nowrap; }
+/* 分不出顏色也看得懂：結束的是空心圈、有問題的是方燈、正在做的是半亮 */
+[data-ui="meter"] .slip[data-tint="grey"] .stub::before { background: none; box-shadow: inset 0 0 0 2px var(--tint); }
+[data-ui="meter"] .slip[data-tint="pink"] .stub::before { border-radius: 1px; }
+[data-ui="meter"] .slip[data-tint="mat"] .stub::before { background: linear-gradient(90deg, var(--tint) 50%, transparent 50%); box-shadow: inset 0 0 0 2px var(--tint), 0 0 9px var(--tint); }
+[data-ui="meter"] .slip[data-tint="yellow"] .stub::before { width: 9px; height: 9px; border-radius: 1px; transform: rotate(45deg); }
+
+[data-ui="meter"] .slip .in { display: flex; flex-flow: row wrap; align-content: center; justify-content: flex-start; column-gap: 14px; row-gap: 1px; padding: 7px 2px 7px 8px; }
+[data-ui="meter"] .slip .l1 { flex: 1 0 100%; min-width: 0; }
+[data-ui="meter"] .slip .l1 strong { min-width: 0; font-size: 16px; line-height: 24px; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+[data-ui="meter"] .slip .l1 .n { font-size: 16px; font-weight: 400; }
+[data-ui="meter"] .slip .l1 .n small { font-size: 13px; }
+[data-ui="meter"] .slip .l2, [data-ui="meter"] .slip .l2.wrap2 { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; line-height: 18px; }
+[data-ui="meter"] .slip .l2.wrap2 { flex: 1 1 0; min-width: 28%; } /* 位子不夠時先縮長的那一段 */
+[data-ui="meter"] .slip .l2 + .l2 { flex-shrink: 1000; margin-left: auto; max-width: 68%; text-align: right; }
+[data-ui="meter"] a.slip:hover, [data-ui="meter"] a.slip:hover .in { background: #36322E; }
+[data-ui="meter"] a.slip[aria-current], [data-ui="meter"] a.slip[aria-current] .in { background: #453F3A; }
+[data-ui="meter"] a.slip[aria-current] { box-shadow: inset 3px 0 0 var(--amber); }
+[data-ui="meter"] a.slip { margin: 0 -12px; padding: 0 12px; }
+
+[data-ui="meter"] .fresh { margin: 12px 0 14px; padding: 10px 12px 4px; border-radius: 6px; background: var(--amber-l); box-shadow: inset 0 0 0 1px #7A6330; --rule: #5E4C26; }
+[data-ui="meter"] .fresh h2 { margin-bottom: 4px; font-size: 15px; }
+[data-ui="meter"] .fresh .slip:last-child { border-bottom: 0; }
+[data-ui="meter"] .fresh a.slip:hover, [data-ui="meter"] .fresh a.slip:hover .in { background: #4A3C20; }
+[data-ui="meter"] .fresh a.slip[aria-current], [data-ui="meter"] .fresh a.slip[aria-current] .in { background: #54441F; }
+[data-ui="meter"] .asklink + .asklink { border-top-color: #5E4C26; }
+
+/* ── 內容頁：上面是讀數窗，下面用線分段 ── */
+[data-ui="meter"] .sheet { border-radius: 0; background: none; }
+[data-ui="meter"] .top { padding: 16px 16px 15px; border: 1px solid #5A524B; border-radius: 8px; background: var(--well); }
+[data-ui="meter"] .top::before, [data-ui="meter"] .top::after { display: none; }
+[data-ui="meter"] .top[data-tint="mat"] { color: inherit; border-bottom-color: #5A524B; }
+[data-ui="meter"] .top .big { color: var(--tint, var(--ink)); }
+[data-ui="meter"] .top[data-tint="grey"] .big { color: var(--ink); }
+[data-ui="meter"] .top .big small { color: var(--ink-2); }
+[data-ui="meter"] .top h2 { font-size: 20px; }
+[data-ui="meter"] .top .who p { color: var(--ink-2); }
+[data-ui="meter"] .top a { color: var(--mat); }
+
+/* 五段切換開關 */
+[data-ui="meter"] .flow { gap: 0; margin: 12px 0 4px; padding: 3px; border-radius: 7px; background: var(--well); box-shadow: inset 0 0 0 1px #5A524B; }
+[data-ui="meter"] .flow button { position: relative; min-height: 50px; padding: 14px 2px 4px; border-radius: 5px; background: none; color: var(--ink-2); font-weight: 500; }
+[data-ui="meter"] .flow button::before { content: ""; position: absolute; top: 8px; left: calc(50% - 9px); width: 18px; height: 4px; border-radius: 2px; background: #5A524A; }
+[data-ui="meter"] .flow button:hover { background: #302C29; color: var(--ink); }
+[data-ui="meter"] .flow button[aria-pressed="true"] { background: #514A44; color: var(--ink); font-weight: 700; }
+[data-ui="meter"] .flow button[aria-pressed="true"]::before { background: var(--lit, var(--amber)); box-shadow: 0 0 8px var(--lit, var(--amber)); }
+[data-ui="meter"] .top[data-tint="blue"] + .flow { --lit: var(--blue-p); }
+[data-ui="meter"] .top[data-tint="yellow"] + .flow { --lit: var(--yellow-p); }
+[data-ui="meter"] .top[data-tint="mat"] + .flow { --lit: #35CBD8; }
+[data-ui="meter"] .top[data-tint="green"] + .flow { --lit: var(--green-p); }
+[data-ui="meter"] .top[data-tint="grey"] + .flow { --lit: #C0B7AA; }
+
+[data-ui="meter"] .sec { padding: 12px 2px 10px; }
+[data-ui="meter"] .sec + .sec { border-top: 1px solid var(--rule); }
+[data-ui="meter"] .sec > h3 { font-size: 15px; color: var(--ink-2); }
+[data-ui="meter"] .sheet > .acts, [data-ui="meter"] .sec > .acts { padding-top: 2px; }
+
+/* 欄位是凹下去的窗，看得出來可以改 */
+[data-ui="meter"] .row { border-top: 0; }
+[data-ui="meter"] .row > .val { padding: 3px 0; }
+[data-ui="meter"] .row > .lab { padding: 13px 0 8px; }
+[data-ui="meter"] .row input:not([type=checkbox]), [data-ui="meter"] .row select, [data-ui="meter"] .row textarea { min-height: 42px; padding: 7px 10px; border-radius: 5px; background-color: var(--grey-p); box-shadow: inset 0 0 0 1px var(--edge); }
+[data-ui="meter"] .row textarea { min-height: 66px; }
+[data-ui="meter"] .row input:hover, [data-ui="meter"] .row select:hover, [data-ui="meter"] .row textarea:hover { background-color: #282522; }
+[data-ui="meter"] .row input:focus, [data-ui="meter"] .row select:focus, [data-ui="meter"] .row textarea:focus { background-color: #2B2413; box-shadow: inset 0 0 0 2px var(--amber); }
+[data-ui="meter"] input::placeholder, [data-ui="meter"] textarea::placeholder { color: #A79E92; }
+[data-ui="meter"] .row .hint { padding: 5px 2px 6px; }
+[data-ui="meter"] .row .static { padding: 10px 2px; }
+[data-ui="meter"] .withbtn .scan { height: 42px; min-height: 42px; }
+
+[data-ui="meter"] .chips button { border-radius: 5px; background: none; box-shadow: inset 0 0 0 1px var(--edge); color: var(--ink); }
+[data-ui="meter"] .chips button:hover { background: var(--bench-2); }
+[data-ui="meter"] .chips button[aria-pressed="true"] { background: var(--go); box-shadow: inset 0 0 0 1px #6DBACD; color: #F2F8F8; }
+
+[data-ui="meter"] .due { align-items: center; margin: 8px 0 10px; padding: 10px 14px; border: 1px solid #5A524B; border-radius: 6px; background: var(--well); }
+[data-ui="meter"] .due .n { font-size: 27px; color: var(--amber-ink); }
+[data-ui="meter"] .note { margin: 10px 0 4px; background: #28331E; box-shadow: inset 0 0 0 1px #55703A; }
+[data-ui="meter"] .note.warn { background: var(--amber-l); box-shadow: inset 0 0 0 1px #7A6330; }
+[data-ui="meter"] .what { color: var(--ink); }
+
+/* ── 進貨、銷售、紀錄 ── */
+[data-ui="meter"] .item textarea, [data-ui="meter"] .item-num input, [data-ui="meter"] .big-in { box-shadow: inset 0 0 0 1px var(--edge); }
+[data-ui="meter"] .item textarea:focus, [data-ui="meter"] .item-num input:focus, [data-ui="meter"] .big-in:focus { background: #2B2413; box-shadow: inset 0 0 0 2px var(--amber); }
+[data-ui="meter"] .big-in { border: 0; border-radius: 6px; color: var(--amber-ink); }
+[data-ui="meter"] .step button { background: var(--bench-2); }
+[data-ui="meter"] .step button:hover:not(:disabled) { background: #48423D; }
+[data-ui="meter"] .step button:disabled { color: #7C746A; }
+[data-ui="meter"] .stepper button:not(.plain):hover:not(:disabled) { background: #48423D; }
+[data-ui="meter"] .shot { border-radius: 8px; background: var(--well); }
+[data-ui="meter"] .ledger { padding: 0 2px; }
+[data-ui="meter"] .move { padding: 8px 0; }
+[data-ui="meter"] .move .plus { color: var(--green-p); }
+[data-ui="meter"] .pick:hover:not(:disabled) { background: var(--bench-2); }
+[data-ui="meter"] .hits { background: var(--bench-2); }
+[data-ui="meter"] .hits button { border-top-color: #48423D; }
+[data-ui="meter"] .hits button:hover { background: #48423D; }
+[data-ui="meter"] .addstaff input { border: 1px solid var(--edge); background: var(--grey-p); }
+[data-ui="meter"] .paste { border: 1px solid var(--edge); background: var(--grey-p); }
+[data-ui="meter"] .tick input { accent-color: #4FB3C8; }
+
+/* ── 報表 ── */
+[data-ui="meter"] .sumline.strong { border-top: 1px solid var(--edge); }
+[data-ui="meter"] .bars { border-top-color: var(--rule); }
+[data-ui="meter"] .bars i { background: #5FB4C8; opacity: .72; border-radius: 2px 2px 0 0; }
+[data-ui="meter"] .bars .on i { background: var(--amber); opacity: 1; }
+[data-ui="meter"] .bars small { border-top-color: var(--edge); }
+
+/* ── 對話框、提示、鏡頭 ── */
+[data-ui="meter"] dialog { background: #3A3632; box-shadow: 0 0 0 1px #635B54; }
+[data-ui="meter"] dialog::backdrop { background: rgba(12, 10, 9, .68); }
+[data-ui="meter"] .stick { background: #3A3632; }
+[data-ui="meter"] .toast { background: #514A44; color: var(--ink); box-shadow: 0 0 0 1px #6B635A, 0 6px 22px rgba(0, 0, 0, .45); }
+[data-ui="meter"] .toast.bad { background: #8F3027; color: #FCEBE8; }
+[data-ui="meter"] dialog.lens { background: #1A1816; box-shadow: none; }
+[data-ui="meter"] .lens .say { color: var(--ink); }
+[data-ui="meter"] .lens .btn.line { color: var(--ink); box-shadow: inset 0 0 0 1px #A79E92; }
+[data-ui="meter"] .lens .btn.line[aria-pressed="true"] { background: var(--amber); color: #1C1A18; box-shadow: none; }
+[data-ui="meter"] .lens .shutter { border-color: #1A1816; background: var(--ink); box-shadow: 0 0 0 4px var(--ink); }
+[data-ui="meter"] .lens .shutter:active { background: var(--amber); }
+
+@media (min-width: 960px) {
+  [data-ui="meter"] .shell { grid-template-columns: 78px minmax(400px, 500px) minmax(0, 1fr); }
+  [data-ui="meter"] .nav { border-top: 0; border-right: 1px solid var(--rule); padding: 10px 0; }
+  [data-ui="meter"] .nav a { height: 62px; font-size: 13px; }
+  [data-ui="meter"] .nav a[aria-current] { box-shadow: inset 3px 0 0 var(--amber); background: #2B2825; }
+  [data-ui="meter"] .nav .home { width: 56px; margin: 4px auto 12px; }
+  [data-ui="meter"] .list { padding: 0 14px 28px 16px; border-right: 1px solid var(--rule); }
+  [data-ui="meter"] .head { margin: 0 -14px 0 -16px; padding: 12px 14px 0 16px; }
+  [data-ui="meter"] .tabs { margin-top: 8px; }
+  [data-ui="meter"] .tabs button { gap: 5px; padding: 4px 8px; }
+  [data-ui="meter"] .group { margin: 0 -14px 0 -16px; padding-left: 18px; }
+  [data-ui="meter"] a.slip { margin: 0 -14px 0 -16px; padding: 0 14px 0 16px; }
+  [data-ui="meter"] .fresh a.slip, [data-ui="meter"] .pane a.slip { margin: 0; padding: 0 6px; }
+  [data-ui="meter"] .pane { background: #322F2B; --bench: #322F2B; }
+  [data-ui="meter"] .pane .group { margin: 14px 0 0; padding: 6px 6px 5px; background: none; border-bottom-color: var(--edge); }
+  [data-ui="meter"] .wide-page { border-right: 0; }
+  [data-ui="meter"] .cols > .sheet { padding: 2px 16px 4px; border: 1px solid var(--rule); border-radius: 8px; background: #322F2B; }
+  [data-ui="meter"] .cols > .sheet > .top { margin: 14px 0 6px; }
+  [data-ui="meter"] .flow button { font-size: 15px; }
+}
+@media (max-width: 959px) {
+  [data-ui="meter"] .fresh a.slip { margin: 0 -12px; }
+  [data-ui="meter"] .cols > .sheet + .sheet { border-top: 1px solid var(--rule); }
+}
+
+/* 立牌印出來一定是白底黑字 */
+@media print {
+  [data-ui="meter"] { color-scheme: light; --ink: #000; --ink-2: #000; --bench: #fff; }
+  [data-ui="meter"] body { background: #fff; color: #000; }
+}

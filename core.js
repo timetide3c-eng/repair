@@ -1,6 +1,6 @@
 // core.js：後台各頁共用的工具、資料狀態、動作和小元件。
-import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=5';
-import { SHOP_NAME, BRANDS, ISSUES, MODELS, FIREBASE } from './config.js?v=5';
+import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=6';
+import { SHOP_NAME, BRANDS, ISSUES, MODELS, FIREBASE } from './config.js?v=6';
 export { html, render, useState, useEffect, useMemo, useRef, SHOP_NAME, BRANDS, ISSUES, MODELS, FIREBASE };
 
 export const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO;
@@ -77,7 +77,7 @@ export const S = {
   user: undefined, role: undefined, tickets: null, parts: null, phones: null, customers: null,
   vendors: null, purchases: null, returns: null, moves: null, sales: null, expenses: [],
   intakes: [], links: [], staff: [], shop: {}, toast: null, ask: null, waiting: 0, stuck: false, error: '',
-  route: readRoute(), byCustomer: new Map(), byPart: new Map(), byVendor: new Map(),
+  route: readRoute(), ui: document.documentElement.dataset.ui || 'slip', byCustomer: new Map(), byPart: new Map(), byVendor: new Map(),
 };
 export const subs = new Set();
 export const set = (patch) => { Object.assign(S, patch); subs.forEach((f) => f()); };

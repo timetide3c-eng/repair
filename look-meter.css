@@ -1,0 +1,102 @@
+/* 介面三「儀表」的客人頁：首頁、填單、我的紀錄。
+   跟後台同一家族：石墨底、讀數窗、一顆燈一件事。客人多半在白天、在路上看，字的對比拉得比後台高。 */
+
+[data-ui="meter"] {
+  color-scheme: dark;
+  --mat: #2C2926;
+  --mat-d: #211E1C;
+  --ink: #F1ECE2;
+  --ink-2: #CBC3B7;
+  --rule: #4C4641;
+  --paper: #35312D;
+  --amber: #F0B03C;
+  --amber-l: #2B2413;
+  --grey-p: #221F1D;
+  --blue-p: #35312D;
+  --green-p: #35312D;
+  --red: #FFA99C;
+  --well: #1F1C1A;
+  --edge: #8F8579;
+  --go: #23778D;
+}
+[data-ui="meter"] body { background: var(--mat); color: var(--ink); }
+[data-ui="meter"] .strip { background: #4B3B15; color: #F8DC9F; }
+[data-ui="meter"] a:focus-visible, [data-ui="meter"] button:focus-visible { outline-color: var(--amber); }
+
+/* ── 首頁：三個開關 ── */
+[data-ui="meter"] nav .slip { grid-template-columns: 84px minmax(0, 1fr); min-height: 92px; margin-bottom: 12px; border-radius: 8px; background: var(--paper); box-shadow: inset 0 0 0 1px #5F574F; }
+[data-ui="meter"] nav .slip::before, [data-ui="meter"] nav .slip::after { display: none; }
+[data-ui="meter"] nav .stub, [data-ui="meter"] nav .form .stub, [data-ui="meter"] nav .admin .stub { border: 0; background: none; }
+[data-ui="meter"] nav .stub svg { box-sizing: content-box; width: 26px; height: 26px; padding: 12px; border-radius: 50%; background: var(--well); box-shadow: 0 0 0 2px var(--lamp), 0 0 14px var(--lamp); color: var(--lamp); --lamp: #86ADFF; }
+[data-ui="meter"] nav .form .stub svg { --lamp: #F0B03C; }
+[data-ui="meter"] nav .admin .stub svg { --lamp: #B3AA9D; box-shadow: 0 0 0 2px var(--lamp); }
+[data-ui="meter"] nav .in { padding: 14px 16px 14px 4px; }
+[data-ui="meter"] nav .in strong { font-size: 22px; }
+[data-ui="meter"] nav .in span { color: var(--ink-2); }
+[data-ui="meter"] nav .form { min-height: 124px; background: var(--go); box-shadow: inset 0 0 0 1px #6DBACD; }
+[data-ui="meter"] nav .form strong { font-size: 29px; }
+[data-ui="meter"] nav .form .in span { color: #E9F4F6; }
+[data-ui="meter"] nav .admin { min-height: 84px; margin-top: 10px; background: none; }
+[data-ui="meter"].staff nav .admin { min-height: 124px; margin: 0 0 22px; background: var(--go); box-shadow: inset 0 0 0 1px #6DBACD; }
+[data-ui="meter"].staff nav .admin .stub { background: none; }
+[data-ui="meter"].staff nav .admin .stub svg { --lamp: #93D85F; box-shadow: 0 0 0 2px var(--lamp), 0 0 14px var(--lamp); }
+[data-ui="meter"].staff nav .admin .in span { color: #E9F4F6; }
+[data-ui="meter"].staff nav .form { min-height: 92px; background: var(--paper); box-shadow: inset 0 0 0 1px #5F574F; }
+[data-ui="meter"].staff nav .form strong { font-size: 22px; }
+[data-ui="meter"].staff nav .form .in span { color: var(--ink-2); }
+
+/* ── 填單：上面的讀數窗會跟著電話亮起末三碼 ── */
+[data-ui="meter"] .wrap .stub { border: 1px solid #5F574F; border-radius: 8px; background: var(--well); }
+[data-ui="meter"] .wrap .stub::before, [data-ui="meter"] .wrap .stub::after { display: none; }
+[data-ui="meter"] .wrap nav .stub { border: 0; background: none; }
+[data-ui="meter"] .stub p, [data-ui="meter"] .tail small { color: var(--ink-2); }
+[data-ui="meter"] .tail b { color: var(--amber); text-shadow: 0 0 18px rgba(240, 176, 60, .35); }
+[data-ui="meter"] .tail b.none { color: #857B71; text-shadow: none; }
+[data-ui="meter"] header .mine { background: none; box-shadow: inset 0 0 0 1px var(--edge); }
+[data-ui="meter"] #form.paper { margin-top: 12px; padding: 6px 16px 18px; border-radius: 8px; box-shadow: inset 0 0 0 1px #5F574F; }
+[data-ui="meter"] .row { border-bottom: 0; }
+[data-ui="meter"] .row > span:first-child { padding: 18px 0 12px; }
+[data-ui="meter"] .row input, [data-ui="meter"] .row textarea { margin: 6px 0; background: var(--grey-p); box-shadow: inset 0 0 0 1px var(--edge); }
+[data-ui="meter"] .row input:focus, [data-ui="meter"] .row textarea:focus { background: var(--amber-l); box-shadow: inset 0 0 0 2px var(--amber); }
+[data-ui="meter"] .row ::placeholder { color: #A79E92; }
+[data-ui="meter"] .row small { padding: 0 2px 8px; }
+[data-ui="meter"] fieldset { border-bottom-color: var(--rule); }
+[data-ui="meter"] .chips span { background: none; box-shadow: inset 0 0 0 1px var(--edge); }
+[data-ui="meter"] .chips input:checked + span { background: var(--go); box-shadow: inset 0 0 0 1px #6DBACD; color: #F2F8F8; }
+[data-ui="meter"] .send { background: var(--go); color: #F2F8F8; }
+[data-ui="meter"] .send:hover { background: #2D8CA4; }
+[data-ui="meter"] .send:disabled { background: #4C4641; color: var(--ink-2); }
+[data-ui="meter"] .me { background: #28331E; box-shadow: inset 0 0 0 1px #6A8A49; color: var(--ink); }
+[data-ui="meter"] .fail { background: #55221C; color: #FFDDD7; }
+[data-ui="meter"] .done .stub { border-radius: 8px; }
+[data-ui="meter"] .after dt { color: var(--ink-2); }
+
+/* ── 我的紀錄 ── */
+[data-ui="meter"] #app .top { border: 1px solid #5F574F; border-radius: 8px; background: var(--well); }
+[data-ui="meter"] #app .top::before, [data-ui="meter"] #app .top::after { display: none; }
+[data-ui="meter"] #app .top .big { color: var(--amber); }
+[data-ui="meter"] #app .top small { color: var(--ink-2); }
+[data-ui="meter"] #app .paper { margin-top: 12px; border-radius: 8px; box-shadow: inset 0 0 0 1px #5F574F; }
+[data-ui="meter"] #app input { background: var(--grey-p); box-shadow: inset 0 0 0 1px var(--edge); }
+[data-ui="meter"] #app input:focus { background: var(--amber-l); box-shadow: inset 0 0 0 2px var(--amber); }
+[data-ui="meter"] #app input::placeholder { color: #A79E92; }
+[data-ui="meter"] #app .btn { background: var(--go); color: #F2F8F8; }
+[data-ui="meter"] #app .btn:hover { background: #2D8CA4; }
+[data-ui="meter"] #app .btn:disabled { background: #4C4641; color: var(--ink-2); }
+[data-ui="meter"] #app .btn.white { background: none; color: var(--ink); box-shadow: inset 0 0 0 1px var(--edge); }
+[data-ui="meter"] #app .btn.white:hover { background: var(--paper); }
+[data-ui="meter"] #app .tabs { border-bottom: 1px solid var(--rule); }
+[data-ui="meter"] #app .tabs button { margin-right: 0; border-radius: 0; background: none; color: var(--ink-2); font-weight: 500; }
+[data-ui="meter"] #app .tabs button[aria-pressed="true"] { background: none; color: var(--ink); font-weight: 700; box-shadow: inset 0 -3px 0 var(--amber); }
+[data-ui="meter"] #app .sum, [data-ui="meter"] #app .foot { color: var(--ink-2); }
+[data-ui="meter"] #app .slip { grid-template-columns: 82px minmax(0, 1fr); min-height: 64px; margin: 0; border-radius: 0; background: none; border-top: 1px solid var(--rule); overflow: visible; }
+[data-ui="meter"] #app .slip:last-of-type { border-bottom: 1px solid var(--rule); }
+[data-ui="meter"] #app .slip::before, [data-ui="meter"] #app .slip::after { display: none; }
+[data-ui="meter"] #app .slip .stub { display: grid; grid-template-columns: 10px minmax(0, 1fr); column-gap: 9px; align-content: start; justify-items: start; padding: 13px 0 10px 4px; border: 0; background: none; text-align: left; }
+[data-ui="meter"] #app .slip .stub::before { content: ""; align-self: center; width: 10px; height: 10px; border-radius: 50%; background: var(--lamp, #86ADFF); box-shadow: 0 0 9px var(--lamp, #86ADFF); }
+[data-ui="meter"] #app .slip .stub small { grid-column: 2; color: var(--ink-2); }
+[data-ui="meter"] #app .slip[data-k="open"] { --lamp: #F0B03C; background: #3E321A; box-shadow: 0 0 0 1px #7A6330; border-top-color: transparent; border-radius: 6px; }
+[data-ui="meter"] #app .slip[data-k="buy"], [data-ui="meter"] #app .slip[data-k="phone"] { --lamp: #93D85F; }
+[data-ui="meter"] #app .slip[data-k="buy"] .stub::before, [data-ui="meter"] #app .slip[data-k="phone"] .stub::before { border-radius: 1px; }
+[data-ui="meter"] #app .slip .in { padding: 11px 6px 11px 8px; }
+[data-ui="meter"] #app + .slip + .btn, [data-ui="meter"] #app .btn.white { margin-top: 22px; }
