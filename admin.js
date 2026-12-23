@@ -1,7 +1,7 @@
 // 拾機後台的所有畫面。
 // 資料怎麼存在 data.js；示範模式（admin.html?demo）的假資料在 demo.js。
-import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=1';
-import { SHOP_NAME, BRANDS, ISSUES, MODELS, FIREBASE } from './config.js?v=1';
+import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=2';
+import { SHOP_NAME, BRANDS, ISSUES, MODELS, FIREBASE } from './config.js?v=2';
 
 const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO;
 const READY = DEMO || !!FIREBASE.projectId;
@@ -851,7 +851,7 @@ function Customer({ c }) {
 
 function useQr(text) {
   const [svg, setSvg] = useState(null);
-  useEffect(() => { let on = true; import('./lib-qr.js?v=1').then((m) => on && setSvg(m.qrSvg(text))); return () => { on = false; }; }, [text]);
+  useEffect(() => { let on = true; import('./lib-qr.js?v=2').then((m) => on && setSvg(m.qrSvg(text))); return () => { on = false; }; }, [text]);
   return svg && html`<svg viewBox=${`0 0 ${svg.size} ${svg.size}`} role="img" aria-label="客人填單 QR 碼" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff" /><path d=${svg.path} fill="#000" /></svg>`;
 }
 
@@ -973,7 +973,7 @@ function startWatching() {
 // LINE 內建瀏覽器打不開 Google 登入，直接請 LINE 換到外面的瀏覽器
 if (!DEMO && /Line\//.test(navigator.userAgent) && !location.search.includes('openExternalBrowser')) location.search = '?openExternalBrowser=1';
 
-const { createBackend } = await (DEMO ? import('./demo.js?v=1') : import('./data.js?v=1'));
+const { createBackend } = await (DEMO ? import('./demo.js?v=2') : import('./data.js?v=2'));
 if (READY) {
   backend = createBackend();
   backend.onUser(async (user) => {

@@ -113,7 +113,7 @@ footer a { color: #fff; }
   <footer id="shop" hidden></footer>
 </div>
 <script type="module">
-import { FIREBASE, BRANDS, ISSUES, MODELS } from './config.js?v=1';
+import { FIREBASE, BRANDS, ISSUES, MODELS } from './config.js?v=2';
 
 const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO;
 const $ = (id) => document.getElementById(id);
@@ -141,7 +141,7 @@ showTail();
 const say = (name, text) => { const el = form.querySelector(`[data-err="${name}"]`); el.textContent = text; el.hidden = false; };
 
 async function send(data) {
-  if (DEMO) { (await import('./demo.js?v=1')).demoIntake({ id, ...data }); return; }
+  if (DEMO) { (await import('./demo.js?v=2')).demoIntake({ id, ...data }); return; }
   const root = `projects/${FIREBASE.projectId}/databases/(default)/documents`;
   const fields = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, { stringValue: v }]));
   const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 20000);

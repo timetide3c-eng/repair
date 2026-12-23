@@ -34,5 +34,5 @@
 ## 修改之後
 
 1. 直接在 GitHub 上編輯檔案並 commit，一兩分鐘後網站就會更新，不用另外打包。
-2. 動到 `admin.js`、`admin.css`、`data.js`、`demo.js`、`config.js` 時，把所有檔案裡的 `?v=1` 一起改成下一個數字，瀏覽器才不會用到舊檔。
+2. 動到 `admin.js`、`admin.css`、`data.js`、`demo.js`、`config.js` 時，把所有檔案裡 `?v=` 後面的數字一起加 1，瀏覽器才不會用到舊檔。
 3. 動到 `firestore.rules` 時，要另外到 Firebase 控制台 → Firestore → 規則，把 `OWNER_EMAIL` 換成老闆的信箱再發布。這裡的檔案只是副本。

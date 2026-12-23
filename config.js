@@ -2,10 +2,10 @@
 // FIREBASE 這段是「資料庫的地址」，不是密碼，放在公開的 GitHub 沒有關係；
 // 真正擋人的是 Firebase 裡的安全規則（firestore.rules）。
 export const FIREBASE = {
-  apiKey: '',
-  authDomain: '',
-  projectId: '',
-  appId: '',
+  apiKey: 'AIzaSyCx8vO3UCgO81B3u0ri7E4mInBrvMRCBgc',
+  authDomain: 'shiji-repair.firebaseapp.com',
+  projectId: 'shiji-repair',
+  appId: '1:712169324897:web:b2e8bc78ae40c67c964520',
 };
 
 export const SHOP_NAME = '拾機手機現場快速維修';
