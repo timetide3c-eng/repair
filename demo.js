@@ -1,6 +1,11 @@
 // demo.js：示範模式（admin.html?demo）。全部是假資料，只存在這個瀏覽器，不會連到真的資料庫。
-const KEY = 'shiji-demo-5', INTAKE_KEY = 'shiji-demo-intakes';
-const DAY = 864e5, STAFF = new URLSearchParams(location.search).has('staff'); // ?demo&staff：看店員登入後的樣子
+import { HIDDEN, cut, hideCosts } from './costs.js?v=10';
+import { PERMS, accountOf, sees } from './pass.js?v=10';
+
+const KEY = 'shiji-demo-6', INTAKE_KEY = 'shiji-demo-intakes', WHO = 'shiji-demo-who';
+// ?demo&staff：看員工登入後的樣子，?demo&staff=cost,void 可以指定權限。?demo&door=google、first、login：看進門的畫面
+const ASK = new URLSearchParams(location.search), STAFF = ASK.has('staff'), DAY = 864e5;
+const DEMO_PASS = 'demo1234';
 const at = (days, h = 14, m = 0) => { const d = new Date(Date.now() - days * DAY); d.setHours(h, m, 0, 0); return Math.min(d.getTime(), Date.now() - 6e4); };
 const ymd = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const no = (t, n) => ymd(t).slice(2).replace(/-/g, '') + '-' + String(n).padStart(2, '0');
@@ -108,7 +113,13 @@ function seed() {
     closes.push({ id: `z${d}${h}`, kind: 'close', shift, date: ymd(t), at: t, start: keep, cashIn, cashOut, added: 0, taken: 0, bankIn: add(bank.filter((x) => x[0] > from && x[0] <= t)), due, count, off, take, keep: count - take, who, by: '店長', mail: 'demo@example.com', note: off === -100 ? '找錯錢' : '', createdAt: t, updatedAt: t });
     keep = count - take; from = t;
   }
-  return { customers, parts, tickets, phones, vendors, purchases, sales, returns, moves, expenses, drawer, closes, cards: [], staff: [{ id: 'staff@example.com', name: '小幫手' }, { id: 'n-demo', name: '阿華' }], shop: { tel: '', line: '', ig: 'timetide_3c', addr: '', hours: '' } };
+  const db = { customers, parts, tickets, phones, vendors, purchases, sales, returns, moves, expenses, drawer, closes, cards: [], staff: [{ id: '店長', name: '店長', role: 'owner', addedAt: at(300) }, { id: '小幫手', name: '小幫手', role: 'staff', cost: false, report: false, stock: true, void: false, off: false, addedAt: at(90) }, { id: 'n-demo', name: '阿華' }], shop: { tel: '', line: '', ig: 'timetide_3c', addr: '', hours: '' } };
+  // 跟正式版一樣，成本拆出來另外放
+  db.costs = [];
+  for (const t of HIDDEN) db[t] = db[t].map((r) => { const { open, secret } = cut(t, r); if (t !== 'moves' && Object.values(secret).some((v) => v != null)) db.costs.push({ id: `${t}_${r.id}`, ...secret, updatedAt: r.updatedAt }); return open; });
+  Object.assign(db, { cash: [], gates: [{ id: 'shop@example.com', at: at(80) }], secrets: [{ id: '店長', hash: DEMO_PASS }, { id: '小幫手', hash: DEMO_PASS }],
+    devices: [{ id: 'demo', label: '櫃檯電腦', gate: 'shop@example.com', at: at(80) }, { id: 'demo-2', label: '小幫手的手機', gate: 'helper@example.com', at: at(30) }], sessions: [{ id: 'demo', by: 'demo', who: '店長', at: at(0, 9) }, { id: 'demo-2', by: 'demo-2', who: '小幫手', at: at(1, 18) }] });
+  return db;
 }
 
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
@@ -132,16 +143,56 @@ export function createBackend() {
   addEventListener('focus', () => fire('intakes'));
   addEventListener('hashchange', () => fire('intakes'));
 
+  let tell = () => {}, me = null;
+  const wait = () => new Promise((ok) => setTimeout(ok, 120));
+  // 示範版記在這個分頁：null 還沒動過，'' 按過換人，其他是現在的帳號
+  const keep = { get: () => { try { return sessionStorage.getItem(WHO); } catch { return null; } }, set: (v) => { try { sessionStorage.setItem(WHO, v); } catch {} } };
+  const come = (id) => {
+    const s = db.staff.find((x) => x.id === id) || db.staff.find((x) => x.role === 'owner'), only = ASK.get('staff');
+    const may = s.role !== 'owner' && STAFF && only ? { ...s, ...Object.fromEntries(PERMS.map(([k]) => [k, only.split(',').includes(k)])) } : s;
+    me = { uid: 'demo', dev: 'demo', id: s.id, name: s.name, role: s.role, ...Object.fromEntries(PERMS.map(([k]) => [k, sees(may, k)])) };
+    if (keep.get() != null || ASK.has('door')) keep.set(s.id);
+    tell({ step: 'in', me });
+  };
+
   return {
     demo: true,
-    onUser(cb) { setTimeout(() => cb(STAFF ? { uid: 'demo-2', email: 'staff@example.com', displayName: 'Helper' } : { uid: 'demo', email: 'demo@example.com', displayName: '店長' }), 0); return () => {}; },
-    signIn: async () => {},
-    async signOut() { try { localStorage.removeItem(KEY); localStorage.removeItem(INTAKE_KEY); } catch {} location.reload(); },
-    cachedRole: () => (STAFF ? 'staff' : 'owner'),
-    access: async () => (STAFF ? 'staff' : 'owner'),
-    watchAll: (name, cb) => on(name, () => cb(db[name].filter((r) => !r.deleted).map((r) => ({ ...r })))),
+    hint: `示範版：帳號「店長」或「小幫手」，密碼都是 ${DEMO_PASS}`,
+    start(cb) {
+      tell = cb;
+      const who = keep.get(), door = ASK.get('door');
+      if (who === '' || (door && who == null)) return Promise.resolve(tell({ step: who === '' ? 'login' : door, name: '店長' }));
+      return Promise.resolve(come(who ?? (STAFF ? '小幫手' : '店長')));
+    },
+    again: () => tell({ step: 'login' }),
+    prepare() {},
+    async google(reset) { await wait(); if (reset) { const owner = db.staff.find((x) => x.role === 'owner'); return tell({ step: 'first', owner, name: owner.name, taken: [] }); } return tell({ step: ASK.get('door') === 'google' ? 'login' : 'first', name: '店長', taken: ['小幫手'] }); },
+    async setOwner({ account, name, password }) {
+      await wait();
+      db.staff = [...db.staff.filter((x) => x.role !== 'owner'), { id: account, name, role: 'owner', addedAt: Date.now() }];
+      db.secrets = [...db.secrets.filter((x) => x.id !== account), { id: account, hash: password }];
+      write(KEY, db);
+      come(account);
+    },
+    async login(account, password) {
+      await wait();
+      const id = accountOf(account), s = db.staff.find((x) => x.id === id && x.role && !x.off);
+      if (!s || db.secrets.find((x) => x.id === id)?.hash !== password) throw Object.assign(new Error('wrong'), { code: 'shiji/wrong', n: 1 });
+      come(id);
+    },
+    async leave(all, why) { keep.set(''); try { if (why) sessionStorage.setItem('shiji-why', why); } catch {} location.reload(); },
+    reset() { try { for (const k of [KEY, INTAKE_KEY]) localStorage.removeItem(k); sessionStorage.clear(); } catch {} location.reload(); },
+    async hire(id, data, password) {
+      await wait();
+      if (db.staff.some((x) => x.id === id)) throw Object.assign(new Error('taken'), { code: 'already-exists' });
+      db.staff = [...db.staff, { id, ...data, addedAt: Date.now() }]; db.secrets = [...db.secrets, { id, hash: password }];
+      write(KEY, db); fire('staff');
+    },
+    async newPassword(id, password, uids = []) { await wait(); db.secrets = [...db.secrets.filter((x) => x.id !== id), { id, hash: password }]; db.sessions = db.sessions.filter((x) => !uids.includes(x.id)); write(KEY, db); fire('sessions'); },
+    watchList: (name, cb) => on(name, () => cb([...db[name]])),
+    tidy: async () => {},
+    watchAll: (name, cb) => on(name, () => { const all = db[name].map((r) => ({ ...r })); cb(all.filter((r) => !r.deleted), { all, live: true }); }),
     watchIntakes: (cb) => on('intakes', () => cb([...intakes()])),
-    watchStaff: (cb) => on('staff', () => cb([...db.staff])),
     watchShop: (cb) => on('shop', () => cb({ ...db.shop })),
     watchLinks: (cb) => on('links', () => cb(links.filter((l) => l.status === 'wait'))),
     photo: async (id) => photos[id] || '',
@@ -161,7 +212,7 @@ export function createBackend() {
         }
         return row;
       };
-      for (const { op, path, data } of ops) {
+      for (const { op, path, data } of hideCosts(ops, sees(me, 'cost'))) {
         const [col, id] = path;
         if (col === 'photos') { photos[id] = data.img; continue; }
         if (col === 'links') { links = op === 'delete' ? links.filter((l) => l.id !== id) : links.map((l) => (l.id === id ? apply({ ...l }, data) : l)); touched.add('links'); continue; }
@@ -170,6 +221,10 @@ export function createBackend() {
         const list = db[col]; const i = list.findIndex((r) => r.id === id);
         if (op === 'delete') { if (i >= 0) list.splice(i, 1); } else if (op === 'set') {
           const row = apply({ id, updatedAt: Date.now() }, data);
+          if (i >= 0) list[i] = row; else list.push(row);
+        } else if (op === 'merge') {
+          const old = i >= 0 ? list[i] : { id }, row = { ...old, updatedAt: Date.now() };
+          for (const [k, v] of Object.entries(data)) row[k] = v && typeof v === 'object' && !Array.isArray(v) ? { ...old[k], ...v } : v;
           if (i >= 0) list[i] = row; else list.push(row);
         } else if (i >= 0) list[i] = apply({ ...list[i], updatedAt: Date.now() }, data);
         else throw new Error('找不到這筆資料');

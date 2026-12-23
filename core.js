@@ -1,7 +1,8 @@
 // core.js：後台各頁共用的工具、資料狀態、動作和小元件。
-import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=9';
-import { SHOP_NAME, BRANDS, ISSUES, MODELS, FIREBASE } from './config.js?v=9';
-export { html, render, useState, useEffect, useMemo, useRef, SHOP_NAME, BRANDS, ISSUES, MODELS, FIREBASE };
+import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=10';
+import { SHOP_NAME, BRANDS, ISSUES, MODELS, FIREBASE, OWNED } from './config.js?v=10';
+import { sees } from './pass.js?v=10';
+export { html, render, useState, useEffect, useMemo, useRef, SHOP_NAME, BRANDS, ISSUES, MODELS, FIREBASE, OWNED };
 
 export const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO;
 export const READY = DEMO || !!FIREBASE.projectId;
@@ -74,9 +75,9 @@ export const MOVE = { first: '建檔', in: '進貨', use: '維修用掉', sale: 
 // ═════════ 資料與動作 ═════════
 
 export const S = {
-  user: undefined, role: undefined, tickets: null, parts: null, phones: null, customers: null,
-  vendors: null, purchases: null, returns: null, moves: null, sales: null, drawer: null, closes: null, expenses: [],
-  intakes: [], links: [], staff: [], shop: {}, toast: null, ask: null, waiting: 0, stuck: false, error: '',
+  step: '', me: null, role: '', door: {}, tickets: null, parts: null, phones: null, customers: null,
+  vendors: null, purchases: null, returns: null, moves: null, sales: null, drawer: null, closes: null, cash: null, expenses: [],
+  intakes: [], links: [], staff: [], shop: {}, toast: null, ask: null, dirty: null, waiting: 0, stuck: false, error: '',
   route: readRoute(), ui: document.documentElement.dataset.ui || 'slip', byCustomer: new Map(), byPart: new Map(), byVendor: new Map(),
 };
 export const subs = new Set();
@@ -91,7 +92,10 @@ export const setBackend = (b) => { backend = b; };
 export const inc = (n) => ({ $inc: n });
 export const now = () => ({ $now: true });
 export const push = (x) => ({ $push: x });
-export const myName = () => S.user?.displayName || (S.user?.email || '').split('@')[0] || '店員';
+export const myName = () => S.me?.name || '店員';
+// 這個人能不能：cost 看成本和進貨、report 看報表、stock 改庫存、void 作廢和刪除。畫面照這個決定要不要顯示，真正擋的是資料庫規則
+export const can = (p) => sees(S.me, p);
+export const canStock = () => can('stock') || can('cost');
 
 export let toastTimer;
 export function toast(text, more = {}) {
@@ -109,10 +113,18 @@ export function save(ops, msg, undo) {
   stuckTimer = setTimeout(() => S.waiting > 0 && set({ stuck: true }), 4000);
   backend.commit(ops).catch((e) => {
     console.error(e);
-    toast(e.code === 'permission-denied' ? '沒存進去：這個帳號沒有權限' : e.code === 'resource-exhausted' ? '沒存進去：今天的免費額度用完了，下午 4 點左右會恢復' : `沒存進去：${e.message || e.code}`, { bad: true });
+    toast(e.code === 'permission-denied' ? '沒存進去：你的帳號沒有這個權限' : e.code === 'resource-exhausted' ? '沒存進去：今天的免費額度用完了，下午 4 點左右會恢復' : `沒存進去：${e.message || e.code}`, { bad: true });
   }).finally(() => { const waiting = S.waiting - 1; set({ waiting, stuck: waiting > 0 && S.stuck }); });
   hooks.saved();
   if (msg) toast(msg, undo ? { undo: () => { save(undo()); toast('已復原'); } } : {});
+}
+
+// 換人或登出：先等還在上傳的存完。all：這台裝置也一起登出，客戶資料清掉
+export async function quit(all) {
+  for (let i = 0; S.waiting && i < 25; i++) await new Promise((ok) => setTimeout(ok, 200));
+  if (S.waiting && !(await ask({ title: `還有 ${S.waiting} 筆修改沒上傳`, body: '現在離開，這些修改會不見。先連上網路等它存完比較好。', ok: '還是要離開', red: true }))) return;
+  set({ step: '' });
+  await backend.leave(all);
 }
 
 export const ask = (opts) => new Promise((ok) => set({ ask: { ...opts, done: (v) => { set({ ask: null }); ok(v); } } }));
@@ -152,7 +164,7 @@ export function moveOp(t, to, extra = {}) {
 export function takePartOps(t, part, qty) {
   const list = (t.parts || []).map((p) => ({ ...p }));
   const same = list.find((p) => p.id === part.id);
-  if (same) same.qty += qty; else list.push({ id: part.id, name: part.name, cost: part.cost || 0, qty });
+  if (same) same.qty += qty; else list.push({ id: part.id, name: part.name, cost: part.cost ?? null, qty });
   return [up('tickets', t.id, { parts: list }), up('parts', part.id, { qty: inc(-qty) }), partMove(part.id, { kind: 'use', delta: -qty, ticketId: t.id, ticketNo: t.no })];
 }
 export function returnPartOps(t, items) {
@@ -283,12 +295,13 @@ export const ICON = {
 export const Icon = ({ of }) => html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${ICON[of]}</svg>`;
 
 export function Nav({ tab, asks = 0 }) {
-  const items = [['t', '維修單'], ['p', '料件'], ['h', '手機'], ['c', '客戶'], S.role === 'owner' ? ['r', '報表'] : ['d', '交班'], ['s', '設定']];
-  const here = 'pknivl'.includes(tab) ? 'p' : tab === 'd' && S.role === 'owner' ? 'r' : tab, fresh = S.intakes.length + asks;
+  const items = [['t', '維修單'], ['p', '料件'], ['h', '手機'], ['c', '客戶'], can('report') ? ['r', '報表'] : ['d', '交班'], ['s', '設定']];
+  const here = 'pknivl'.includes(tab) ? 'p' : tab === 'd' && can('report') ? 'r' : tab, fresh = S.intakes.length + asks;
   return html`<nav class="nav" aria-label="主選單">
     <img class="home" src="logo-small.svg" alt="拾機" />
     ${items.map(([k, name]) => html`<a key=${k} href=${'#/' + k} class=${k === 's' ? 'last' : ''} aria-current=${here === k ? 'page' : null}>
       <${Icon} of=${k} />${name}${k === 't' && fresh > 0 && html`<span class="dot" aria-label=${`${fresh} 件待確認`}>${fresh}</span>`}</a>`)}
+    <button class="now" onClick=${() => quit()}><b>${myName()}</b>換人</button>
   </nav>`;
 }
 
@@ -297,7 +310,7 @@ export function StockTabs({ on }) {
   const wait = (S.returns || []).filter((r) => r.status === 'wait').reduce((n, r) => n + r.qty, 0);
   const ref = useRef();
   useEffect(() => { const el = ref.current?.querySelector('[aria-current]'); if (el) ref.current.scrollLeft = el.offsetLeft - 60; }, [on]);
-  return html`<nav class="subs" ref=${ref} aria-label="料件分頁">${[['p', '庫存'], ['k', '銷售'], ['i', '進貨單'], ['n', 'NG 待退', wait], ['v', '廠商'], ['l', '進出紀錄']].map(([k, name, n]) => html`<a key=${k} href=${'#/' + k} aria-current=${on === k ? 'page' : null}>${name}${n > 0 && html`<span class="n">${n}</span>`}</a>`)}</nav>`;
+  return html`<nav class="subs" ref=${ref} aria-label="料件分頁">${[['p', '庫存'], ['k', '銷售'], can('cost') && ['i', '進貨單'], ['n', 'NG 待退', wait], ['v', '廠商'], ['l', '進出紀錄']].filter(Boolean).map(([k, name, n]) => html`<a key=${k} href=${'#/' + k} aria-current=${on === k ? 'page' : null}>${name}${n > 0 && html`<span class="n">${n}</span>`}</a>`)}</nav>`;
 }
 
 export function Head({ title, action, kw, setKw, hint, tabs, tab, setTab, sub }) {

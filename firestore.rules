@@ -1,32 +1,77 @@
 rules_version = '2';
 
 // 拾機維修系統的資料庫規則
-//   老闆：讀寫全部，並且可以新增員工
-//   員工：讀寫全部，但看不到轉帳的雜支、不能新增員工，也不能把資料整筆刪掉；交班只能用自己的名字，存了不能改
+//
+// 進後台要過兩關：
+//   1. Google：這台裝置第一次用時，要用准許的 Google 帳號驗證，裝置才會登記到 devices
+//   2. 自己的帳號密碼：登記過的裝置才能登入，密碼對了才會拿到一張通行證（sessions），換人就作廢
+// 之後每一次讀寫，都看這個人的權限（staff）：
+//   cost 看成本和進貨　report 看財務報表　stock 改庫存　void 作廢和刪除　role 是 owner 就全部可以
+// 成本另外放在 costs，沒有權限的人連資料庫都讀不到，不是只有畫面藏起來。
+//
 //   客人（沒登入）：只能「送出」一張維修單，看不到、改不了任何資料
 //   客人（登入 Google）：可以申請連結自己的電話；店家確認後，只看得到自己那一張紀錄
+//
 // 這份放在公開的 GitHub，所以老闆的信箱用 OWNER_EMAIL 代替；
 // 真正生效的版本在 Firebase 控制台 → Firestore → 規則。
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // ── Google 帳號 ──
     function myEmail() {
-      return request.auth.token.email.lower();
+      return request.auth.token.get('email', '').lower();
     }
     function verified() {
       return request.auth != null
-        && request.auth.token.email is string
-        && request.auth.token.email_verified == true;
+        && request.auth.token.get('email', '') != ''
+        && request.auth.token.get('email_verified', false) == true;
     }
-    function isOwner() {
+    // 老闆的 Google 帳號是最後的鑰匙：設第一個帳號、忘記密碼時救回來
+    function root() {
       return verified() && myEmail() == 'OWNER_EMAIL';
     }
-    function isStaff() {
-      return isOwner()
-        || (verified() && exists(/databases/$(database)/documents/staff/$(myEmail())));
+    // 可以拿來登記裝置的 Google 帳號
+    function gate() {
+      return root() || (verified() && exists(/databases/$(database)/documents/gates/$(myEmail())));
     }
 
+    // ── 現在是誰在用 ──
+    function who() {
+      return get(/databases/$(database)/documents/sessions/$(request.auth.uid)).data.who;
+    }
+    function me() {
+      return get(/databases/$(database)/documents/staff/$(who())).data;
+    }
+    function inside() {
+      return request.auth != null && me().get('off', false) == false;
+    }
+    function boss() {
+      return root() || (inside() && me().role == 'owner');
+    }
+    function staff() {
+      return root() || inside();
+    }
+    function can(p) {
+      return root() || (inside() && (me().role == 'owner' || me().get(p, false) == true));
+    }
+
+    // ── 改資料時的限制 ──
+    function changed() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+    // 標成刪除或作廢，要有「作廢和刪除」的權限
+    function keeps() {
+      return can('void')
+        || (request.resource.data.get('deleted', false) == resource.data.get('deleted', false)
+          && request.resource.data.get('voided', false) == resource.data.get('voided', false));
+    }
+    // 成本不能寫進大家都看得到的資料裡
+    function noCost(keys) {
+      return boss() || !keys.hasAny(['cost', 'costBy', 'extraCost', 'extraBy', 'refund']);
+    }
+
+    // ── 客人 ──
     // 客人自己填的單，欄位、長度都檢查過才收
     function text(d, key, max) {
       return d[key] is string && d[key].size() <= max;
@@ -51,7 +96,6 @@ service cloud.firestore {
         && (!('passcode' in d) || text(d, 'passcode', 30))
         && d.createdAt == request.time;
     }
-
     function validLink(d) {
       return d.keys().hasOnly(['name', 'phone', 'email', 'status', 'createdAt'])
         && d.keys().hasAll(['name', 'phone', 'email', 'status', 'createdAt'])
@@ -64,63 +108,211 @@ service cloud.firestore {
 
     match /intakes/{id} {
       allow create: if id.matches('^[A-Za-z0-9]{20}$') && validIntake(request.resource.data);
-      allow read, update, delete: if isStaff();
+      allow read, update, delete: if staff();
     }
-
     // 客人申請「把我的 Google 帳號連到這支電話」，店家確認才算數
     match /links/{uid} {
       allow create, update: if verified() && request.auth.uid == uid && validLink(request.resource.data);
       allow get: if verified() && request.auth.uid == uid;
-      allow read, write: if isStaff();
+      allow read, write: if staff();
     }
     // 客人看得到的那一張紀錄，內容由後台整理好放進去，只有本人讀得到
     match /cards/{uid} {
       allow get: if verified() && request.auth.uid == uid;
-      allow read, write: if isStaff();
+      allow read, write: if staff();
     }
 
-    // 後台的「刪除」只是標記起來；真的把資料整筆抹掉只有老闆的帳號可以
-    match /tickets/{id}   { allow read, create, update: if isStaff(); allow delete: if isOwner(); }
-    match /sales/{id}     { allow read, create, update: if isStaff(); allow delete: if isOwner(); }
-    match /customers/{id} { allow read, create, update: if isStaff(); allow delete: if isOwner(); }
-    match /phones/{id}    { allow read, create, update: if isStaff(); allow delete: if isOwner(); }
-    match /parts/{id}     { allow read, create, update: if isStaff(); allow delete: if isOwner(); }
-    match /vendors/{id}   { allow read, create, update: if isStaff(); allow delete: if isOwner(); }
-    match /purchases/{id} { allow read, create, update: if isStaff(); allow delete: if isOwner(); }
-    match /photos/{id}    { allow read, create, update: if isStaff(); allow delete: if isOwner(); }
-    match /returns/{id}   { allow read, create, update: if isStaff(); allow delete: if isOwner(); }
+    // ── 進門 ──
+    // 准許用來登記裝置的 Google 帳號（老闆自己的不用加）
+    match /gates/{email} {
+      allow get: if verified() && myEmail() == email;
+      allow read, write: if boss();
+    }
+    // 用 Google 驗證過的裝置
+    match /devices/{uid} {
+      allow create, update: if gate()
+        && request.resource.data.keys().hasOnly(['label', 'gate', 'at'])
+        && text(request.resource.data, 'label', 60)
+        && request.resource.data.gate == myEmail()
+        && request.resource.data.at == request.time;
+      allow update: if boss() && changed().hasOnly(['label']) && text(request.resource.data, 'label', 60);
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow read, delete: if boss();
+    }
+    function device() {
+      return request.auth != null && exists(/databases/$(database)/documents/devices/$(request.auth.uid));
+    }
+    // 每個人的密碼（算過、還原不回來的樣子）。誰都讀不到，只有規則自己拿來比對
+    match /secrets/{id} {
+      allow read: if false;
+      allow create, update: if boss()
+        && request.resource.data.keys().hasOnly(['hash', 'at'])
+        && request.resource.data.hash.matches('^[0-9a-f]{64}$');
+      allow delete: if boss();
+    }
+    // 登入分兩步：裝置先交出打的密碼（同時一定要在 tries 記一次），再換一張這次專用的通行證（to）。
+    // 通行證每次登入都是新的，換人就作廢，所以上一個人留下的東西開不了下一個人的門
+    match /proofs/{uid} {
+      allow read: if false;
+      allow create, update: if device() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['who', 'proof', 'to', 'at'])
+        && text(request.resource.data, 'to', 128)
+        && request.resource.data.who.matches('^[^/]{1,30}$')
+        && request.resource.data.proof.matches('^[0-9a-f]{64}$')
+        && request.resource.data.at == request.time
+        && exists(/databases/$(database)/documents/secrets/$(request.resource.data.who))
+        && getAfter(/databases/$(database)/documents/tries/$(request.resource.data.who)).data.at == request.time;
+      allow delete: if boss() || (request.auth != null && request.auth.uid == uid);
+    }
+    // 密碼試了幾次。連錯十次以後，一分鐘只能試一次；登入成功才歸零
+    match /tries/{id} {
+      allow get: if device();
+      allow create: if device()
+        && request.resource.data.keys().hasOnly(['n', 'at'])
+        && request.resource.data.n == 1
+        && request.resource.data.at == request.time;
+      allow update: if request.resource.data.keys().hasOnly(['n', 'at'])
+        && request.resource.data.at == request.time
+        && ((device() && request.resource.data.n == resource.data.n + 1
+            && (resource.data.n < 10 || request.time > resource.data.at + duration.value(1, 'm')))
+          || (request.resource.data.n == 0
+            && getAfter(/databases/$(database)/documents/sessions/$(request.auth.uid)).data.who == id
+            && getAfter(/databases/$(database)/documents/sessions/$(request.auth.uid)).data.at == request.time));
+      allow read, delete: if boss();
+    }
+    match /sessions/{uid} {
+      function proof() {
+        return get(/databases/$(database)/documents/proofs/$(request.resource.data.by)).data;
+      }
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['who', 'by', 'at'])
+        && request.resource.data.at == request.time
+        && exists(/databases/$(database)/documents/devices/$(request.resource.data.by))
+        && proof().to == uid
+        && proof().who == request.resource.data.who
+        && proof().proof == get(/databases/$(database)/documents/secrets/$(request.resource.data.who)).data.hash
+        && request.time < proof().at + duration.value(2, 'm')
+        && get(/databases/$(database)/documents/staff/$(request.resource.data.who)).data.get('off', false) == false;
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+      allow read, delete: if boss();
+    }
+    match /staff/{id} {
+      allow read: if staff();
+      allow write: if boss();
+    }
 
-    // 進銷存紀錄只能新增，不能改、不能刪
-    match /moves/{id}     { allow read, create: if isStaff(); }
+    // ── 店裡的資料 ──
+    // 後台的「刪除」只是標記起來；真的把資料整筆抹掉只有老闆可以
+    match /tickets/{id} {
+      allow read: if staff();
+      allow create: if staff() && noCost(request.resource.data.keys());
+      allow update: if staff() && keeps() && noCost(changed());
+      allow delete: if boss();
+    }
+    // 賣出去的東西，沒有「作廢和刪除」的權限只能改「怎麼收的」
+    match /sales/{id} {
+      allow read, create: if staff();
+      allow update: if staff() && (can('void') || changed().hasOnly(['payBy', 'updatedAt']));
+      allow delete: if boss();
+    }
+    match /customers/{id} {
+      allow read, create: if staff();
+      allow update: if staff() && keeps();
+      allow delete: if boss();
+    }
+    // 沒有「改庫存」權限的人，用料和賣東西時只能動數量
+    match /parts/{id} {
+      allow read: if staff();
+      allow create: if (can('stock') || can('cost')) && noCost(request.resource.data.keys());
+      allow update: if staff() && keeps() && noCost(changed())
+        && (can('stock') || can('cost') || changed().hasOnly(['qty', 'updatedAt']));
+      allow delete: if boss();
+    }
+    // 沒有「改庫存」權限的人只能賣；賣掉的要取消，得有「作廢和刪除」的權限
+    match /phones/{id} {
+      allow read: if staff();
+      allow create: if (can('stock') || can('cost')) && noCost(request.resource.data.keys());
+      allow update: if staff() && keeps() && noCost(changed())
+        && (can('stock') || can('cost') || changed().hasOnly(['status', 'soldAt', 'soldPrice', 'payBy', 'customerId', 'warrantyDays', 'updatedAt']))
+        && (resource.data.get('status', '') != 'sold' || can('void') || !changed().hasAny(['status', 'soldAt', 'soldPrice']));
+      allow delete: if boss();
+    }
+    match /vendors/{id} {
+      allow read: if staff();
+      allow create: if can('stock') || can('cost');
+      allow update: if (can('stock') || can('cost')) && keeps();
+      allow delete: if boss();
+    }
+    match /returns/{id} {
+      allow read: if staff();
+      allow create: if (can('stock') || can('cost')) && noCost(request.resource.data.keys());
+      allow update: if (can('stock') || can('cost')) && noCost(changed());
+      allow delete: if boss();
+    }
+    // 進銷存紀錄只能新增，不能改、不能刪（老闆只能把舊紀錄裡的成本拿掉）
+    match /moves/{id} {
+      allow read: if staff();
+      allow create: if staff() && noCost(request.resource.data.keys());
+      allow update: if boss() && changed().hasOnly(['cost', 'updatedAt']);
+    }
 
-    // 轉帳付的雜支（房租、薪水）只有老闆看得到
-    match /expenses/{id}  { allow read, write: if isOwner(); }
-    // 錢櫃裡的現金進出：現金雜支、放零錢、收走。店員也要看得到，交班才對得起來
-    match /drawer/{id}    { allow read, create, update: if isStaff(); allow delete: if isOwner(); }
-    // 交班：誰做的綁在登入的帳號上，店員只能用自己的名字；存了只有老闆能作廢
+    // ── 成本和錢 ──
+    match /costs/{id} {
+      allow read, create, update: if can('cost');
+      allow delete: if boss();
+    }
+    // 把成本從外面搬進 costs 之前的樣子，萬一要還原用
+    match /backup/{id} {
+      allow read, write: if boss();
+    }
+    match /purchases/{id} {
+      allow read, create: if can('cost');
+      allow update: if can('cost') && keeps();
+      allow delete: if boss();
+    }
+    match /photos/{id} {
+      allow read, create, update: if can('cost');
+      allow delete: if boss();
+    }
+    // 轉帳付的雜支（房租、薪水）
+    match /expenses/{id} {
+      allow read, create, update: if can('report');
+      allow delete: if boss();
+    }
+    // 記號：什麼時候從錢櫃付過貨款。只有時間，不能放金額。
+    // 看不到成本的人靠這個知道這一班的「該有多少」自己算不準，要給老闆對
+    match /cash/{id} {
+      allow read: if staff();
+      allow create, update: if can('cost')
+        && request.resource.data.keys().hasOnly(['at', 'deleted', 'updatedAt']);
+      allow delete: if boss();
+    }
+    // 錢櫃裡的現金進出：現金雜支、放零錢、收走
+    match /drawer/{id} {
+      allow read, create: if staff();
+      allow update: if staff() && keeps();
+      allow delete: if boss();
+    }
+    // 交班：只能用自己的帳號和名字；存了只有老闆能作廢
     match /closes/{id} {
-      allow read: if isStaff();
-      allow create: if isOwner()
-        || (isStaff()
-          && request.resource.data.mail == myEmail()
-          && request.resource.data.who == get(/databases/$(database)/documents/staff/$(myEmail())).data.name);
-      allow update, delete: if isOwner();
+      allow read: if staff();
+      allow create: if boss()
+        || (inside()
+          && request.resource.data.acct == who()
+          && request.resource.data.who == me().name);
+      allow update, delete: if boss();
     }
 
-    // 店家電話、地址：客人頁要顯示，所以可以公開讀；只有店裡的人能改
+    // 店家電話、地址：客人頁要顯示，所以可以公開讀；只有老闆能改
     match /config/shop {
       allow get: if true;
-      allow write: if isStaff();
+      allow write: if boss();
     }
 
-    match /staff/{email} {
-      allow read: if isStaff();
-      allow write: if isOwner();
-    }
-
-    // 後台用來判斷「這個人是不是老闆」，裡面沒有資料
+    // 後台用來判斷「這個 Google 帳號是不是老闆」，裡面沒有資料
     match /probe/owner {
-      allow get: if isOwner();
+      allow get: if root();
     }
   }
 }

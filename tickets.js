@@ -1,8 +1,8 @@
 // tickets.js：維修單清單、開單、內頁
-import { Auto, BRANDS, BackBar, Chips, FLOW, Head, ISSUES, MODELS, Missing, Modal, ModelInput, NumberDialog, OPEN, Pane, PayBy, Row, S, SHOP_NAME, STATUS, Slip, WARRANTY, Who, ago, ask, back, backend, cleanPhone, customerOf, customerOps, cx, daysAgo, device, digits, dueOf, findByPhone, go, html, imeiLooksWrong, inc, money, moveOp, myName, nextNo, norm, now, okPhone, partMove, partsCost, put, replace, returnPartOps, save, searchTickets, set, showDate, showPhone, showTime, tail, takePartOps, toNum, toast, up, useMemo, useRef, useState, warrantyText } from './core.js?v=9';
-import { ScanButton } from './camera.js?v=9';
-import { NgDialog } from './ng.js?v=9';
-import { linkOps, refuseOps, toConfirm } from './cards.js?v=9';
+import { Auto, BRANDS, BackBar, Chips, FLOW, Head, ISSUES, MODELS, Missing, Modal, ModelInput, NumberDialog, OPEN, Pane, PayBy, Row, S, SHOP_NAME, STATUS, Slip, WARRANTY, Who, ago, ask, backend, can, canStock, cleanPhone, customerOf, customerOps, cx, daysAgo, device, digits, dueOf, findByPhone, go, html, imeiLooksWrong, inc, money, moveOp, myName, nextNo, norm, now, okPhone, partMove, partsCost, put, replace, returnPartOps, save, searchTickets, showDate, showPhone, showTime, tail, takePartOps, toNum, toast, up, useMemo, useRef, useState, warrantyText } from './core.js?v=10';
+import { ScanButton } from './camera.js?v=10';
+import { NgDialog } from './ng.js?v=10';
+import { linkOps, refuseOps, toConfirm } from './cards.js?v=10';
 
 // ═════════ 維修單 ═════════
 
@@ -130,7 +130,7 @@ export function Ticket({ t }) {
   const [allIssues, setAllIssues] = useState(false);
   const c = customerOf(t), st = STATUS[t.status] || STATUS.check;
   const edit = (patch) => save([up('tickets', t.id, { ...patch, ...('deposit' in patch && !t.deposit ? { depositAt: Date.now() } : {}), ...('extraCost' in patch && !t.extraCost ? { extraAt: Date.now() } : {}) })], '已儲存');
-  const cost = partsCost(t) + (t.extraCost || 0);
+  const cost = partsCost(t) + (t.extraCost || 0), mayCost = can('cost');
 
   const move = async (to) => {
     if (to === t.status) return;
@@ -170,16 +170,16 @@ export function Ticket({ t }) {
         ${OPEN.includes(t.status) && html`<${Row} label="螢幕密碼" hint=${t.passcode ? '取件結案時會自動清掉' : ''}><${Auto} class="n" value=${t.passcode} maxlength="30" placeholder="要測試才需要" onSave=${(passcode) => edit({ passcode })} /></${Row}>`}</div>
 
       <div class="sec"><h3>用掉的料件<button class="btn small line" onClick=${() => setDlg('part')}>用料</button></h3>
-        ${(t.parts || []).length === 0 ? html`<p class="fine">點「用料」選零件，庫存會自動扣。</p>` : html`<div style="padding-bottom:10px">${t.parts.map((p) => html`<div class="used" key=${p.id}><div><p>${p.name}</p><p class="n">${money(p.cost)}</p></div><span class="n">×${p.qty}</span><span class="acts tight"><button class="btn small line" aria-label=${`把 ${p.name} 退回庫存`} onClick=${() => save(returnPartOps(t, [p]), `已退回庫存：${p.name}`)}>退回</button><button class="btn small line" aria-label=${`${p.name} 標成 NG`} onClick=${() => setDlg(p)}>NG</button></span></div>`)}</div>`}</div>
+        ${(t.parts || []).length === 0 ? html`<p class="fine">點「用料」選零件，庫存會自動扣。</p>` : html`<div style="padding-bottom:10px">${t.parts.map((p) => html`<div class="used" key=${p.id}><div><p>${p.name}</p>${mayCost && html`<p class="n">${money(p.cost)}</p>`}</div><span class="n">×${p.qty}</span><span class="acts tight"><button class="btn small line" aria-label=${`把 ${p.name} 退回庫存`} onClick=${() => save(returnPartOps(t, [p]), `已退回庫存：${p.name}`)}>退回</button>${canStock() && html`<button class="btn small line" aria-label=${`${p.name} 標成 NG`} onClick=${() => setDlg(p)}>NG</button>`}</span></div>`)}</div>`}</div>
 
       <div class="sec"><h3>金額</h3>
         <${Row} label="報價"><${Auto} number value=${t.price} placeholder="還沒報價" onSave=${(price) => edit({ price })} /></${Row}>
         <${Row} group label="訂金"><${Auto} number aria-label="訂金" value=${t.deposit} placeholder="沒收" onSave=${(deposit) => edit({ deposit })} />${t.deposit > 0 && html`<${PayBy} value=${t.depositBy} onPick=${(depositBy) => edit({ depositBy })} />`}</${Row}>
-        <${Row} group label="其他成本"><${Auto} number aria-label="其他成本" value=${t.extraCost} placeholder="外購料、外送工錢" onSave=${(extraCost) => edit({ extraCost })} />${t.extraCost > 0 && html`<${PayBy} out value=${t.extraBy} onPick=${(extraBy) => edit({ extraBy })} />`}</${Row}>
+        ${mayCost && html`<${Row} group label="其他成本"><${Auto} number aria-label="其他成本" value=${t.extraCost} placeholder="外購料、外送工錢" onSave=${(extraCost) => edit({ extraCost })} />${t.extraCost > 0 && html`<${PayBy} out value=${t.extraBy} onPick=${(extraBy) => edit({ extraBy })} />`}</${Row}>`}
         <${Row} label="保固"><select value=${String(t.warrantyDays ?? 0)} onChange=${(e) => edit({ warrantyDays: +e.target.value })}>${[...new Set([...WARRANTY, t.warrantyDays ?? 0])].sort((a, b) => a - b).map((d) => html`<option key=${d} value=${String(d)}>${d ? `${d} 天` : '不保固'}</option>`)}</select></${Row}>
         ${!OPEN.includes(t.status) && !!(t.paid ?? dueOf(t)) && html`<${Row} group label="怎麼收的"><${PayBy} value=${t.payBy} onPick=${(by) => edit({ payBy: by })} /></${Row}>`}
         <div class="due"><span>${OPEN.includes(t.status) ? '尾款' : '已收'}</span><span class="n">${money(OPEN.includes(t.status) ? dueOf(t) : (t.paid ?? dueOf(t)) + (t.deposit || 0))}</span></div>
-        <p class="fine">成本 <span class="n">${money(cost)}</span>，毛利 <span class="n">${money((t.price || 0) - cost)}</span>${warrantyText(t) && html`<br />${warrantyText(t)}`}</p></div>
+        ${(mayCost || warrantyText(t)) && html`<p class="fine">${mayCost && html`成本 <span class="n">${money(cost)}</span>，毛利 <span class="n">${money((t.price || 0) - cost)}</span>${warrantyText(t) && html`<br />`}`}${warrantyText(t)}</p>`}</div>
 
       <div class="sec"><h3>手機資料</h3>
         <${Row} label="型號"><${Auto} value=${t.model} maxlength="40" list=${MODELS[t.brand] ? 'models-' + t.brand : null} placeholder="型號" onSave=${(model) => edit({ model })} /></${Row}>
@@ -189,7 +189,7 @@ export function Ticket({ t }) {
 
       <div class="sec"><h3>進度紀錄</h3><ul class="log">${[...(t.log || [])].sort((a, b) => b.t - a.t).map((l, i) => html`<li key=${i}><span class="n">${showTime(l.t)}</span><span>${STATUS[l.s]?.name || l.s}<span class="muted">　${l.by}</span></span></li>`)}</ul></div>
     </div>
-    <div class="foot">${OPEN.includes(t.status) ? html`<button class="plain" onClick=${() => setDlg('return')}>沒修，退回給客人</button>` : html`<span></span>`}${t.customerId && S.byCustomer.has(t.customerId) && html`<a class="plain" href=${'#/c/' + t.customerId}>看這位客人的紀錄</a>`}<button class="plain red" onClick=${remove}>刪除</button></div>
+    <div class="foot">${OPEN.includes(t.status) ? html`<button class="plain" onClick=${() => setDlg('return')}>沒修，退回給客人</button>` : html`<span></span>`}${t.customerId && S.byCustomer.has(t.customerId) && html`<a class="plain" href=${'#/c/' + t.customerId}>看這位客人的紀錄</a>`}${can('void') && html`<button class="plain red" onClick=${remove}>刪除</button>`}</div>
     ${dlg === 'part' && html`<${PartPicker} t=${t} onClose=${() => setDlg('')} />`}
     ${dlg?.id && html`<${NgDialog} p=${dlg} max=${dlg.qty} ticket=${t} onClose=${() => setDlg('')} />`}
     ${dlg === 'return' && html`<${GiveBack} t=${t} onClose=${() => setDlg('')} />`}

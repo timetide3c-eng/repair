@@ -1,9 +1,9 @@
 // customers.js：客戶與紀錄
-import { Auto, BackBar, HOME_URL, Head, Missing, OPEN, Pane, Row, S, SHOP_NAME, STATUS, Slip, ask, cleanPhone, cx, device, findByPhone, go, html, money, norm, okPhone, save, showDate, showPhone, tail, toast, up, useMemo, useState, warrantyText } from './core.js?v=9';
-import { copy } from './tickets.js?v=9';
-import { saleName } from './sales.js?v=9';
-import { phoneName } from './phones.js?v=9';
-import { unlinkOps } from './cards.js?v=9';
+import { Auto, BackBar, HOME_URL, Head, Missing, OPEN, Pane, Row, S, SHOP_NAME, STATUS, Slip, ask, can, cleanPhone, cx, device, findByPhone, go, html, money, norm, okPhone, save, showDate, showPhone, tail, toast, up, useMemo, useState, warrantyText } from './core.js?v=10';
+import { copy } from './tickets.js?v=10';
+import { saleName } from './sales.js?v=10';
+import { phoneName } from './phones.js?v=10';
+import { unlinkOps } from './cards.js?v=10';
 
 // ═════════ 客戶與維修紀錄 ═════════
 
@@ -69,6 +69,6 @@ ${HOME_URL}my.html?openExternalBrowser=1`, '邀請文字已複製，貼到 LINE 
         <span class="l2 wrap2">${(t.issues || []).join('、') || t.desc}</span>${warrantyText(t) && html`<span class="l2">${warrantyText(t)}</span>`}</${Slip}>`
       : html`<${Slip} key=${h.id} href=${'#/h/' + h.id} tint="grey" stub=${showDate(h.soldAt)} zh sub="買手機" title=${phoneName(h)} right=${money(h.soldPrice)}><span class="l2">${[h.color, h.kind].filter(Boolean).join('，')}</span>${warrantyText(h) && html`<span class="l2">${warrantyText(h)}</span>`}</${Slip}>`)}</div>
     ${past.length === 0 && html`<div class="empty"><p>還沒有維修或購買紀錄。</p></div>`}
-    <div class="foot"><span></span><button class="plain red" onClick=${remove}>刪除客戶資料</button></div>`;
+    ${can('void') && html`<div class="foot"><span></span><button class="plain red" onClick=${remove}>刪除客戶資料</button></div>`}`;
 }
 

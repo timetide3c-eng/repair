@@ -13,6 +13,8 @@ export const RECAPTCHA_KEY = '6Lf9-U4uAAAAAKYpq_HaQH4GMUvXfT0-s72aggEf';
 export const AI_MODELS = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'];
 
 export const SHOP_NAME = '拾機手機現場快速維修';
+// 系統是誰的。店名和 LOGO 之後可以換成別家的，這一行不會變
+export const OWNED = '系統由拾機提供 © 2026 拾機手機現場快速維修，未經同意不得複製、轉售';
 
 // 客人填單頁和後台共用的選項
 export const BRANDS = ['iPhone', 'Samsung', 'OPPO', 'Google Pixel', '小米', 'vivo', 'realme', 'ASUS', 'Sony', '平板', '其他'];

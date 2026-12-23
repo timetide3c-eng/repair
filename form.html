@@ -84,11 +84,11 @@ legend span { font-weight: 400; color: var(--ink-2); }
   @keyframes tear { 30% { transform: rotate(2.5deg) translateY(6px); } 100% { transform: rotate(9deg) translateY(90vh); opacity: .4; } }
 }
 footer { padding: 22px 6px 0; color: #D5E5EB; font-size: 15px; line-height: 1.8; }
-footer a { color: #fff; }
+footer a { color: #fff; } .own { font-size: 13px; line-height: 1.7; }
 .strip { margin: 0 -12px; padding: 8px 14px; background: var(--amber); font-size: 14px; font-weight: 600; text-align: center; }
 </style>
-<link rel="stylesheet" href="look-board.css?v=9">
-<link rel="stylesheet" href="look-meter.css?v=9">
+<link rel="stylesheet" href="look-board.css?v=10">
+<link rel="stylesheet" href="look-meter.css?v=10">
 </head>
 <body>
 <p class="strip" id="strip" hidden>示範版，資料不會真的送出去</p>
@@ -122,10 +122,11 @@ footer a { color: #fff; }
     <div class="after" id="after" hidden></div>
   </main>
   <footer id="shop" hidden></footer>
+  <footer class="own">系統由拾機提供 © 2026 拾機手機現場快速維修，未經同意不得複製、轉售</footer>
 </div>
 <script type="module">
-import { FIREBASE, BRANDS, ISSUES, MODELS } from './config.js?v=9';
-import { shopInfo } from './shop.js?v=9';
+import { FIREBASE, BRANDS, ISSUES, MODELS } from './config.js?v=10';
+import { shopInfo } from './shop.js?v=10';
 
 const ask = new URLSearchParams(location.search), DEMO = ask.has('demo') || !!window.SHIJI_DEMO;
 const COUNTER = ask.has('counter'); // 店裡的平板給客人填：不連到別頁、不記住上一位打過的字，填完自動清空
@@ -165,7 +166,7 @@ showTail();
 const say = (name, text) => { const el = form.querySelector(`[data-err="${name}"]`); el.textContent = text; el.hidden = false; };
 
 async function send(data) {
-  if (DEMO) { (await import('./demo.js?v=9')).demoIntake({ id, ...data }); return; }
+  if (DEMO) { (await import('./demo.js?v=10')).demoIntake({ id, ...data }); return; }
   const root = `projects/${FIREBASE.projectId}/databases/(default)/documents`;
   const signed = me && me.until > Date.now() ? me : null;
   const body = signed ? Object.assign({ uid: signed.uid, email: signed.email }, data) : data;

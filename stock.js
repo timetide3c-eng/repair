@@ -1,7 +1,7 @@
 // stock.js：料件庫存
-import { Auto, BackBar, Chips, Head, Missing, Modal, NumberDialog, PART_CATS, Pane, Row, S, Slip, ask, backend, digits, go, guessCat, html, money, norm, now, partMove, put, replace, save, showTime, toNum, toast, up, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=9';
-import { PayChips, SnapButton, purchaseOps } from './purchases.js?v=9';
-import { MoveText, NgDialog } from './ng.js?v=9';
+import { Auto, BackBar, Chips, Head, Missing, Modal, NumberDialog, PART_CATS, Pane, Row, S, Slip, ask, backend, can, canStock, cx, digits, go, guessCat, html, money, norm, now, partMove, put, replace, save, showTime, toNum, toast, up, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=10';
+import { PayChips, SnapButton, purchaseOps } from './purchases.js?v=10';
+import { MoveText, NgDialog } from './ng.js?v=10';
 
 // ═════════ 料件庫存 ═════════
 
@@ -18,20 +18,20 @@ export function Parts({ id }) {
   const k = norm(kw);
   const rows = all.filter((p) => (k ? norm([p.name, p.fit, p.cat, p.place, p.vendor].join('|')).includes(k) : tab === 'all' || (tab === 'low' ? isLow(p) : p.cat === tab)))
     .sort((a, b) => PART_CATS.indexOf(a.cat) - PART_CATS.indexOf(b.cat) || a.name.localeCompare(b.name, 'zh-Hant', { numeric: true }));
-  const current = all.find((p) => p.id === id);
+  const current = all.find((p) => p.id === id), cost = can('cost'), stock = canStock();
   return html`<section class="list">
     <${Head} title="料件" sub="p" kw=${kw} setKw=${setKw} hint="料件名稱、機型、位置" tab=${tab} setTab=${(t) => { setTab(t); setMax(80); }}
-      action=${html`<div class="acts"><${SnapButton} /><a class="btn line" href="#/p/new">新增</a></div>`}
+      action=${html`<div class="acts">${cost && html`<${SnapButton} />`}${stock && html`<a class="btn line" href="#/p/new">新增</a>`}</div>`}
       tabs=${all.length > 0 && [['all', '全部', all.length], low.length > 0 && ['low', '該補貨', low.length], ...cats.map(([c, n]) => [c, c, n])]} />
-    ${rows.length > 0 && html`<p class="sum"><span>共 <b>${rows.reduce((a, p) => a + Math.max(0, p.qty), 0).toLocaleString()}</b> 個</span><span>庫存成本 <b>${money(rows.reduce((a, p) => a + Math.max(0, p.qty) * (p.cost || 0), 0))}</b></span></p>`}
+    ${rows.length > 0 && html`<p class="sum"><span>共 <b>${rows.reduce((a, p) => a + Math.max(0, p.qty), 0).toLocaleString()}</b> 個</span>${cost && html`<span>庫存成本 <b>${money(rows.reduce((a, p) => a + Math.max(0, p.qty) * (p.cost || 0), 0))}</b></span>`}</p>`}
     <div class="slips">${rows.slice(0, max).map((p) => html`<${Slip} key=${p.id} href=${'#/p/' + p.id} on=${p.id === id} tint=${p.qty <= 0 ? 'pink' : isLow(p) ? 'yellow' : 'grey'} stub=${p.qty} sub=${p.qty <= 0 ? '沒貨' : isLow(p) ? '該補貨' : '個'} title=${p.name}>
-      <span class="l2">${[p.place && `放在 ${p.place}`, p.cost != null && `進價 ${money(p.cost)}`, p.price ? `報價 ${money(p.price)}` : ''].filter(Boolean).join('，') || p.cat}</span></${Slip}>`)}</div>
+      <span class="l2">${[p.place && `放在 ${p.place}`, cost && p.cost != null && `進價 ${money(p.cost)}`, p.price ? `報價 ${money(p.price)}` : ''].filter(Boolean).join('，') || p.cat}</span></${Slip}>`)}</div>
     ${rows.length > max && html`<button class="btn line more" onClick=${() => setMax(max + 100)}>再看 ${Math.min(100, rows.length - max)} 項</button>`}
-    ${rows.length === 0 && html`<div class="empty"><p>${all.length ? '找不到符合的料件。' : '還沒有料件。拍一張進貨單，系統會自己建好；有 Excel 清單也可以整批貼上。'}</p>${!all.length && html`<button class="btn line" onClick=${() => setPaste(true)}>整批貼上清單</button>`}</div>`}
-    ${rows.length > 0 && !k && html`<p style="padding-top:14px;text-align:center"><button class="plain" onClick=${() => setPaste(true)}>整批貼上清單</button></p>`}
+    ${rows.length === 0 && html`<div class="empty"><p>${all.length ? '找不到符合的料件。' : cost ? '還沒有料件。拍一張進貨單，系統會自己建好；有 Excel 清單也可以整批貼上。' : '還沒有料件。'}</p>${!all.length && stock && html`<button class="btn line" onClick=${() => setPaste(true)}>整批貼上清單</button>`}</div>`}
+    ${rows.length > 0 && !k && stock && html`<p style="padding-top:14px;text-align:center"><button class="plain" onClick=${() => setPaste(true)}>整批貼上清單</button></p>`}
   </section>
   <${Pane} id=${id} empty="點左邊的料件看內容和進出紀錄">
-    ${id === 'new' ? html`<${NewPart} />` : current ? html`<${Part} key=${id} p=${current} />` : html`<${Missing} what="這個料件" to="料件庫存" />`}
+    ${id === 'new' && stock ? html`<${NewPart} />` : current ? html`<${Part} key=${id} p=${current} />` : html`<${Missing} what="這個料件" to="料件庫存" />`}
   </${Pane}>
   ${paste && html`<${PasteParts} onClose=${() => setPaste(false)} />`}`;
 }
@@ -39,7 +39,7 @@ export function Parts({ id }) {
 export const newPartOps = (f) => {
   const id = backend.newId(), qty = f.qty || 0, v = vendorOps(f.vendor);
   const ops = [...v.ops, put('parts', id, { name: f.name, cat: f.cat || guessCat(f.name), fit: f.fit || '', qty, min: f.min ?? 0, cost: f.cost ?? null, price: f.price ?? null, place: f.place || '', vendorId: v.id, vendor: v.name, note: '', createdAt: now() })];
-  if (qty) ops.push(partMove(id, { name: f.name, kind: 'first', delta: qty, cost: f.cost ?? null }));
+  if (qty) ops.push(partMove(id, { name: f.name, kind: 'first', delta: qty }));
   return { id, ops };
 };
 
@@ -73,7 +73,7 @@ export function NewPart() {
       <${Row} label="適用機型"><input maxlength="120" placeholder="例：iPhone 12、iPhone 12 Pro" value=${f.fit} onInput=${change('fit')} /></${Row}>
       <${Row} label="現有數量"><input class="n" inputmode="numeric" placeholder="0" value=${f.qty} onInput=${n('qty')} /></${Row}>
       <${Row} label="剩幾個就提醒"><input class="n" inputmode="numeric" value=${f.min} onInput=${n('min')} /></${Row}>
-      <${Row} label="進價"><input class="n" inputmode="numeric" value=${f.cost} onInput=${n('cost')} /></${Row}>
+      ${can('cost') && html`<${Row} label="進價"><input class="n" inputmode="numeric" value=${f.cost} onInput=${n('cost')} /></${Row}>`}
       ${worth > 0 && html`<${Row} group label="這批的錢" hint=${{ [PAID[0]]: `支出 ${money(worth)} 會記在今天，從錢櫃扣`, [PAID[1]]: `支出 ${money(worth)} 會記在今天`, [PAID[2]]: '付款那天才算支出', [PAID[3]]: '不算支出' }[f.pay]}><${Chips} options=${PAID} value=${f.pay} onPick=${(pay) => { setErr(''); setF({ ...f, pay }); }} /></${Row}>`}
       <${Row} label=${(f.cat || guessCat(f.name)) === '配件' ? '售價' : '維修報價'}><input class="n" inputmode="numeric" placeholder="選填，報價時參考" value=${f.price} onInput=${n('price')} /></${Row}>
       <${Row} label="放哪裡"><input maxlength="30" placeholder="例：A1 抽屜" value=${f.place} onInput=${change('place')} /></${Row}>
@@ -86,7 +86,7 @@ export function Part({ p }) {
   const [dlg, setDlg] = useState('');
   const log = useMemo(() => S.moves.filter((m) => m.partId === p.id).sort((a, b) => b.at - a.at), [S.moves, p.id]);
   const [more, setMore] = useState(false);
-  const waiting = S.returns.filter((r) => r.partId === p.id && r.status === 'wait').reduce((a, r) => a + r.qty, 0);
+  const waiting = S.returns.filter((r) => r.partId === p.id && r.status === 'wait').reduce((a, r) => a + r.qty, 0), cost = can('cost'), stock = canStock();
   const edit = (patch) => save([up('parts', p.id, patch)], '已儲存');
   const remove = async () => {
     if (!(await ask({ title: `刪除「${p.name}」？`, body: p.qty > 0 ? `還有 ${p.qty} 個庫存，刪了就不會再列入。以前維修單上的用料紀錄會留著。` : '以前維修單上的用料紀錄會留著。', ok: '刪除', red: true }))) return;
@@ -96,20 +96,21 @@ export function Part({ p }) {
   return html`<${BackBar} to="料件庫存" />
     <div class="sheet">
       <div class="top" data-tint=${p.qty <= 0 ? 'pink' : isLow(p) ? 'yellow' : 'grey'}><div class="top-row"><span class="big">${p.qty}<small>個</small></span><div class="who"><h2>${p.name}</h2>${isLow(p) && html`<p>${p.qty <= 0 ? '沒貨了' : `剩 ${p.qty} 個，低於提醒量 ${p.min}`}</p>`}</div></div></div>
-      <div class="sec"><div class="acts" style="padding-bottom:12px"><button class="btn" onClick=${() => setDlg('in')}>進貨</button><a class="btn line" href=${'#/k/new?p=' + p.id}>賣出</a><button class="btn line" disabled=${p.qty <= 0} onClick=${() => setDlg('ng')}>標 NG</button><button class="btn line" onClick=${() => setDlg('count')}>盤點修正</button></div>
+      <div class="sec"><div class="acts" style="padding-bottom:12px">${cost && html`<button class="btn" onClick=${() => setDlg('in')}>進貨</button>`}<a class=${cx('btn', cost && 'line')} href=${'#/k/new?p=' + p.id}>賣出</a>${stock && html`<button class="btn line" disabled=${p.qty <= 0} onClick=${() => setDlg('ng')}>標 NG</button><button class="btn line" onClick=${() => setDlg('count')}>盤點修正</button>`}</div>
         ${waiting > 0 && html`<p class="fine"><a href="#/n">有 ${waiting} 個 NG 等著退廠商</a></p>`}
+        <fieldset disabled=${!stock}>
         <${Row} label="名稱"><${Auto} value=${p.name} maxlength="80" onSave=${(name) => name && edit({ name })} /></${Row}>
         <${Row} label="分類"><select value=${p.cat} onChange=${(e) => edit({ cat: e.target.value })}>${PART_CATS.map((c) => html`<option key=${c}>${c}</option>`)}</select></${Row}>
         <${Row} label="適用機型"><${Auto} value=${p.fit} maxlength="120" placeholder="填了，用料時會優先跳出來" onSave=${(fit) => edit({ fit })} /></${Row}>
         <${Row} label="剩幾個就提醒"><${Auto} number value=${p.min} placeholder="0" onSave=${(min) => edit({ min: min || 0 })} /></${Row}>
-        <${Row} label="進價"><${Auto} number value=${p.cost} onSave=${(cost) => edit({ cost })} /></${Row}>
+        ${cost && html`<${Row} label="進價"><${Auto} number value=${p.cost} onSave=${(v) => edit({ cost: v })} /></${Row}>`}
         <${Row} label=${p.cat === '配件' ? '售價' : '維修報價'}><${Auto} number value=${p.price} placeholder="選填" onSave=${(price) => edit({ price })} /></${Row}>
         <${Row} label="放哪裡"><${Auto} value=${p.place} maxlength="30" placeholder="例：A1 抽屜" onSave=${(place) => edit({ place })} /></${Row}>
         <${Row} label="廠商"><${Auto} value=${vendorName(p)} maxlength="40" list="vendors" placeholder="選填" onSave=${(name) => { const v = vendorOps(name); save([...v.ops, up('parts', p.id, { vendorId: v.id, vendor: v.name })], '已儲存'); }} /></${Row}>
-        <${Row} label="備註"><${Auto} area value=${p.note} maxlength="500" onSave=${(note) => edit({ note })} /></${Row}></div>
+        <${Row} label="備註"><${Auto} area value=${p.note} maxlength="500" onSave=${(note) => edit({ note })} /></${Row}></fieldset></div>
       <div class="sec"><h3>進出紀錄</h3>${log.length === 0 ? html`<p class="fine">還沒有進出紀錄。</p>` : html`<ul class="log">${log.slice(0, more ? 400 : 12).map((m) => html`<li key=${m.id}><span class="n">${showTime(m.at)}</span><span><${MoveText} m=${m} /></span></li>`)}</ul>${log.length > 12 && !more && html`<p class="fine"><button class="plain" onClick=${() => setMore(true)}>看全部 ${log.length} 筆</button></p>`}`}</div>
     </div>
-    <div class="foot"><span></span><button class="plain red" onClick=${remove}>刪除這個料件</button></div>
+    ${can('void') && html`<div class="foot"><span></span><button class="plain red" onClick=${remove}>刪除這個料件</button></div>`}
     ${dlg === 'in' && html`<${StockIn} p=${p} onClose=${() => setDlg('')} />`}
     ${dlg === 'ng' && html`<${NgDialog} p=${p} max=${p.qty} onClose=${() => setDlg('')} />`}
     ${dlg === 'count' && html`<${NumberDialog} title="盤點修正" label="實際數到幾個" start=${p.qty} ok="改成這個數量" onClose=${() => setDlg('')}
@@ -157,12 +158,12 @@ export function PasteParts({ onClose }) {
   const done = () => {
     onClose();
     const ops = fresh.flatMap((r) => newPartOps(r).ops);
-    for (let i = 0; i < ops.length; i += 400) save(ops.slice(i, i + 400));
+    for (let i = 0; i < ops.length; i += 200) save(ops.slice(i, i + 200)); // 成本會另外寫一筆，所以一次不要太多
     toast(`新增了 ${fresh.length} 項料件`);
   };
   return html`<${Modal} wide title="整批貼上料件" onClose=${onClose} end=${html`<button class="btn full" disabled=${!fresh.length} onClick=${done}>${fresh.length ? `新增 ${fresh.length} 項` : '先貼上資料'}</button>`}>
     <p>從 Excel 或試算表選取後直接貼上，一行一項。欄位順序：名稱、數量、進價、維修報價、分類、適用機型、放哪裡。只有名稱也可以。第一行是欄位名稱的話會自動對應。</p>
-    <p>貼上的會當成本來就有的庫存，不算支出。剛買的貨請用「拍照進貨」。</p>
+    <p>貼上的會當成本來就有的庫存，不算支出。${can('cost') ? '剛買的貨請用「拍照進貨」。' : '你的帳號看不到成本，進價那一欄不會存。'}</p>
     <textarea class="paste" aria-label="貼上料件清單" placeholder=${'iPhone 13 電池, 5, 360, 1290\niPhone 14 螢幕, 2, 1500, 3200'} value=${text} onInput=${(e) => setText(e.target.value)}></textarea>
     ${rows.length > 0 && html`<div class="tablewrap"><table><thead><tr><th>名稱</th><th class="r">數量</th><th class="r">進價</th><th class="r">報價</th><th>分類</th></tr></thead><tbody>${fresh.slice(0, 30).map((r, i) => html`<tr key=${i}><td>${r.name}</td><td class="r">${r.qty ?? 0}</td><td class="r">${r.cost ?? ''}</td><td class="r">${r.price ?? ''}</td><td>${r.cat || guessCat(r.name)}</td></tr>`)}</tbody></table></div>
       <p>${fresh.length > 30 ? `只列出前 30 項，總共 ${fresh.length} 項。` : ''}${rows.length > fresh.length ? `有 ${rows.length - fresh.length} 項名稱重複，會跳過。` : ''}</p>`}</${Modal}>`;

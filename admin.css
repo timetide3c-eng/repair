@@ -449,3 +449,44 @@ dialog.lens[open] { display: flex; flex-direction: column; }
 .endcol .alert { padding: 0 2px 8px; }
 .shifts { margin-bottom: 14px; }
 .shifts .chips button { flex: 1 1 0; justify-content: center; }
+
+/* ── 進門：帳號密碼 ── */
+.door .key { width: min(400px, calc(100vw - 32px)); padding: 10px 16px 16px; text-align: left; }
+.door .key .btn { margin-top: 14px; }
+.door .key p { max-width: none; }
+.door .key .row { border-top: 0; }
+.door .key .row input { height: 48px; padding: 0 12px; border: 1.5px solid #7A8A93; border-radius: 6px; font-size: 18px; }
+[data-ui="board"] .door .key .row input { border-radius: 12px; }
+[data-ui="meter"] .door .key .row input { border: 1px solid var(--edge); }
+.door .plain { padding: 6px 8px; }
+.secret { -webkit-text-security: disc; }
+.secret.show { -webkit-text-security: none; }
+.withbtn .plain { flex: none; white-space: nowrap; font-size: 15px; }
+.own { padding: 18px 8px 6px; font-size: 13px; line-height: 1.7; color: var(--ink-2); text-align: center; }
+.door .own { max-width: 24em; padding-top: 8px; }
+
+/* 看得到、但沒有權限改的欄位 */
+fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+fieldset:disabled :is(input, select, textarea) { opacity: 1; color: var(--ink); -webkit-text-fill-color: var(--ink); background: none; border-color: transparent; appearance: none; pointer-events: none; }
+fieldset:disabled :is(.scan, .chips button:not([aria-pressed="true"])) { display: none; }
+fieldset:disabled ::placeholder { -webkit-text-fill-color: transparent; }
+fieldset:disabled textarea { resize: none; }
+
+/* 選單最下面：現在是誰 */
+.nav .now { display: none; }
+@media (min-width: 960px) {
+  .nav .now { display: grid; justify-items: center; gap: 1px; padding: 10px 4px 4px; border: 0; border-top: 1px solid rgba(255, 255, 255, .16); background: none; color: #BBD2DB; font-size: 13px; }
+  .nav .now b { max-width: 100%; overflow: hidden; color: #fff; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+  .nav .now:hover b { text-decoration: underline; text-underline-offset: 3px; }
+  [data-ui="board"] .nav .now { border-top: 2px solid var(--ink); color: var(--ink-2); font-size: 14px; }
+  [data-ui="board"] .nav .now b { color: var(--ink); font-size: 15px; }
+  [data-ui="meter"] .nav .now { border-color: var(--rule); color: var(--ink-3); }
+  [data-ui="meter"] .nav .now b { color: var(--ink); }
+}
+
+/* 員工、裝置 */
+.permhead { padding: 14px 0 2px; font-size: 17px; }
+.who-row > div { min-width: 0; flex: 1; }
+.who-row .note { margin: 0; }
+.who-row.device input { width: 100%; height: 34px; padding: 0; border: 0; border-bottom: 1px dashed var(--ink-3); background: none; font-weight: 600; }
+.sec > .note { margin: 4px 0 10px; }

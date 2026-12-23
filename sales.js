@@ -1,11 +1,11 @@
 // sales.js：賣配件
-import { BackBar, Head, Missing, Pane, PayBy, Row, S, Slip, Who, ask, backend, customerOf, customerOps, daysAgo, digits, html, inc, money, myName, norm, now, okPhone, partMove, put, replace, save, showDate, showPhone, showTime, toNum, up, useState } from './core.js?v=9';
-import { cashOp, counted } from './money.js?v=9';
+import { BackBar, Head, Missing, Pane, PayBy, Row, S, Slip, Who, ask, backend, can, customerOf, customerOps, daysAgo, digits, html, inc, money, myName, norm, now, okPhone, partMove, put, replace, save, showDate, showPhone, showTime, toNum, up, useState } from './core.js?v=10';
+import { cashOp, counted } from './money.js?v=10';
 
 export function saleOps(f) {
   const id = backend.newId();
   const who = f.phone || f.name.trim() ? customerOps({ ...f, name: f.name.trim() }) : { id: '', ops: [] };
-  const items = f.items.map((x) => ({ partId: x.partId, name: x.name, qty: x.qty, price: x.price, cost: S.byPart.get(x.partId)?.cost || 0 }));
+  const items = f.items.map((x) => ({ partId: x.partId, name: x.name, qty: x.qty, price: x.price, cost: S.byPart.get(x.partId)?.cost ?? null }));
   const ops = [...who.ops, put('sales', id, { customerId: who.id, items, total: totalOf(items), payBy: f.payBy || 'cash', by: myName(), at: Date.now(), createdAt: now() })];
   for (const x of items) if (x.partId) ops.push(up('parts', x.partId, { qty: inc(-x.qty) }), partMove(x.partId, { kind: 'sale', delta: -x.qty, saleId: id }));
   return { id, ops };
@@ -73,7 +73,7 @@ function Sale({ x }) {
   };
   return html`<${BackBar} to="銷售" />
     <div class="sheet"><div class="top" data-tint=${x.voided ? 'grey' : 'green'}><div class="top-row"><span class="big mid">${money(x.total)}</span><div class="who"><h2>${x.voided ? '已作廢' : '賣配件'}</h2><p>${showTime(x.createdAt)}</p></div></div></div>
-      <div class="sec"><h3>品項</h3>${x.items.map((i, n) => html`<div class="used" key=${n}><div><p>${S.byPart.has(i.partId) ? html`<a href=${'#/p/' + i.partId}>${i.name}</a>` : i.name}</p><p class="n">${money(i.price)} × ${i.qty}</p></div><span></span><b class="n">${money(i.price * i.qty)}</b></div>`)}<p class="fine" style="padding-top:8px">成本 <span class="n">${money(cost)}</span>，毛利 <span class="n">${money(x.total - cost)}</span></p></div>
+      <div class="sec"><h3>品項</h3>${x.items.map((i, n) => html`<div class="used" key=${n}><div><p>${S.byPart.has(i.partId) ? html`<a href=${'#/p/' + i.partId}>${i.name}</a>` : i.name}</p><p class="n">${money(i.price)} × ${i.qty}</p></div><span></span><b class="n">${money(i.price * i.qty)}</b></div>`)}${can('cost') && html`<p class="fine" style="padding-top:8px">成本 <span class="n">${money(cost)}</span>，毛利 <span class="n">${money(x.total - cost)}</span></p>`}</div>
       <div class="sec"><${Row} group label="客人"><p class="static">${x.customerId && S.byCustomer.has(x.customerId) ? html`<a href=${'#/c/' + x.customerId}>${c.name || showPhone(c.phone)}</a>` : '沒留資料'}</p></${Row}>${!x.voided && html`<${Row} group label="怎麼收的"><${PayBy} value=${x.payBy} onPick=${(payBy) => save([up('sales', x.id, { payBy })], '已儲存')} /></${Row}>`}<${Row} group label="經手"><p class="static">${x.by}</p></${Row}></div></div>
-    ${!x.voided && html`<div class="foot"><span></span><button class="plain red" onClick=${cancel}>作廢這筆</button></div>`}`;
+    ${!x.voided && can('void') && html`<div class="foot"><span></span><button class="plain red" onClick=${cancel}>作廢這筆</button></div>`}`;
 }

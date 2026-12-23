@@ -48,11 +48,11 @@ nav { display: flex; flex-direction: column; }
 .staff .admin strong { font-size: 30px; } .staff .admin .in span { color: #C3D3DA; }
 .staff .form { min-height: 112px; } .staff .form strong { font-size: 24px; }
 footer { padding: 20px 6px 0; color: #D5E5EB; font-size: 15px; line-height: 1.8; }
-footer p { margin: 0; } footer a { color: #fff; }
+footer p { margin: 0; } footer a { color: #fff; } .own { font-size: 13px; line-height: 1.7; }
 .strip { margin: 0 -12px; padding: 8px 14px; background: var(--amber); font-size: 14px; font-weight: 600; text-align: center; }
 </style>
-<link rel="stylesheet" href="look-board.css?v=9">
-<link rel="stylesheet" href="look-meter.css?v=9">
+<link rel="stylesheet" href="look-board.css?v=10">
+<link rel="stylesheet" href="look-meter.css?v=10">
 </head>
 <body>
 <p class="strip" id="strip" hidden>示範版，都是假資料</p>
@@ -64,9 +64,10 @@ footer p { margin: 0; } footer a { color: #fff; }
     <a class="slip admin" href="admin.html"><span class="stub"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M14.9 6.1a4.6 4.6 0 0 0-6 5.9l-6 6a2.1 2.1 0 0 0 3 3l6-6a4.6 4.6 0 0 0 5.9-6l-2.8 2.8-2.7-.6-.6-2.7z"/></svg></span><span class="in"><strong>店家後台</strong><span>店裡的人登入</span></span></a>
   </nav>
   <footer id="shop" hidden></footer>
+  <footer class="own">系統由拾機提供 © 2026 拾機手機現場快速維修，未經同意不得複製、轉售</footer>
 </div>
 <script type="module">
-import { shopInfo } from './shop.js?v=9';
+import { shopInfo } from './shop.js?v=10';
 const demo = new URLSearchParams(location.search).has('demo');
 if (demo) { document.getElementById('strip').hidden = false; document.querySelectorAll('nav a').forEach((a) => { a.href += '?demo'; }); }
 shopInfo(document.getElementById('shop'), demo).catch(() => {});

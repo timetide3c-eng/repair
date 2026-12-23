@@ -1,8 +1,8 @@
 // my.js：客人用 Google 登入，看自己的維修和購買紀錄。
 // 只讀得到 cards/{自己的帳號} 這一份，內容由後台整理，安全規則擋掉其他所有資料。
-import { html, render, useState, useEffect } from './lib-ui.js?v=9';
-import { FIREBASE } from './config.js?v=9';
-import { shopInfo } from './shop.js?v=9';
+import { html, render, useState, useEffect } from './lib-ui.js?v=10';
+import { FIREBASE, OWNED } from './config.js?v=10';
+import { shopInfo } from './shop.js?v=10';
 
 const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO;
 const UA = navigator.userAgent;
@@ -16,8 +16,8 @@ const cleanPhone = (s) => { const d = String(s).normalize('NFKC').replace(/\D/g,
 const showPhone = (p) => (/^09\d{8}$/.test(p || '') ? `${p.slice(0, 4)}-${p.slice(4, 7)}-${p.slice(7)}` : p || '');
 
 async function connect() {
-  if (DEMO) return (await import('./demo.js?v=9')).demoMember();
-  const fb = await import('./lib-firebase.js?v=9');
+  if (DEMO) return (await import('./demo.js?v=10')).demoMember();
+  const fb = await import('./lib-firebase.js?v=10');
   const app = fb.initializeApp(FIREBASE);
   const auth = fb.initializeAuth(app, { persistence: [fb.indexedDBLocalPersistence, fb.browserLocalPersistence], popupRedirectResolver: fb.browserPopupRedirectResolver });
   const db = fb.initializeFirestore(app, {});
@@ -33,7 +33,7 @@ async function connect() {
   };
 }
 
-const Frame = ({ children }) => html`${DEMO && html`<p class="strip">示範版，都是假資料</p>`}<header><a href=${DEMO ? './?demo' : './'} aria-label="回首頁"><img src="logo.svg" alt="拾機" width="106" height="60" /></a><p>拾機手機<br />現場快速維修</p></header><main>${children}</main>`;
+const Frame = ({ children }) => html`${DEMO && html`<p class="strip">示範版，都是假資料</p>`}<header><a href=${DEMO ? './?demo' : './'} aria-label="回首頁"><img src="logo.svg" alt="拾機" width="106" height="60" /></a><p>拾機手機<br />現場快速維修</p></header><main>${children}</main><p class="foot own">${OWNED}</p>`;
 
 function App({ me }) {
   const [user, setUser] = useState(undefined), [card, setCard] = useState(undefined), [link, setLink] = useState(undefined), [err, setErr] = useState(''), [change, setChange] = useState(false), [busy, setBusy] = useState(false);
