@@ -1,38 +1,48 @@
 # 拾機維修系統
 
-客人填單頁＋店家後台。網頁放在 GitHub Pages，資料放在 Firebase（Firestore），電腦不用開著也能用。
+客人填單、客人查紀錄、店家後台。網頁放在 GitHub Pages，資料放在 Firebase（Firestore），電腦不用開著也能用。
 
 | 網址 | 給誰用 |
 | --- | --- |
 | `/repair/` | 客人填維修單，不用登入 |
+| `/repair/my.html` | 客人用 Google 登入，看自己修過什麼、買過什麼、花多少錢 |
 | `/repair/admin.html` | 店家後台，要用授權過的 Google 帳號登入 |
-| `/repair/admin.html?demo` | 示範模式，全部是假資料，不會連到真的資料庫 |
+| 網址後面加 `?demo` | 示範模式，全部是假資料，不會連到真的資料庫 |
 
 ## 客戶資料在哪裡
 
-**不在這裡。** 這個公開的 repo 只有網頁程式，客戶、維修單、庫存都在 Firebase。
-`config.js` 裡的 `apiKey` 是資料庫的地址，不是密碼，公開沒有關係；擋人的是 Firebase 上的安全規則：
+**不在這裡。** 這個公開的 repo 只有網頁程式，客戶、維修單、庫存、帳目都在 Firebase。
+`config.js` 裡的 `apiKey` 和 `RECAPTCHA_KEY` 本來就是給瀏覽器看的，不是密碼；擋人的是 Firebase 上的安全規則：
 
-- 老闆的 Google 帳號：可以看、可以改，也可以新增員工
-- 員工（在後台「設定」加進來的 Gmail）：可以看、可以改
+- 老闆的 Google 帳號：全部可以看、可以改，也可以新增員工
+- 員工（在後台「設定」加進來的 Gmail）：除了財務報表和雜支，都可以看、可以改
+- 客人（用 Google 登入）：只看得到店家確認過、屬於自己的那一份紀錄
 - 其他任何人：只能送出一張維修單，看不到任何資料
 
-請不要把匯出的備份檔、客戶名單上傳到這個 repo。
+請不要把匯出的備份檔、客戶名單、進貨單照片上傳到這個 repo。
 
 ## 檔案
 
 | 檔案 | 內容 |
 | --- | --- |
 | `index.html` | 客人填單頁 |
-| `admin.html`、`admin.css`、`admin.js` | 後台的外框、樣式、畫面 |
-| `data.js` | 後台讀寫 Firebase 的部分 |
+| `my.html`、`my.js` | 客人查紀錄的頁面 |
+| `admin.html`、`admin.css`、`admin.js` | 後台的外框、樣式、登入和換頁 |
+| `core.js` | 後台共用的小工具和畫面元件 |
+| `tickets.js` | 維修單 |
+| `stock.js`、`purchases.js`、`ng.js`、`sales.js` | 料件庫存、進貨單和廠商、NG 待退和進出紀錄、賣配件 |
+| `phones.js`、`customers.js` | 手機庫存、客戶 |
+| `report.js` | 日報、週報、月報、雜支 |
+| `cards.js` | 客人 Google 帳號和電話的連結 |
+| `settings.js` | 設定、員工、匯出 |
+| `data.js` | 讀寫 Firebase 的部分 |
 | `demo.js` | 示範模式的假資料 |
-| `config.js` | Firebase 設定、品牌、故障選項、iPhone 型號清單 |
+| `config.js` | Firebase 設定、品牌、故障選項、型號清單 |
 | `firestore.rules` | 安全規則的副本（老闆信箱用 `OWNER_EMAIL` 代替） |
 | `lib-*.js` | 打包好的套件：Preact、Firebase、QR 碼 |
 
 ## 修改之後
 
 1. 直接在 GitHub 上編輯檔案並 commit，一兩分鐘後網站就會更新，不用另外打包。
-2. 動到 `admin.js`、`admin.css`、`data.js`、`demo.js`、`config.js` 時，把所有檔案裡 `?v=` 後面的數字一起加 1，瀏覽器才不會用到舊檔。
+2. 動到任何 `.js` 或 `.css` 時，把所有檔案裡 `?v=` 後面的數字一起加 1，瀏覽器才不會用到舊檔。
 3. 動到 `firestore.rules` 時，要另外到 Firebase 控制台 → Firestore → 規則，把 `OWNER_EMAIL` 換成老闆的信箱再發布。這裡的檔案只是副本。

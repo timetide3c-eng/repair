@@ -8,6 +8,10 @@ export const FIREBASE = {
   appId: '1:712169324897:web:b2e8bc78ae40c67c964520',
 };
 
+// 拍照進貨用的 AI。RECAPTCHA_KEY 空著就代表還沒開通，拍照後要自己輸入內容
+export const RECAPTCHA_KEY = '6Lf9-U4uAAAAAKYpq_HaQH4GMUvXfT0-s72aggEf';
+export const AI_MODELS = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+
 export const SHOP_NAME = '拾機手機現場快速維修';
 
 // 客人填單頁和後台共用的選項

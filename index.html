@@ -25,8 +25,9 @@ button { cursor: pointer; }
 [hidden] { display: none !important; }
 .wrap { max-width: 540px; margin: 0 auto; }
 header { display: flex; align-items: center; padding: 16px 4px 14px; color: #fff; }
-header img { width: 106px; height: auto; flex: none; margin-right: 14px; }
-header p { font-size: 20px; font-weight: 700; line-height: 1.35; }
+header img { width: 92px; height: auto; flex: none; margin-right: 14px; }
+header p { flex: 1; font-size: 20px; font-weight: 700; line-height: 1.35; }
+header .mine { flex: none; padding: 10px 14px; border-radius: 6px; background: rgba(255,255,255,.16); color: #fff; font-size: 16px; font-weight: 600; text-decoration: none; }
 
 .stub { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 18px 18px 20px; border-radius: 5px 5px 0 0; background: var(--amber); border-bottom: 2px dotted rgba(21,36,45,.5); }
 .stub::before, .stub::after { content: ""; position: absolute; bottom: -9px; width: 16px; height: 16px; border-radius: 50%; background: var(--mat); }
@@ -39,6 +40,7 @@ header p { font-size: 20px; font-weight: 700; line-height: 1.35; }
 .tail small { font-size: 14px; }
 
 .paper { background: var(--paper); border-radius: 0 0 5px 5px; padding: 10px 18px 20px; }
+.me { margin: 4px 0 6px; padding: 10px 12px; border-radius: 5px; background: #CBEACD; font-size: 15px; line-height: 1.5; }
 .row { display: grid; grid-template-columns: 76px minmax(0, 1fr); border-bottom: 1px solid var(--rule); }
 .row > span:first-child { padding: 15px 0 12px; font-weight: 600; }
 .row input, .row textarea { display: block; width: 100%; min-height: 48px; margin: 4px 0; padding: 10px; border: 0; border-radius: 4px; background: transparent; }
@@ -87,8 +89,9 @@ footer a { color: #fff; }
 <p class="strip" id="strip" hidden>示範版，資料不會真的送出去</p>
 <div class="wrap" id="wrap">
   <header>
-    <img src="logo.svg" alt="拾機" width="106" height="60">
+    <img src="logo.svg" alt="拾機" width="92" height="52">
     <p>拾機手機<br>現場快速維修</p>
+    <a class="mine" id="mine" href="my.html">我的紀錄</a>
   </header>
   <main>
     <div class="stub" id="stub">
@@ -96,6 +99,7 @@ footer a { color: #fff; }
       <div class="tail"><b class="none" id="tail" aria-live="polite">000</b><small>你的末三碼</small></div>
     </div>
     <form class="paper" id="form" novalidate>
+      <p class="me" id="me" hidden></p>
       <label class="row"><span>姓名</span><span><input name="name" maxlength="30" autocomplete="name" placeholder="怎麼稱呼你"><small class="bad" data-err="name" hidden></small></span></label>
       <label class="row"><span>電話</span><span><input class="num" name="phone" type="tel" inputmode="numeric" maxlength="16" autocomplete="tel-national" placeholder="0912-345-678"><small class="bad" data-err="phone" hidden></small><small>手機送修時接不到，可以留家人或朋友的號碼</small></span></label>
       <label class="row"><span>LINE ID</span><span><input name="line" maxlength="40" autocomplete="off" autocapitalize="off" placeholder="選填"></span></label>
@@ -113,7 +117,7 @@ footer a { color: #fff; }
   <footer id="shop" hidden></footer>
 </div>
 <script type="module">
-import { FIREBASE, BRANDS, ISSUES, MODELS } from './config.js?v=2';
+import { FIREBASE, BRANDS, ISSUES, MODELS } from './config.js?v=3';
 
 const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO;
 const $ = (id) => document.getElementById(id);
@@ -121,6 +125,15 @@ const form = $('form');
 const phoneOf = () => { const d = form.phone.value.replace(/\D/g, ''); return d.length >= 11 ? d.replace(/^(00)?8860?/, '0') : d; };
 const randomId = () => { const a = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'; return [...crypto.getRandomValues(new Uint8Array(20))].map((n) => a[n % a.length]).join(''); };
 let id = randomId(), unsure = false;
+
+// 從「我的紀錄」過來的客人已經登入 Google，帶著身分送單，店家收件時就會自動連到他的紀錄
+let me = null;
+try { me = JSON.parse(sessionStorage.getItem('shiji-me')); if (!me || me.until < Date.now() + 60000) me = null; } catch (e) {}
+if (me) {
+  form.name.value = (me.name || '').slice(0, 30); form.phone.value = me.phone || '';
+  $('me').textContent = '已登入 ' + me.email + '，店家收件後會自動連到您的紀錄。'; $('me').hidden = false;
+}
+if (DEMO) $('mine').href = 'my.html?demo';
 
 const chip = (type, name, text, on) => { const l = document.createElement('label'), i = document.createElement('input'), s = document.createElement('span'); i.type = type; i.name = name; i.value = text; i.checked = on; s.textContent = text; l.append(i, s); return l; };
 BRANDS.forEach((b, i) => $('brands').append(chip('radio', 'brand', b, i === 0)));
@@ -141,14 +154,16 @@ showTail();
 const say = (name, text) => { const el = form.querySelector(`[data-err="${name}"]`); el.textContent = text; el.hidden = false; };
 
 async function send(data) {
-  if (DEMO) { (await import('./demo.js?v=2')).demoIntake({ id, ...data }); return; }
+  if (DEMO) { (await import('./demo.js?v=3')).demoIntake({ id, ...data }); return; }
   const root = `projects/${FIREBASE.projectId}/databases/(default)/documents`;
-  const fields = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, { stringValue: v }]));
+  const signed = me && me.until > Date.now() ? me : null;
+  const body = signed ? Object.assign({ uid: signed.uid, email: signed.email }, data) : data;
+  const fields = Object.fromEntries(Object.entries(body).map(([k, v]) => [k, { stringValue: v }]));
   const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 20000);
   let res;
   try {
     res = await fetch(`https://firestore.googleapis.com/v1/${root}:commit?key=${FIREBASE.apiKey}`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: stop.signal,
+      method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, signed ? { Authorization: 'Bearer ' + signed.token } : {}), signal: stop.signal,
       body: JSON.stringify({ writes: [{ update: { name: `${root}/intakes/${id}`, fields }, updateTransforms: [{ fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } }] }),
     });
   } catch (e) { unsure = true; throw e; } finally { clearTimeout(timer); }
@@ -190,7 +205,7 @@ function finish(data) {
     for (const [k, v] of [['姓名', data.name], ['手機', [data.model.toLowerCase().startsWith(data.brand.toLowerCase()) || data.brand === '其他' ? '' : data.brand, data.model].filter(Boolean).join(' ') || data.brand], ['狀況', data.issues || data.desc]]) {
       const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = k; dd.textContent = v; dl.append(dt, dd);
     }
-    const p = document.createElement('p'); p.textContent = '有寫錯的話，直接跟店員說就能改。';
+    const p = document.createElement('p'); p.textContent = '有寫錯的話，直接跟店員說就能改。' + (me ? '' : '用 Google 登入「我的紀錄」，之後可以查進度、花費和保固。');
     const again = document.createElement('button'); again.type = 'button'; again.textContent = '再填一張';
     again.onclick = () => location.reload();
     $('after').textContent = ''; $('after').append(dl, p, again);

@@ -1,0 +1,64 @@
+// settings.js：設定、匯出、立牌
+import { Auto, DEMO, FORM_URL, Head, MOVE, Row, S, SHOP_NAME, STATUS, ask, backend, csv, customerOf, device, download, html, myName, now, partsCost, put, save, showPhone, showTime, toast, useEffect, useState, vendorName, ymd } from './core.js?v=3';
+import { copy } from './tickets.js?v=3';
+import { saleName } from './sales.js?v=3';
+
+// ═════════ 設定 ═════════
+
+export function useQr(text) {
+  const [svg, setSvg] = useState(null);
+  useEffect(() => { let on = true; import('./lib-qr.js?v=3').then((m) => on && setSvg(m.qrSvg(text))); return () => { on = false; }; }, [text]);
+  return svg && html`<svg viewBox=${`0 0 ${svg.size} ${svg.size}`} role="img" aria-label="客人填單 QR 碼" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff" /><path d=${svg.path} fill="#000" /></svg>`;
+}
+
+export function Settings() {
+  const link = FORM_URL + (DEMO ? '?demo' : '');
+  const qr = useQr(FORM_URL);
+  const shop = (k) => (v) => save([put('config', 'shop', { ...S.shop, [k]: v })], '已儲存，客人填單頁會一起更新');
+  const [mail, setMail] = useState(''), [who, setWho] = useState('');
+  const good = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail.trim());
+  const addStaff = () => { const id = mail.trim().toLowerCase(); save([put('staff', id, { name: who.trim() || id.split('@')[0], addedAt: now() })], `${id} 可以登入後台了`); setMail(''); setWho(''); };
+  const dropStaff = async (s) => { if (await ask({ title: `移除 ${s.name}？`, body: `${s.id} 會馬上看不到後台的資料。`, ok: '移除', red: true })) save([{ op: 'delete', path: ['staff', s.id] }], '已移除'); };
+  const leave = async () => { if (S.waiting && !(await ask({ title: `還有 ${S.waiting} 筆修改沒上傳`, body: '現在登出，這些修改會不見。先連上網路等它存完比較好。', ok: '還是要登出', red: true }))) return; backend.signOut(); };
+
+  return html`<section class="list wide-page"><${Head} title="設定" />
+    <div class="cols">
+      <div class="sheet"><div class="sec"><h3>客人填單</h3><div class="qr">${qr}<p>客人用手機掃這個碼，自己填維修單。<br />填完會出現在「維修單」最上面。<br />也可以在那一頁用 Google 登入，看自己的紀錄。</p><a href=${link} target="_blank" rel="noopener">${FORM_URL.replace(/^https?:\/\//, '')}</a>
+        <div class="acts" style="justify-content:center"><button class="btn small" onClick=${() => copy(FORM_URL, '網址已複製')}>複製網址</button><button class="btn small line" onClick=${() => print()}>列印立牌</button></div></div></div></div>
+      <div class="sheet"><div class="sec"><h3>店家資訊</h3><p class="fine">會顯示在客人填單頁的最下面，空著就不顯示。</p>
+        ${[['tel', '電話', '門市或手機', 20], ['line', 'LINE ID', '例：@shiji', 40], ['ig', 'IG 帳號', '例：timetide_3c', 40], ['addr', '地址', '', 80], ['hours', '營業時間', '例：每天 12:00 到 21:00', 60]].map(([k, name, hint, max]) => html`<${Row} key=${k} label=${name}><${Auto} value=${S.shop[k]} maxlength=${max} placeholder=${hint} onSave=${shop(k)} /></${Row}>`)}</div></div>
+      ${S.role === 'owner' && html`<div class="sheet"><div class="sec"><h3>員工帳號</h3><p class="fine">加進來的 Google 帳號可以處理維修、庫存和客戶資料，但看不到財務報表，也不能再加別人。</p>
+        ${S.staff.map((s) => html`<div class="who-row" key=${s.id}><div><p>${s.name}</p><p>${s.id}</p></div><button class="btn small line" onClick=${() => dropStaff(s)}>移除</button></div>`)}
+        <div class="addstaff"><input type="email" autocomplete="off" placeholder="員工的 Gmail" aria-label="員工的 Gmail" value=${mail} onInput=${(e) => setMail(e.target.value)} /><input autocomplete="off" placeholder="名字" aria-label="員工名字" maxlength="20" value=${who} onInput=${(e) => setWho(e.target.value)} /><button class="btn" disabled=${!good} onClick=${addStaff}>加入員工</button></div></div></div>`}
+      <div class="sheet"><div class="sec"><h3>匯出資料</h3><p class="fine">存到這台裝置。表格檔可以用 Excel 打開，裡面有客戶個資，請收好。</p><div class="acts" style="padding-bottom:16px">
+        ${Object.entries(EXPORTS).map(([k, [name]]) => html`<button key=${k} class="btn small line" onClick=${() => exportCsv(k)}>${name}</button>`)}<button class="btn small" onClick=${exportAll}>完整備份</button></div></div></div>
+      <div class="sheet"><div class="sec"><h3>帳號</h3><p>${myName()}<br /><span class="muted">${S.user.email}</span></p><p class="fine">登出時會把這台裝置上的客戶資料一起清掉。</p><div class="acts" style="padding-bottom:16px"><button class="btn small line" onClick=${leave}>${DEMO ? '重設示範資料' : '登出'}</button></div></div></div>
+    </div></section>`;
+}
+
+const EXPORTS = {
+  tickets: ['維修單', () => S.tickets, [['單號', (t) => t.no], ['狀態', (t) => STATUS[t.status]?.name], ['收件', (t) => ymd(t.createdAt)], ['結案', (t) => t.closedAt && ymd(t.closedAt)], ['姓名', (t) => customerOf(t).name], ['電話', (t) => showPhone(customerOf(t).phone)], ['手機', device], ['顏色', (t) => t.color], ['IMEI', (t) => t.imei, 1], ['故障', (t) => (t.issues || []).join('、')], ['說明', (t) => t.desc], ['備註', (t) => t.note], ['用料', (t) => (t.parts || []).map((p) => `${p.name}×${p.qty}`).join('、')], ['報價', (t) => t.price], ['訂金', (t) => t.deposit], ['成本', (t) => partsCost(t) + (t.extraCost || 0)], ['保固天數', (t) => t.warrantyDays]]],
+  parts: ['料件', () => S.parts, [['名稱', (p) => p.name], ['分類', (p) => p.cat], ['適用機型', (p) => p.fit], ['數量', (p) => p.qty], ['提醒量', (p) => p.min], ['進價', (p) => p.cost], ['維修報價', (p) => p.price], ['位置', (p) => p.place], ['廠商', (p) => p.vendor], ['備註', (p) => p.note]]],
+  phones: ['手機', () => S.phones, [['狀態', (h) => ({ stock: '在庫', hold: '保留中', sold: '已售出' })[h.status]], ['型號', device], ['容量', (h) => h.storage], ['顏色', (h) => h.color], ['機況', (h) => h.kind], ['電池', (h) => h.battery], ['IMEI', (h) => h.imei, 1], ['進價', (h) => h.cost], ['標價', (h) => h.price], ['進貨日', (h) => h.inAt], ['來源', (h) => h.source], ['售出日', (h) => h.soldAt && ymd(h.soldAt)], ['售價', (h) => h.soldPrice], ['買家', (h) => customerOf(h).name], ['買家電話', (h) => showPhone(customerOf(h).phone)], ['備註', (h) => h.note]]],
+  sales: ['銷售', () => S.sales, [['時間', (x) => `${ymd(x.createdAt)} ${showTime(x.createdAt).split(' ')[1]}`], ['狀態', (x) => (x.voided ? '已作廢' : '')], ['品項', saleName], ['金額', (x) => x.total], ['成本', (x) => x.items.reduce((a, i) => a + i.qty * i.cost, 0)], ['客人', (x) => customerOf(x).name], ['電話', (x) => showPhone(customerOf(x).phone)], ['經手', (x) => x.by]]],
+  purchases: ['進貨單', () => S.purchases.flatMap((x) => x.items.map((i) => ({ x, i }))), [['日期', (r) => r.x.date], ['廠商', (r) => vendorName(r.x)], ['單號', (r) => r.x.no], ['狀態', (r) => (r.x.voided ? '已作廢' : r.x.paidAt ? '已付' : '還沒付')], ['品項', (r) => r.i.name], ['數量', (r) => r.i.qty], ['單價', (r) => r.i.cost], ['小計', (r) => r.i.qty * (r.i.cost || 0)]]],
+  returns: ['NG', () => S.returns, [['日期', (r) => ymd(r.createdAt)], ['品項', (r) => r.name], ['數量', (r) => r.qty], ['單價', (r) => r.cost], ['廠商', vendorName], ['問題', (r) => r.reason], ['維修單', (r) => r.ticketNo], ['結果', (r) => ({ wait: '待退', swap: '換新', refund: '退錢', scrap: '報廢' })[r.status]], ['退款', (r) => r.refund], ['處理日', (r) => r.doneAt && ymd(r.doneAt)]]],
+  moves: ['進出紀錄', () => S.moves, [['時間', (m) => `${ymd(m.at)} ${showTime(m.at).split(' ')[1]}`], ['料件', (m) => m.name], ['類型', (m) => MOVE[m.kind]], ['增減', (m) => m.delta], ['單價', (m) => m.cost], ['廠商', (m) => m.vendor], ['維修單', (m) => m.ticketNo], ['經手', (m) => m.by]]],
+  customers: ['客戶', () => S.customers, [['姓名', (c) => c.name], ['電話', (c) => showPhone(c.phone)], ['LINE', (c) => c.line], ['備註', (c) => c.note], ['維修次數', (c) => S.tickets.filter((t) => t.customerId === c.id).length], ['建檔', (c) => ymd(c.createdAt)]]],
+};
+function exportCsv(kind) {
+  const [name, rows, cols] = EXPORTS[kind];
+  csv(`拾機${name}_${ymd()}`, cols, rows());
+  toast(`已匯出 ${rows().length} 筆${name}`);
+}
+function exportAll() {
+  const keep = ['tickets', 'customers', 'phones', 'parts', 'vendors', 'purchases', 'returns', 'sales', 'moves', 'expenses', 'shop'];
+  download(`拾機備份_${ymd()}.json`, JSON.stringify({ at: new Date().toISOString(), ...Object.fromEntries(keep.map((k) => [k, S[k]])) }, null, 1), 'application/json');
+  toast('完整備份已下載');
+}
+
+export function PrintCard() {
+  const qr = useQr(FORM_URL);
+  return html`<div class="print"><img src="logo.svg" alt="" /><h1>維修請先掃碼填單</h1>${qr}<p>填完跟店員報手機末三碼</p><p><b>${SHOP_NAME}</b></p></div>`;
+}
+

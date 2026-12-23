@@ -1,5 +1,5 @@
 // demo.js：示範模式（admin.html?demo）。全部是假資料，只存在這個瀏覽器，不會連到真的資料庫。
-const KEY = 'shiji-demo', INTAKE_KEY = 'shiji-demo-intakes';
+const KEY = 'shiji-demo-2', INTAKE_KEY = 'shiji-demo-intakes';
 const DAY = 864e5;
 const at = (days, h = 14, m = 0) => { const d = new Date(Date.now() - days * DAY); d.setHours(h, m, 0, 0); return Math.min(d.getTime(), Date.now() - 6e4); };
 const ymd = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -27,8 +27,13 @@ function seed() {
     ['p11', 'Samsung S23 Type-C 充電小板', '充電孔', 'Galaxy S23', 2, 1, 350, 1400, 'C1'],
     ['p12', 'iPhone 13 Pro 後鏡頭玻璃', '鏡頭', 'iPhone 13 Pro、iPhone 13 Pro Max', 8, 3, 60, 600, 'C2'],
     ['p13', 'iPhone 14 背蓋玻璃（黑）', '背蓋', 'iPhone 14', 2, 1, 420, 1800, 'D1'],
-    ['p14', '螢幕防水膠（通用）', '耗材', '', 24, 10, 15, 0, '工作桌'],
-  ].map(([id, name, cat, fit, qty, min, cost, price, place], i) => ({ id, name, cat, fit, qty, min, cost, price, place, vendor: '', note: '', createdAt: at(120), updatedAt: at(i) }));
+    ['p14', '螢幕防水膠（通用）', '耗材', '', 24, 10, 15, null, '工作桌'],
+    ['p15', 'iPhone 13／14 滿版玻璃貼', '配件', '', 18, 5, 45, 390, '櫃台'],
+    ['p16', 'iPhone 15 滿版玻璃貼', '配件', '', 9, 5, 45, 390, '櫃台'],
+    ['p17', 'Type-C 快充線 1 米', '配件', '', 12, 4, 60, 290, '櫃台'],
+    ['p18', '20W 充電頭', '配件', '', 3, 4, 150, 490, '櫃台'],
+    ['p19', '防摔手機殼（透明）iPhone 13', '配件', '', 6, 2, 80, 450, '牆面'],
+  ].map(([id, name, cat, fit, qty, min, cost, price, place], i) => ({ id, name, cat, fit, qty, min, cost, price, place, vendorId: cat === '配件' ? 'v2' : 'v1', vendor: '', note: '', createdAt: at(120), updatedAt: at(i) }));
 
   const T = (id, d, n, status, customerId, brand, model, issues, desc, more = {}) => {
     const c = customers.find((x) => x.id === customerId);
@@ -61,10 +66,24 @@ function seed() {
     P('h6', 'iPhone', 'iPhone 11', '64GB', '黑色', '二手', 76, '', 2800, 4500, 90, { status: 'sold', soldAt: at(20), soldPrice: 4300, customerId: 'c6', warrantyDays: 90 }),
     P('h7', 'iPhone', 'iPhone X', '64GB', '太空灰', '零件機', null, '', 600, 1000, 60, { note: '螢幕好、主機板壞' }),
   ];
-  const moves = {
-    p2: [{ id: 'm1', kind: 'use', delta: -1, ticketId: 't1', ticketNo: tickets[0].no, by: '阿昭', at: tickets[0].createdAt }, { id: 'm0', kind: 'in', delta: 2, cost: 4200, by: '阿昭', at: at(20) }],
-  };
-  return { customers, parts, tickets, phones, moves, staff: [{ id: 'staff@example.com', name: '小幫手' }], shop: { tel: '', line: '', ig: 'timetide_3c', addr: '', hours: '' }, seedIntakes: true };
+  const vendors = [['v1', '示範電子零件行', '02-0000-0000', 'demo_parts', 'NG 七天內換'], ['v2', '示範配件批發', '', '', '月底結帳']].map(([id, name, phone, line, note]) => ({ id, name, phone, line, note, createdAt: at(120), updatedAt: at(120) }));
+  const Buy = (id, d, vendorId, no, items, paid) => { const t = at(d, 12); return { id, vendorId, vendor: '', no, date: ymd(t), at: t, items: items.map(([pid, qty]) => { const x = parts.find((y) => y.id === pid); return { partId: pid, name: x.name, qty, cost: x.cost }; }), total: items.reduce((a, [pid, qty]) => a + qty * parts.find((y) => y.id === pid).cost, 0), paidAt: paid ? t : null, photo: false, note: '', by: '阿昭', createdAt: t, updatedAt: t }; };
+  const purchases = [Buy('b1', 1, 'v1', 'DM43333', [['p2', 1], ['p8', 2], ['p12', 5]], false), Buy('b2', 6, 'v1', 'DM43190', [['p3', 2], ['p13', 1]], true), Buy('b3', 15, 'v2', 'A-1208', [['p15', 20], ['p17', 10], ['p18', 5]], true)];
+  const Sell = (id, d, h, customerId, items) => { const t = at(d, h, 20); const list = items.map(([pid, qty]) => { const x = parts.find((y) => y.id === pid); return { partId: pid, name: x.name, qty, price: x.price, cost: x.cost }; }); return { id, customerId, items: list, total: list.reduce((a, i) => a + i.qty * i.price, 0), by: '阿昭', createdAt: t, updatedAt: t }; };
+  const sales = [Sell('s1', 0, 11, 'c1', [['p15', 1]]), Sell('s2', 1, 15, '', [['p17', 1], ['p18', 1]]), Sell('s3', 3, 18, 'c2', [['p19', 1]]), Sell('s4', 9, 13, '', [['p15', 2]]), Sell('s5', 23, 16, 'c1', [['p17', 1]])];
+  const returns = [
+    { id: 'n1', partId: 'p3', name: 'iPhone 14 螢幕（副廠 OLED）', qty: 1, cost: 1500, vendorId: 'v1', vendor: '', reason: '觸控失靈', status: 'wait', ticketId: '', ticketNo: '', by: '阿昭', createdAt: at(5), updatedAt: at(5) },
+    { id: 'n2', partId: 'p8', name: 'iPhone 13 電池', qty: 2, cost: 360, vendorId: 'v1', vendor: '', reason: '電量異常', status: 'wait', ticketId: '', ticketNo: '', by: '阿昭', createdAt: at(1), updatedAt: at(1) },
+    { id: 'n3', partId: 'p6', name: 'iPhone 11 電池', qty: 1, cost: 280, vendorId: 'v1', vendor: '', reason: '裝不上', status: 'swap', doneAt: at(8), ticketId: '', ticketNo: '', by: '阿昭', createdAt: at(14), updatedAt: at(8) }];
+  const moves = [];
+  const log = (partId, t, x) => moves.push({ id: 'm' + moves.length, partId, name: parts.find((y) => y.id === partId).name, by: '阿昭', at: t, updatedAt: t, ...x });
+  for (const b of purchases) for (const i of b.items) log(i.partId, b.at, { kind: 'in', delta: i.qty, cost: i.cost, vendor: vendors.find((v) => v.id === b.vendorId).name, purchaseId: b.id });
+  for (const t of tickets) for (const x of t.parts) log(x.id, t.createdAt + 36e5, { kind: 'use', delta: -x.qty, ticketId: t.id, ticketNo: t.no });
+  for (const x of sales) for (const i of x.items) log(i.partId, x.createdAt, { kind: 'sale', delta: -i.qty, saleId: x.id });
+  for (const r of returns) log(r.partId, r.createdAt, { kind: 'ng', delta: -r.qty, vendor: '示範電子零件行', reason: r.reason, returnId: r.id });
+  const Pay = (id, d, cat, amount, note) => ({ id, date: ymd(at(d)), cat, amount, note, by: '阿昭', createdAt: at(d), updatedAt: at(d) });
+  const expenses = [Pay('e1', 0, '餐飲', 180, '便當飲料'), Pay('e2', 2, '運費', 240, '寄件'), Pay('e3', 18, '房租', 18000, '12 月店租'), Pay('e4', 12, '水電', 2350, '電費')];
+  return { customers, parts, tickets, phones, vendors, purchases, sales, returns, moves, expenses, cards: [], staff: [{ id: 'staff@example.com', name: '小幫手' }], shop: { tel: '', line: '', ig: 'timetide_3c', addr: '', hours: '' } };
 }
 
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
@@ -72,7 +91,8 @@ const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } ca
 
 export function createBackend() {
   let db = read(KEY) || seed();
-  let mem = read(INTAKE_KEY);
+  let mem = read(INTAKE_KEY), links = [{ id: 'demo-g1', name: 'Yating Lin', email: 'yating@example.com', phone: '0900000105', status: 'wait', createdAt: Date.now() - 6e5 }];
+  const photos = {};
   if (!mem) {
     mem = [{ id: 'i1', name: '蔡小姐', phone: '0900000752', line: '', brand: 'iPhone', model: 'iPhone 14', issues: '螢幕破裂、背蓋破裂', desc: '從機車上掉下去', createdAt: Date.now() - 4 * 6e4 }];
     write(INTAKE_KEY, mem);
@@ -98,7 +118,11 @@ export function createBackend() {
     watchIntakes: (cb) => on('intakes', () => cb([...intakes()])),
     watchStaff: (cb) => on('staff', () => cb([...db.staff])),
     watchShop: (cb) => on('shop', () => cb({ ...db.shop })),
-    moves: async (id) => [...(db.moves[id] || [])].sort((a, b) => b.at - a.at),
+    watchLinks: (cb) => on('links', () => cb(links.filter((l) => l.status === 'wait'))),
+    photo: async (id) => photos[id] || '',
+    // 示範版不會把照片送出去，固定回這一張
+    readSlip: () => new Promise((ok) => setTimeout(() => ok({ vendor: '示範電子零件行', no: 'DM43518', date: ymd(Date.now()), total: 1450, items: [
+      { name: '三星 A55 5G 總成', spec: 'OLED 帶框 黑色', qty: 1, price: 1150 }, { name: '三星 S22 Ultra 開機音量側鍵', spec: '紅色', qty: 1, price: 50 }, { name: 'iPhone 13 電池', spec: null, qty: 1, price: 200 }, { name: '三星 T380 開機音量側鍵', spec: '黑色', qty: 1, price: 50 }] }), 1300)),
     newId: () => Math.random().toString(36).slice(2, 12),
     async commit(ops) {
       const touched = new Set();
@@ -113,8 +137,9 @@ export function createBackend() {
         return row;
       };
       for (const { op, path, data } of ops) {
-        const [col, id, sub, subId] = path;
-        if (sub === 'moves') { (db.moves[id] ||= []).push(apply({ id: subId }, data)); continue; }
+        const [col, id] = path;
+        if (col === 'photos') { photos[id] = data.img; continue; }
+        if (col === 'links') { links = op === 'delete' ? links.filter((l) => l.id !== id) : links.map((l) => (l.id === id ? apply({ ...l }, data) : l)); touched.add('links'); continue; }
         if (col === 'config') { db.shop = apply({}, data); touched.add('shop'); continue; }
         if (col === 'intakes') { mem = intakes().filter((x) => x.id !== id); write(INTAKE_KEY, mem); touched.add('intakes'); continue; }
         const list = db[col]; const i = list.findIndex((r) => r.id === id);
@@ -136,4 +161,23 @@ export function demoIntake(data) {
   const list = read(INTAKE_KEY) || [];
   list.push({ ...data, createdAt: Date.now() });
   write(INTAKE_KEY, list);
+}
+
+// 「我的紀錄」頁的示範：隨便按登入、隨便填電話，看到的都是示範客人陳志豪
+export function demoMember() {
+  let user = null, card = null, fire = () => {}, show = () => {};
+  const d = 864e5, t = Date.now();
+  const sample = { name: '陳志豪', phone: '0900000678', spent: 1970, rows: [
+    { k: 'fix', at: t - 36e5, title: 'iPhone 13 Pro', text: '螢幕破裂、觸控失靈', st: '維修中', open: true, amount: 6500, due: 5500, until: null },
+    { k: 'buy', at: t - 72e5, title: 'iPhone 13／14 滿版玻璃貼', text: '', st: '', open: false, amount: 390, until: null },
+    { k: 'buy', at: t - 23 * d, title: 'Type-C 快充線 1 米', text: '', st: '', open: false, amount: 290, until: null },
+    { k: 'fix', at: t - 24 * d, title: 'iPhone 13 Pro', text: '電池不耐用', st: '已取件', open: false, amount: 1290, until: t + 157 * d }] };
+  return {
+    onUser(cb) { fire = cb; setTimeout(() => cb(user), 0); return () => {}; },
+    async signIn() { user = { email: 'howard@example.com', displayName: '陳志豪' }; fire(user); },
+    async signOut() { user = null; card = null; fire(null); },
+    watch(col, cb) { if (col === 'cards') show = cb; setTimeout(() => cb(col === 'cards' ? card : null), 0); return () => {}; },
+    async ask(name, phone) { await new Promise((ok) => setTimeout(ok, 500)); card = { ...sample, name: name || sample.name, phone }; show(card); },
+    async carry() {},
+  };
 }

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>我的紀錄｜拾機手機現場快速維修</title>
+<meta name="description" content="用 Google 登入，看您在拾機的維修進度、購買紀錄、花費和保固。">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#17556B">
+<meta name="referrer" content="same-origin">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+@font-face { font-family: "B612"; font-weight: 400; font-display: swap; src: url(num-400.woff2) format("woff2"); unicode-range: U+0020-007E; }
+@font-face { font-family: "B612"; font-weight: 700; font-display: swap; src: url(num-700.woff2) format("woff2"); unicode-range: U+0020-007E; }
+:root { color-scheme: light; --mat: #17556B; --mat-d: #0E3E50; --ink: #15242D; --ink-2: #4A5D68; --rule: #C6D2D8; --paper: #fff; --amber: #F2AC1E; --amber-l: #FFEFC4; --grey-p: #E6ECEF; --green-p: #CBEACD; --blue-p: #D3E6F4; --red: #A8231B; --num: "B612", system-ui, sans-serif; }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; min-height: 100vh; padding: 0 12px calc(32px + env(safe-area-inset-bottom)); color: var(--ink); font: 400 17px/1.55 system-ui, -apple-system, "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", "Microsoft JhengHei UI", "Microsoft JhengHei", sans-serif; background-color: var(--mat); background-image: linear-gradient(rgba(255,255,255,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.07) 1px, transparent 1px); background-size: 32px 32px; overflow-wrap: anywhere; }
+h1, h2, p { margin: 0; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+.n { font-family: var(--num); font-variant-numeric: tabular-nums; }
+#app { max-width: 540px; margin: 0 auto; }
+header { display: flex; align-items: center; padding: 16px 4px 14px; color: #fff; }
+header img { width: 106px; height: auto; flex: none; margin-right: 14px; }
+header p { font-size: 20px; font-weight: 700; line-height: 1.35; }
+.top { position: relative; padding: 20px 18px; border-radius: 5px 5px 0 0; background: var(--amber); border-bottom: 2px dotted rgba(21,36,45,.5); }
+.top::before, .top::after { content: ""; position: absolute; bottom: -9px; width: 16px; height: 16px; border-radius: 50%; background: var(--mat); }
+.top::before { left: -8px; } .top::after { right: -8px; }
+.top.solo { border-radius: 5px; border-bottom: 0; } .top.solo::before, .top.solo::after { display: none; }
+.two { display: flex; align-items: flex-end; justify-content: space-between; }
+.two > :last-child { text-align: right; }
+.top h1 { font-size: 26px; line-height: 1.25; font-weight: 800; }
+.top .big { font: 700 44px/1 var(--num); white-space: nowrap; }
+.top small { font-size: 15px; }
+.paper { padding: 18px 18px 20px; border-radius: 0 0 5px 5px; background: var(--paper); }
+.paper p + p { margin-top: 10px; }
+label { display: block; margin: 16px 0 6px; font-weight: 600; }
+input { display: block; width: 100%; height: 54px; padding: 0 14px; border: 0; border-radius: 5px; background: var(--grey-p); }
+input.n { font-size: 21px; }
+input:focus { outline: 0; background: var(--amber-l); box-shadow: inset 0 -3px 0 var(--ink); }
+.btn { display: block; width: 100%; min-height: 54px; margin-top: 18px; padding: 8px 18px; border: 0; border-radius: 6px; background: var(--mat); color: #fff; font-size: 18px; font-weight: 700; text-align: center; text-decoration: none; line-height: 38px; }
+.btn:hover { background: var(--mat-d); }
+.btn:disabled { background: #8AA3AD; cursor: default; }
+.btn.white { background: #fff; color: var(--mat-d); }
+.btn.white:hover { background: var(--blue-p); }
+.link { padding: 8px 0; border: 0; background: none; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.hint { font-size: 15px; color: var(--ink-2); }
+.bad { margin-top: 12px; color: var(--red); font-weight: 600; }
+.tabs { display: flex; margin: 16px -12px 0; padding: 0 12px; overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tabs button { flex: none; min-height: 42px; margin-right: 8px; padding: 4px 14px; border: 0; border-radius: 6px; background: rgba(255,255,255,.16); color: #fff; font-weight: 600; }
+.tabs button[aria-pressed="true"] { background: #fff; color: var(--ink); }
+.sum { padding: 12px 4px 10px; color: #D5E5EB; font-size: 16px; } .sum b { color: #fff; }
+.slip { position: relative; display: grid; grid-template-columns: 84px minmax(0, 1fr); min-height: 84px; margin-bottom: 8px; border-radius: 4px; background: var(--paper); overflow: hidden; }
+.slip .stub { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 8px 4px; background: var(--grey-p); border-right: 2px dotted rgba(21,36,45,.38); text-align: center; line-height: 1.35; }
+.slip .stub b { font: 700 18px/1.3 var(--num); white-space: nowrap; } .slip .stub small { font-size: 14px; }
+.slip::before, .slip::after { content: ""; position: absolute; left: 77px; width: 12px; height: 12px; margin-top: -6px; border-radius: 50%; background: var(--mat); } .slip::before { top: 0; } .slip::after { top: 100%; }
+.slip[data-k="open"] .stub { background: var(--amber); } .slip[data-k="buy"] .stub, .slip[data-k="phone"] .stub { background: var(--green-p); } .slip[data-k="fix"] .stub { background: var(--blue-p); }
+.slip .in { padding: 11px 14px; min-width: 0; }
+.slip .l1 { display: flex; justify-content: space-between; align-items: baseline; } .slip .l1 strong { line-height: 1.4; } .slip .l1 b { flex: none; margin-left: 12px; font: 700 17px/1.3 var(--num); }
+.slip p { font-size: 15.5px; line-height: 1.5; color: var(--ink-2); }
+.slip .st { color: var(--ink); font-weight: 700; }
+.foot { padding: 10px 4px 0; color: #D5E5EB; font-size: 15px; } .foot .link { color: #fff; }
+.strip { margin: 0 -12px; padding: 8px 14px; background: var(--amber); font-size: 14px; font-weight: 600; text-align: center; }
+.wait { padding: 60px 0; color: #fff; text-align: center; }
+</style>
+</head>
+<body>
+<div id="app"><p class="wait">開啟中…</p></div>
+<script type="module" src="my.js?v=3"></script>
+</body>
+</html>

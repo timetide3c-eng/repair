@@ -2,8 +2,8 @@
 //
 // 省流量的做法：每台裝置會把看過的資料存一份在自己身上，下次打開只跟資料庫要
 // 「上次之後有變動的」。這樣資料累積到幾千筆，還是在免費額度內，搜尋也不用等網路。
-import { FIREBASE } from './config.js?v=2';
-import * as fb from './lib-firebase.js?v=2';
+import { FIREBASE, RECAPTCHA_KEY, AI_MODELS } from './config.js?v=3';
+import * as fb from './lib-firebase.js?v=3';
 
 // ── 存在這台裝置上的快取（IndexedDB） ─────────────────────────────
 const local = (() => {
@@ -50,7 +50,7 @@ const encode = (data) => {
   return out;
 };
 
-const TRACKED = new Set(['tickets', 'parts', 'phones', 'customers']);
+const TRACKED = new Set(['tickets', 'parts', 'phones', 'customers', 'vendors', 'purchases', 'returns', 'moves', 'expenses', 'sales']);
 const OVERLAP = 2 * 60 * 1000;
 
 export function createBackend() {
@@ -64,6 +64,7 @@ export function createBackend() {
     localCache: fb.persistentLocalCache({ tabManager: fb.persistentMultipleTabManager() }),
   });
   const stops = new Set();
+  let appCheck;
   const keep = (stop) => { stops.add(stop); return () => { stops.delete(stop); stop(); }; };
 
   return {
@@ -112,12 +113,14 @@ export function createBackend() {
       throw new Error('offline');
     },
 
-    // 盯著一整個資料表；onData 每次都拿到完整清單
-    watchAll(name, onData, onError) {
+    // 盯著一整個資料表；onData 每次都拿到完整清單。days：只要最近幾天的（進銷存紀錄會越積越多）
+    watchAll(name, onData, onError, { days } = {}) {
       const col = fb.collection(db, name);
       const key = `${auth.currentUser.uid}:${name}`;
       const rows = new Map();   // 畫面看到的（含還沒上傳的修改）
       const solid = new Map();  // 資料庫確認過的，存到這台裝置的是這份
+      const floor = days ? Date.now() - days * 864e5 : 0;
+      const whole = floor ? fb.query(col, fb.where('updatedAt', '>', fb.Timestamp.fromMillis(floor))) : col;
       let since = 0, checked = false, dead = false, saving, stop = () => {};
 
       const emit = () => onData([...rows.values()].filter((r) => !r.deleted));
@@ -130,7 +133,7 @@ export function createBackend() {
       const listen = (full) => {
         stop();
         let waitingFull = full;
-        const q = full ? col : fb.query(col, fb.where('updatedAt', '>', fb.Timestamp.fromMillis(since - OVERLAP)));
+        const q = full ? whole : fb.query(col, fb.where('updatedAt', '>', fb.Timestamp.fromMillis(since - OVERLAP)));
         stop = fb.onSnapshot(q, { includeMetadataChanges: true }, (snap) => {
           const put = (d) => {
             const row = plain(d.id, d.data({ serverTimestamps: 'estimate' }));
@@ -156,7 +159,7 @@ export function createBackend() {
         if (checked) return;
         checked = true;
         try {
-          const server = (await fb.getCountFromServer(col)).data().count;
+          const server = (await fb.getCountFromServer(whole)).data().count;
           if (!dead && server !== solid.size) listen(true);
         } catch {}
       };
@@ -165,7 +168,7 @@ export function createBackend() {
         if (dead) return;
         if (saved?.since && saved.rows?.length) {
           since = saved.since;
-          for (const r of saved.rows) { rows.set(r.id, r); solid.set(r.id, r); }
+          for (const r of saved.rows) if (r.updatedAt > floor) { rows.set(r.id, r); solid.set(r.id, r); }
           emit();
           listen(false);
         } else {
@@ -181,6 +184,11 @@ export function createBackend() {
       const q = fb.query(fb.collection(db, 'intakes'), fb.orderBy('createdAt'), fb.limit(50));
       return keep(fb.onSnapshot(q, (s) => onData(s.docs.map((d) => plain(d.id, d.data({ serverTimestamps: 'estimate' })))), onError));
     },
+    // 客人申請連結帳號，還沒確認的
+    watchLinks(onData, onError) {
+      const q = fb.query(fb.collection(db, 'links'), fb.where('status', '==', 'wait'), fb.limit(50));
+      return keep(fb.onSnapshot(q, (s) => onData(s.docs.map((d) => plain(d.id, d.data({ serverTimestamps: 'estimate' })))), onError));
+    },
     watchStaff(onData, onError) {
       return keep(fb.onSnapshot(fb.collection(db, 'staff'), (s) => onData(s.docs.map((d) => plain(d.id, d.data()))), onError));
     },
@@ -188,9 +196,37 @@ export function createBackend() {
       return keep(fb.onSnapshot(fb.doc(db, 'config', 'shop'), (s) => onData(s.data() || {}), onError));
     },
 
-    async moves(partId) {
-      const q = fb.query(fb.collection(db, 'parts', partId, 'moves'), fb.orderBy('at', 'desc'), fb.limit(40));
-      return (await fb.getDocs(q)).docs.map((d) => plain(d.id, d.data({ serverTimestamps: 'estimate' })));
+    // 進貨單照片，點開才讀
+    async photo(id) {
+      const s = await fb.getDoc(fb.doc(db, 'photos', id));
+      return s.exists() ? s.data().img : '';
+    },
+
+    // 讀進貨單照片。只有按「拍照進貨」時才會呼叫，把那一張照片送給 Google Gemini
+    async readSlip(dataUrl) {
+      if (!RECAPTCHA_KEY) throw Object.assign(new Error('off'), { code: 'ai/off' });
+      appCheck ||= fb.initializeAppCheck(app, { provider: new fb.ReCaptchaEnterpriseProvider(RECAPTCHA_KEY), isTokenAutoRefreshEnabled: false });
+      const { Schema } = fb;
+      const text = (description) => Schema.string({ nullable: true, description });
+      const num = (description) => Schema.number({ nullable: true, description });
+      const responseSchema = Schema.object({ properties: {
+        vendor: text('開這張單的廠商名稱，通常印在最上面。不是客戶、不是收件人'),
+        no: text('單號'),
+        date: text('開單日期，格式 YYYY-MM-DD，民國年要換成西元年'),
+        total: num('整張單的總金額'),
+        items: Schema.array({ items: Schema.object({ properties: { name: Schema.string({ description: '品名，照單子上的字' }), spec: text('規格、顏色、等級'), qty: num('數量'), price: num('單價') } }) }),
+      } });
+      const prompt = '這是台灣手機零件廠商開的銷售單或出貨單照片，可能是橫的、有皺摺、被手指擋到一部分。請把內容讀出來。每一列商品一筆，跨行的品名要接回同一筆。看不清楚或被擋住的欄位填 null，不要猜。如果單價被擋住但看得到金額和數量，用金額除以數量。不要輸出客戶的姓名、電話、地址。';
+      const ai = fb.getAI(app, { backend: new fb.GoogleAIBackend() });
+      let last;
+      for (const model of AI_MODELS) {
+        try {
+          const m = fb.getGenerativeModel(ai, { model, generationConfig: { responseMimeType: 'application/json', responseSchema, temperature: 0 } });
+          const res = await m.generateContent([{ inlineData: { mimeType: 'image/jpeg', data: dataUrl.split(',')[1] } }, { text: prompt }]);
+          return JSON.parse(res.response.text());
+        } catch (e) { last = e; console.warn(model, e); }
+      }
+      throw last;
     },
 
     newId: () => fb.doc(fb.collection(db, 'tickets')).id,

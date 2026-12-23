@@ -2,8 +2,9 @@ rules_version = '2';
 
 // 拾機維修系統的資料庫規則
 //   老闆：讀寫全部，並且可以新增員工
-//   員工：讀寫全部，但不能新增員工
+//   員工：讀寫全部，但看不到雜支，也不能新增員工
 //   客人（沒登入）：只能「送出」一張維修單，看不到、改不了任何資料
+//   客人（登入 Google）：可以申請連結自己的電話；店家確認後，只看得到自己那一張紀錄
 // 這份放在公開的 GitHub，所以老闆的信箱用 OWNER_EMAIL 代替；
 // 真正生效的版本在 Firebase 控制台 → Firestore → 規則。
 
@@ -30,8 +31,14 @@ service cloud.firestore {
     function text(d, key, max) {
       return d[key] is string && d[key].size() <= max;
     }
+    // 有登入的客人送單時，會附上自己的帳號；不能冒用別人的
+    function honestAccount(d) {
+      return (!('uid' in d) && !('email' in d))
+        || (verified() && d.uid == request.auth.uid && d.email == request.auth.token.email);
+    }
     function validIntake(d) {
-      return d.keys().hasOnly(['name', 'phone', 'line', 'brand', 'model', 'issues', 'desc', 'createdAt'])
+      return d.keys().hasOnly(['name', 'phone', 'line', 'brand', 'model', 'issues', 'desc', 'createdAt', 'uid', 'email'])
+        && honestAccount(d)
         && d.keys().hasAll(['name', 'phone', 'line', 'brand', 'model', 'issues', 'desc', 'createdAt'])
         && text(d, 'name', 30) && d.name.size() > 0
         && text(d, 'phone', 10) && d.phone.matches('^0[0-9]{8,9}$')
@@ -43,18 +50,48 @@ service cloud.firestore {
         && d.createdAt == request.time;
     }
 
+    function validLink(d) {
+      return d.keys().hasOnly(['name', 'phone', 'email', 'status', 'createdAt'])
+        && d.keys().hasAll(['name', 'phone', 'email', 'status', 'createdAt'])
+        && text(d, 'name', 40)
+        && text(d, 'phone', 10) && d.phone.matches('^0[0-9]{8,9}$')
+        && d.email == request.auth.token.email
+        && d.status == 'wait'
+        && d.createdAt == request.time;
+    }
+
     match /intakes/{id} {
       allow create: if validIntake(request.resource.data);
       allow read, update, delete: if isStaff();
     }
 
+    // 客人申請「把我的 Google 帳號連到這支電話」，店家確認才算數
+    match /links/{uid} {
+      allow create, update: if verified() && request.auth.uid == uid && validLink(request.resource.data);
+      allow get: if verified() && request.auth.uid == uid;
+      allow read, write: if isStaff();
+    }
+    // 客人看得到的那一張紀錄，內容由後台整理好放進去，只有本人讀得到
+    match /cards/{uid} {
+      allow get: if verified() && request.auth.uid == uid;
+      allow read, write: if isStaff();
+    }
+
     match /tickets/{id}   { allow read, write: if isStaff(); }
+    match /sales/{id}     { allow read, write: if isStaff(); }
     match /customers/{id} { allow read, write: if isStaff(); }
     match /phones/{id}    { allow read, write: if isStaff(); }
-    match /parts/{id} {
-      allow read, write: if isStaff();
-      match /moves/{moveId} { allow read, create: if isStaff(); }
-    }
+    match /parts/{id}     { allow read, write: if isStaff(); }
+    match /vendors/{id}   { allow read, write: if isStaff(); }
+    match /purchases/{id} { allow read, write: if isStaff(); }
+    match /photos/{id}    { allow read, write: if isStaff(); }
+    match /returns/{id}   { allow read, write: if isStaff(); }
+
+    // 進銷存紀錄只能新增，不能改、不能刪
+    match /moves/{id}     { allow read, create: if isStaff(); }
+
+    // 雜支（房租、薪水）只有老闆看得到
+    match /expenses/{id}  { allow read, write: if isOwner(); }
 
     // 店家電話、地址：客人頁要顯示，所以可以公開讀；只有店裡的人能改
     match /config/shop {
