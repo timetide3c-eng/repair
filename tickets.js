@@ -1,7 +1,8 @@
 // tickets.js：維修單清單、開單、內頁
-import { Auto, BRANDS, BackBar, Chips, FLOW, Head, ISSUES, MODELS, Missing, Modal, ModelInput, NumberDialog, OPEN, Pane, Row, S, SHOP_NAME, STATUS, Slip, WARRANTY, Who, ago, ask, back, backend, cleanPhone, customerOf, customerOps, cx, daysAgo, device, digits, dueOf, findByPhone, go, html, imeiLooksWrong, inc, money, moveOp, myName, nextNo, norm, now, okPhone, partMove, partsCost, put, replace, returnPartOps, save, searchTickets, set, showDate, showPhone, showTime, tail, takePartOps, toNum, toast, up, useMemo, useRef, useState, warrantyText } from './core.js?v=4';
-import { NgDialog } from './ng.js?v=4';
-import { linkOps, refuseOps, toConfirm } from './cards.js?v=4';
+import { Auto, BRANDS, BackBar, Chips, FLOW, Head, ISSUES, MODELS, Missing, Modal, ModelInput, NumberDialog, OPEN, Pane, Row, S, SHOP_NAME, STATUS, Slip, WARRANTY, Who, ago, ask, back, backend, cleanPhone, customerOf, customerOps, cx, daysAgo, device, digits, dueOf, findByPhone, go, html, imeiLooksWrong, inc, money, moveOp, myName, nextNo, norm, now, okPhone, partMove, partsCost, put, replace, returnPartOps, save, searchTickets, set, showDate, showPhone, showTime, tail, takePartOps, toNum, toast, up, useMemo, useRef, useState, warrantyText } from './core.js?v=5';
+import { ScanButton } from './camera.js?v=5';
+import { NgDialog } from './ng.js?v=5';
+import { linkOps, refuseOps, toConfirm } from './cards.js?v=5';
 
 // ═════════ 維修單 ═════════
 
@@ -180,7 +181,7 @@ export function Ticket({ t }) {
         <${Row} label="型號"><${Auto} value=${t.model} maxlength="40" list=${MODELS[t.brand] ? 'models-' + t.brand : null} placeholder="型號" onSave=${(model) => edit({ model })} /></${Row}>
         <${Row} label="品牌"><select value=${t.brand} onChange=${(e) => edit({ brand: e.target.value })}>${[...new Set([t.brand, ...BRANDS])].filter(Boolean).map((b) => html`<option key=${b}>${b}</option>`)}</select></${Row}>
         <${Row} label="顏色"><${Auto} value=${t.color} maxlength="20" placeholder="選填" onSave=${(color) => edit({ color })} /></${Row}>
-        <${Row} label="IMEI" bad=${true} hint=${imeiLooksWrong(t.imei) ? '檢查碼對不起來，可能打錯一碼' : ''}><${Auto} class="n" value=${t.imei} maxlength="24" inputmode="numeric" placeholder="撥 *#06# 可以查" onSave=${(imei) => edit({ imei })} /></${Row}></div>
+        <${Row} group label="IMEI" bad=${true} hint=${imeiLooksWrong(t.imei) ? '檢查碼對不起來，可能打錯一碼' : ''}><span class="withbtn"><${Auto} class="n" aria-label="IMEI" value=${t.imei} maxlength="24" inputmode="numeric" placeholder="撥 *#06# 可以查" onSave=${(imei) => edit({ imei })} /><${ScanButton} onCode=${(imei) => edit({ imei })} /></span></${Row}></div>
 
       <div class="sec"><h3>進度紀錄</h3><ul class="log">${[...(t.log || [])].sort((a, b) => b.t - a.t).map((l, i) => html`<li key=${i}><span class="n">${showTime(l.t)}</span><span>${STATUS[l.s]?.name || l.s}<span class="muted">　${l.by}</span></span></li>`)}</ul></div>
     </div>

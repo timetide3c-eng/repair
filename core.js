@@ -1,11 +1,12 @@
 // core.js：後台各頁共用的工具、資料狀態、動作和小元件。
-import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=4';
-import { SHOP_NAME, BRANDS, ISSUES, MODELS, FIREBASE } from './config.js?v=4';
+import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=5';
+import { SHOP_NAME, BRANDS, ISSUES, MODELS, FIREBASE } from './config.js?v=5';
 export { html, render, useState, useEffect, useMemo, useRef, SHOP_NAME, BRANDS, ISSUES, MODELS, FIREBASE };
 
 export const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO;
 export const READY = DEMO || !!FIREBASE.projectId;
-export const FORM_URL = new URL('./', location.href.split(/[?#]/)[0]).href;
+export const HOME_URL = new URL('./', location.href.split(/[?#]/)[0]).href;
+export const FORM_URL = HOME_URL + 'form.html';
 
 // ═════════ 小工具 ═════════
 

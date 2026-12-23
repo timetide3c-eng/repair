@@ -1,5 +1,6 @@
 // phones.js：手機庫存
-import { Auto, BRANDS, BackBar, Chips, Head, KINDS, MODELS, Missing, Modal, ModelInput, Pane, Row, S, STORAGE, Slip, WARRANTY, Who, ask, backend, customerOf, customerOps, cx, daysAgo, device, digits, go, html, imeiLooksWrong, money, norm, now, okPhone, put, replace, save, showDate, showPhone, toNum, up, useState, warrantyText, ymd } from './core.js?v=4';
+import { Auto, BRANDS, BackBar, Chips, Head, KINDS, MODELS, Missing, Modal, ModelInput, Pane, Row, S, STORAGE, Slip, WARRANTY, Who, ask, backend, customerOf, customerOps, cx, daysAgo, device, digits, go, html, imeiLooksWrong, money, norm, now, okPhone, put, replace, save, showDate, showPhone, toNum, toast, up, useState, warrantyText, ymd } from './core.js?v=5';
+import { ScanButton } from './camera.js?v=5';
 
 // ═════════ 手機庫存 ═════════
 
@@ -33,14 +34,15 @@ export function Phones({ id, q }) {
   </${Pane}>`;
 }
 
+const twin = (imei, id) => imei && S.phones.find((x) => x.imei === imei && x.id !== id && x.status !== 'sold');
 export function NewPhone({ like }) {
   const [f, setF] = useState({ brand: like?.brand || 'iPhone', model: like?.model || '', storage: like?.storage || '', color: like?.color || '', kind: like?.kind || '二手', battery: '', imei: '', cost: String(like?.cost ?? ''), price: String(like?.price ?? ''), source: like?.source || '', note: '', inAt: ymd() });
   const [err, setErr] = useState('');
-  const change = (patch) => { setErr(''); setF({ ...f, ...patch }); };
+  const change = (patch) => { setErr(''); setF((o) => ({ ...o, ...patch })); };
   const submit = () => {
     if (!f.model.trim()) return setErr('要有型號');
     const imei = digits(f.imei).length >= 14 ? digits(f.imei) : f.imei.trim();
-    const dup = imei && S.phones.find((h) => h.imei === imei && h.status !== 'sold');
+    const dup = twin(imei);
     if (dup) return setErr(`這個 IMEI 已經在庫存裡了（${phoneName(dup)}）`);
     const id = backend.newId();
     save([put('phones', id, { ...f, model: f.model.trim(), color: f.color.trim(), source: f.source.trim(), note: f.note.trim(), imei, battery: f.battery === '' ? null : Math.min(100, +f.battery), cost: toNum(f.cost), price: toNum(f.price), status: 'stock', createdAt: now() })], '手機已加入庫存');
@@ -54,7 +56,7 @@ export function NewPhone({ like }) {
       <${Row} label="顏色"><input maxlength="20" value=${f.color} onInput=${(e) => change({ color: e.target.value })} /></${Row}>
       <${Row} group label="機況"><${Chips} options=${KINDS} value=${f.kind} onPick=${(kind) => change({ kind })} /></${Row}>
       <${Row} label="電池健康度"><input class="n" inputmode="numeric" placeholder="例：88" value=${f.battery} onInput=${(e) => change({ battery: digits(e.target.value).slice(0, 3) })} /></${Row}>
-      <${Row} label="IMEI" bad=${true} hint=${imeiLooksWrong(f.imei) ? '檢查碼對不起來，可能打錯一碼' : ''}><input class="n" inputmode="numeric" maxlength="24" placeholder="撥 *#06# 可以查" value=${f.imei} onInput=${(e) => change({ imei: e.target.value })} /></${Row}>
+      <${Row} group label="IMEI" bad=${true} hint=${imeiLooksWrong(f.imei) ? '檢查碼對不起來，可能打錯一碼' : ''}><span class="withbtn"><input class="n" aria-label="IMEI" inputmode="numeric" maxlength="24" placeholder="撥 *#06# 可以查" value=${f.imei} onInput=${(e) => change({ imei: e.target.value })} /><${ScanButton} onCode=${(imei) => { change({ imei }); const dup = twin(imei); if (dup) setErr(`這個 IMEI 已經在庫存裡了（${phoneName(dup)}）`); }} /></span></${Row}>
       <${Row} label="進價"><input class="n" inputmode="numeric" value=${f.cost} onInput=${(e) => change({ cost: digits(e.target.value) })} /></${Row}>
       <${Row} label="標價"><input class="n" inputmode="numeric" value=${f.price} onInput=${(e) => change({ price: digits(e.target.value) })} /></${Row}>
       <${Row} label="進貨日"><input type="date" value=${f.inAt} onInput=${(e) => change({ inAt: e.target.value })} /></${Row}>
@@ -91,7 +93,7 @@ export function Phone({ h }) {
         <${Row} label="顏色"><${Auto} value=${h.color} maxlength="20" onSave=${(color) => edit({ color })} /></${Row}>
         <${Row} label="機況"><select value=${h.kind} onChange=${(e) => edit({ kind: e.target.value })}>${[...new Set([h.kind || '二手', ...KINDS])].map((x) => html`<option key=${x}>${x}</option>`)}</select></${Row}>
         <${Row} label="電池健康度"><${Auto} number value=${h.battery} placeholder="例：88" onSave=${(battery) => edit({ battery: battery == null ? null : Math.min(100, battery) })} /></${Row}>
-        <${Row} label="IMEI" bad=${true} hint=${imeiLooksWrong(h.imei) ? '檢查碼對不起來，可能打錯一碼' : ''}><${Auto} class="n" value=${h.imei} maxlength="24" inputmode="numeric" placeholder="撥 *#06# 可以查" onSave=${(imei) => edit({ imei })} /></${Row}>
+        <${Row} group label="IMEI" bad=${true} hint=${imeiLooksWrong(h.imei) ? '檢查碼對不起來，可能打錯一碼' : ''}><span class="withbtn"><${Auto} class="n" aria-label="IMEI" value=${h.imei} maxlength="24" inputmode="numeric" placeholder="撥 *#06# 可以查" onSave=${(imei) => edit({ imei })} /><${ScanButton} onCode=${(imei) => { const dup = twin(imei, h.id); if (dup) toast(`這個 IMEI 已經在庫存裡了（${phoneName(dup)}），沒有存`, { bad: true }); else edit({ imei }, `IMEI 已填入 ${imei}`); }} /></span></${Row}>
         <${Row} label="進價"><${Auto} number value=${h.cost} onSave=${(cost) => edit({ cost })} /></${Row}>
         <${Row} label="標價"><${Auto} number value=${h.price} onSave=${(price) => edit({ price })} /></${Row}>
         <${Row} label="進貨日"><input type="date" value=${h.inAt || ''} onChange=${(e) => edit({ inAt: e.target.value })} /></${Row}>

@@ -1,5 +1,6 @@
 // purchases.js：拍照進貨、進貨單、廠商
-import { Auto, BackBar, Chips, Head, Missing, Pane, Row, S, Slip, ask, backend, cx, digits, findVendor, go, guessCat, html, inc, matchPart, money, myName, norm, now, partMove, push, put, replace, save, set, showDate, toNum, up, useEffect, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=4';
+import { Auto, BackBar, Chips, Head, Missing, Pane, Row, S, Slip, ask, backend, cx, digits, findVendor, go, guessCat, html, inc, matchPart, money, myName, norm, now, partMove, push, put, replace, save, set, showDate, toNum, up, useEffect, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=5';
+import { Lens } from './camera.js?v=5';
 
 // 進貨單 → 一次完成：廠商建檔、料件建檔或加庫存、更新進價、寫進出紀錄、存照片
 export function purchaseOps(f) {
@@ -46,8 +47,9 @@ async function shrink(file, side, quality) {
   } finally { URL.revokeObjectURL(url); }
 }
 export function SnapButton({ label = '拍照進貨' }) {
-  const pick = (e) => { const file = e.target.files[0]; e.target.value = ''; if (file) { snapped = file; if (S.route.tab === 'i' && S.route.id === 'new') replace('i/new?s=' + Date.now()); else go('i/new?s=' + Date.now()); } };
-  return html`<label class="btn snap"><input type="file" accept="image/*" onChange=${pick} /><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5h4l1.5-2.5h7L17 7.5h4V19H3z"/><circle cx="12" cy="13" r="3.5"/></svg>${label}</label>`;
+  const [on, setOn] = useState(false);
+  const take = (file) => { setOn(false); snapped = file; const to = 'i/new?s=' + Date.now(); if (S.route.tab === 'i' && S.route.id === 'new') replace(to); else go(to); };
+  return html`<button type="button" class="btn snapbtn" onClick=${() => setOn(true)}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5h4l1.5-2.5h7L17 7.5h4V19H3z"/><circle cx="12" cy="13" r="3.5"/></svg>${label}</button>${on && html`<${Lens} title="拍進貨單" hint="整張單放進畫面，字看得清楚就按下去" onFile=${take} onClose=${() => setOn(false)} />`}`;
 }
 
 export function Purchases({ id }) {

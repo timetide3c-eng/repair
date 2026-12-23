@@ -1,7 +1,7 @@
 // report.js：財務報表（日報、週報、月報）和雜支。只有老闆的帳號會載入雜支、看得到這一頁。
-import { Chips, Head, Modal, OPEN, Row, S, backend, csv, customerOf, cx, device, digits, dueOf, html, midnight, money, myName, now, partsCost, put, save, showDate, showTime, toNum, up, useMemo, useState, vendorName, ymd } from './core.js?v=4';
-import { saleName } from './sales.js?v=4';
-import { phoneName } from './phones.js?v=4';
+import { Chips, Head, Modal, OPEN, Row, S, backend, csv, customerOf, cx, device, digits, dueOf, html, midnight, money, myName, now, partsCost, put, save, showDate, showTime, toNum, up, useMemo, useState, vendorName, ymd } from './core.js?v=5';
+import { saleName } from './sales.js?v=5';
+import { phoneName } from './phones.js?v=5';
 
 const at = (y, m, d) => new Date(y, m, d).getTime();
 export function periodOf(kind, day) {

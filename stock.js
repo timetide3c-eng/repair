@@ -1,7 +1,7 @@
 // stock.js：料件庫存
-import { Auto, BackBar, Chips, Head, Missing, Modal, NumberDialog, PART_CATS, Pane, Row, S, Slip, ask, backend, digits, go, guessCat, html, money, norm, now, partMove, put, replace, save, showTime, toNum, toast, up, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=4';
-import { SnapButton, purchaseOps } from './purchases.js?v=4';
-import { MoveText, NgDialog } from './ng.js?v=4';
+import { Auto, BackBar, Chips, Head, Missing, Modal, NumberDialog, PART_CATS, Pane, Row, S, Slip, ask, backend, digits, go, guessCat, html, money, norm, now, partMove, put, replace, save, showTime, toNum, toast, up, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=5';
+import { SnapButton, purchaseOps } from './purchases.js?v=5';
+import { MoveText, NgDialog } from './ng.js?v=5';
 
 // ═════════ 料件庫存 ═════════
 

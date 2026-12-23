@@ -1,9 +1,9 @@
 // customers.js：客戶與紀錄
-import { Auto, BackBar, FORM_URL, Head, Missing, OPEN, Pane, Row, S, SHOP_NAME, STATUS, Slip, ask, cleanPhone, cx, device, findByPhone, go, html, money, norm, okPhone, save, showDate, showPhone, tail, toast, up, useMemo, useState, warrantyText } from './core.js?v=4';
-import { copy } from './tickets.js?v=4';
-import { saleName } from './sales.js?v=4';
-import { phoneName } from './phones.js?v=4';
-import { unlinkOps } from './cards.js?v=4';
+import { Auto, BackBar, HOME_URL, Head, Missing, OPEN, Pane, Row, S, SHOP_NAME, STATUS, Slip, ask, cleanPhone, cx, device, findByPhone, go, html, money, norm, okPhone, save, showDate, showPhone, tail, toast, up, useMemo, useState, warrantyText } from './core.js?v=5';
+import { copy } from './tickets.js?v=5';
+import { saleName } from './sales.js?v=5';
+import { phoneName } from './phones.js?v=5';
+import { unlinkOps } from './cards.js?v=5';
 
 // ═════════ 客戶與維修紀錄 ═════════
 
@@ -61,7 +61,7 @@ export function Customer({ c }) {
         <${Row} label="LINE"><${Auto} value=${c.line} maxlength="40" placeholder="選填" onSave=${(line) => edit({ line })} /></${Row}>
         <${Row} label="備註"><${Auto} area value=${c.note} maxlength="500" placeholder="例：習慣用 LINE 聯絡" onSave=${(note) => edit({ note })} /></${Row}>
         <${Row} group label="登入帳號">${(c.accounts || []).map((a) => html`<div class="who-row flat" key=${a.uid}><p>${a.email}${!a.ok && html`<small class="muted">　還沒確認是本人</small>`}</p><button class="plain" onClick=${async () => { if (await ask({ title: '解除連結？', body: `${a.email} 會看不到這位客人的紀錄。`, ok: '解除', red: true })) save(unlinkOps(c, a.uid), '已解除連結'); }}>解除</button></div>`)}${!(c.accounts || []).length && html`<p class="static muted">還沒連結。<button class="plain" style="padding:0" onClick=${() => copy(`${c.name || ''}您好，用 Google 登入就能看您在${SHOP_NAME}的維修和購買紀錄：
-${FORM_URL}my.html?openExternalBrowser=1`, '邀請文字已複製，貼到 LINE 就可以')}>複製邀請文字</button></p>`}</${Row}></div>
+${HOME_URL}my.html?openExternalBrowser=1`, '邀請文字已複製，貼到 LINE 就可以')}>複製邀請文字</button></p>`}</${Row}></div>
     </div>
     <h2 class="group">維修與購買紀錄<span class="n">${past.length}</span></h2>
     ${spent > 0 && html`<p class="sum" style="margin-top:0">累計消費 <b>${money(spent)}</b></p>`}

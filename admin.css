@@ -389,3 +389,36 @@ h3 + .entry { border-top: 0; }
   .item-num input { width: 66px; }
   .item-num .x { width: 34px; }
 }
+
+/* ── 鏡頭 ── */
+.withbtn { display: flex; align-items: center; gap: 8px; }
+.withbtn input { flex: 1; min-width: 0; }
+.withbtn input { font-size: 17px; }
+.withbtn .scan { flex: none; width: 50px; padding: 0; display: grid; place-items: center; }
+.strip button { margin-left: 12px; padding: 4px 14px; border: 0; border-radius: 4px; background: var(--ink); color: #fff; font-weight: 700; }
+.link { padding: 6px 0 12px; font-size: 18px; overflow-wrap: anywhere; }
+dialog.lens { width: 100%; height: 100dvh; max-height: 100dvh; margin: 0; border-radius: 0; background: #0B1D25; color: #fff; }
+dialog.lens[open] { display: flex; flex-direction: column; }
+.lens > header { display: flex; align-items: center; justify-content: space-between; padding: calc(8px + env(safe-area-inset-top)) 6px 8px 18px; }
+.lens h2 { font-size: 19px; }
+.lens .x { width: 48px; height: 48px; border: 0; background: none; color: #fff; font-size: 20px; }
+.lens .view { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #000; }
+.lens video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.lens .wait { position: absolute; inset: 0; display: grid; place-content: center; padding: 20px; text-align: center; color: #D5E5EB; }
+/* 四個角像高溫膠帶貼著，中間那一條就是要對準的地方 */
+.lens .band { position: absolute; left: 6%; right: 6%; top: 34%; height: 32%; border-radius: 4px; box-shadow: 0 0 0 200vmax rgba(9, 27, 35, .55); background: linear-gradient(var(--amber), var(--amber)) 0 0 / 34px 5px, linear-gradient(var(--amber), var(--amber)) 0 0 / 5px 34px, linear-gradient(var(--amber), var(--amber)) 100% 0 / 34px 5px, linear-gradient(var(--amber), var(--amber)) 100% 0 / 5px 34px, linear-gradient(var(--amber), var(--amber)) 0 100% / 34px 5px, linear-gradient(var(--amber), var(--amber)) 0 100% / 5px 34px, linear-gradient(var(--amber), var(--amber)) 100% 100% / 34px 5px, linear-gradient(var(--amber), var(--amber)) 100% 100% / 5px 34px; background-repeat: no-repeat; }
+.lens .say { min-height: 62px; padding: 10px 18px 4px; font-size: 16px; line-height: 1.5; text-align: center; }
+.lens .tools { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 6px 18px calc(18px + env(safe-area-inset-bottom)); }
+.lens .tools > .snap { justify-self: start; }
+.lens .side { grid-column: 3; justify-self: end; display: flex; gap: 8px; }
+.lens .btn.line { color: #fff; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .55); }
+.lens .btn.line[aria-pressed="true"] { background: var(--amber); color: var(--ink); box-shadow: none; }
+.lens .shutter { width: 74px; height: 74px; border: 5px solid #0B1D25; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px #fff; cursor: pointer; }
+.lens .shutter:active { background: var(--amber); }
+.lens .shutter:disabled { opacity: .4; }
+.lens .off { display: flex; flex-direction: column; gap: 12px; margin: auto 0; padding: 0 22px 60px; }
+.lens .off p { font-size: 18px; line-height: 1.6; }
+.lens .off small { display: block; margin-top: 6px; font-size: 16px; color: #B9D0DA; }
+@media (min-width: 960px) {
+  dialog.lens { width: 680px; height: 640px; max-height: 92dvh; margin: auto; border-radius: 8px; }
+}

@@ -1,7 +1,7 @@
 // my.js：客人用 Google 登入，看自己的維修和購買紀錄。
 // 只讀得到 cards/{自己的帳號} 這一份，內容由後台整理，安全規則擋掉其他所有資料。
-import { html, render, useState, useEffect } from './lib-ui.js?v=4';
-import { FIREBASE } from './config.js?v=4';
+import { html, render, useState, useEffect } from './lib-ui.js?v=5';
+import { FIREBASE } from './config.js?v=5';
 
 const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO;
 const UA = navigator.userAgent;
@@ -15,8 +15,8 @@ const cleanPhone = (s) => { const d = String(s).normalize('NFKC').replace(/\D/g,
 const showPhone = (p) => (/^09\d{8}$/.test(p || '') ? `${p.slice(0, 4)}-${p.slice(4, 7)}-${p.slice(7)}` : p || '');
 
 async function connect() {
-  if (DEMO) return (await import('./demo.js?v=4')).demoMember();
-  const fb = await import('./lib-firebase.js?v=4');
+  if (DEMO) return (await import('./demo.js?v=5')).demoMember();
+  const fb = await import('./lib-firebase.js?v=5');
   const app = fb.initializeApp(FIREBASE);
   const auth = fb.initializeAuth(app, { persistence: [fb.indexedDBLocalPersistence, fb.browserLocalPersistence], popupRedirectResolver: fb.browserPopupRedirectResolver });
   const db = fb.initializeFirestore(app, {});
@@ -32,7 +32,7 @@ async function connect() {
   };
 }
 
-const Frame = ({ children }) => html`${DEMO && html`<p class="strip">示範版，都是假資料</p>`}<header><img src="logo.svg" alt="拾機" width="106" height="60" /><p>拾機手機<br />現場快速維修</p></header><main>${children}</main>`;
+const Frame = ({ children }) => html`${DEMO && html`<p class="strip">示範版，都是假資料</p>`}<header><a href=${DEMO ? './?demo' : './'} aria-label="回首頁"><img src="logo.svg" alt="拾機" width="106" height="60" /></a><p>拾機手機<br />現場快速維修</p></header><main>${children}</main>`;
 
 function App({ me }) {
   const [user, setUser] = useState(undefined), [card, setCard] = useState(undefined), [link, setLink] = useState(undefined), [err, setErr] = useState(''), [change, setChange] = useState(false), [busy, setBusy] = useState(false);
@@ -83,13 +83,13 @@ function Card({ card, me }) {
   const kinds = Object.keys(KIND).filter((k) => card.rows.some((r) => !r.open && r.k === k));
   const until = (t) => { if (!t) return ''; const left = Math.round((t - new Date().setHours(0, 0, 0, 0)) / 864e5); return left >= 0 ? `保固到 ${day(t)}，還有 ${left} 天` : `保固已在 ${day(t)} 到期`; };
   const slip = (r, i) => html`<div class="slip" data-k=${r.open ? 'open' : r.k} key=${i}><div class="stub"><b>${day(r.at)}</b><small>${KIND[r.k]}</small></div><div class="in"><div class="l1"><strong>${r.title}</strong>${r.amount != null && html`<b>${money(r.amount)}</b>`}</div>${r.text && html`<p>${r.text}</p>`}${r.open ? html`<p class="st">${r.st}${r.due ? `，尾款 ${money(r.due)}` : ''}</p>` : r.st === '未修退回' ? html`<p>沒有維修，已退回</p>` : ''}${until(r.until) && html`<p>${until(r.until)}</p>`}</div></div>`;
-  const toForm = async (e) => { e.preventDefault(); await me.carry(card.phone, card.name); location.href = DEMO ? './?demo' : './'; };
+  const toForm = async (e) => { e.preventDefault(); await me.carry(card.phone, card.name); location.href = DEMO ? 'form.html?demo' : 'form.html'; };
   return html`<div class="top solo two"><div><h1>${card.name || '您'}的紀錄</h1><small>${card.rows.length ? `共 ${card.rows.length} 筆` : '目前還沒有紀錄'}</small></div>${card.spent > 0 && html`<div><p class="big">${money(card.spent)}</p><small>累計花費</small></div>`}</div>
     ${!card.rows.length && html`<p class="sum">帳號連好了。之後在店裡維修或購買，就會出現在這裡。</p>`}
     ${open.length > 0 && html`<p class="sum"><b>處理中</b></p>${open.map(slip)}`}
     ${kinds.length > 1 && html`<div class="tabs">${[['all', '全部'], ...kinds.map((k) => [k, KIND[k]])].map(([k, n]) => html`<button key=${k} aria-pressed=${tab === k ? 'true' : 'false'} onClick=${() => setTab(k)}>${n}</button>`)}</div>`}
     ${past.length > 0 && html`<p class="sum">${tab === 'all' ? '全部' : KIND[tab]} <b class="n">${past.length}</b> 筆，花了 <b class="n">${money(past.reduce((a, r) => a + (r.amount || 0), 0))}</b></p>${past.map(slip)}`}
-    <a class="btn white" href="./" onClick=${toForm}>填新的維修單</a>`;
+    <a class="btn white" href="form.html" onClick=${toForm}>填新的維修單</a>`;
 }
 
 const root = document.getElementById('app');

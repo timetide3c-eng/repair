@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>維修單｜拾機手機現場快速維修</title>
+<meta name="description" content="手機送修先填這張，填完跟店員報手機末三碼就可以。">
+<meta name="theme-color" content="#17556B">
+<meta name="referrer" content="same-origin">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+@font-face { font-family: "B612"; font-weight: 400; font-display: swap; src: url(num-400.woff2) format("woff2"); unicode-range: U+0020-007E; }
+@font-face { font-family: "B612"; font-weight: 700; font-display: swap; src: url(num-700.woff2) format("woff2"); unicode-range: U+0020-007E; }
+:root { color-scheme: light; --mat: #17556B; --mat-d: #0E3E50; --ink: #15242D; --ink-2: #4A5D68; --rule: #C6D2D8; --paper: #fff; --amber: #F2AC1E; --amber-l: #FFEFC4; --grey-p: #E6ECEF; --red: #A8231B; --num: "B612", system-ui, sans-serif; }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; min-height: 100vh; padding: 0 12px calc(28px + env(safe-area-inset-bottom)); color: var(--ink); font: 400 17px/1.55 system-ui, -apple-system, "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", "Microsoft JhengHei UI", "Microsoft JhengHei", sans-serif;
+  /* 維修桌上那張印了格線的防靜電墊 */
+  background: var(--mat) linear-gradient(rgba(255,255,255,.07) 1px, transparent 1px) 0 0 / 32px 32px; background-image: linear-gradient(rgba(255,255,255,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.07) 1px, transparent 1px); overflow-wrap: anywhere; }
+h1, h2, p { margin: 0; }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.wrap { max-width: 540px; margin: 0 auto; }
+header { display: flex; align-items: center; padding: 16px 4px 14px; color: #fff; }
+header a:first-child { flex: none; margin-right: 14px; }
+header img { display: block; width: 92px; height: auto; }
+header p { flex: 1; font-size: 20px; font-weight: 700; line-height: 1.35; }
+header .mine { flex: none; padding: 10px 14px; border-radius: 6px; background: rgba(255,255,255,.16); color: #fff; font-size: 16px; font-weight: 600; text-decoration: none; }
+
+.stub { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 18px 18px 20px; border-radius: 5px 5px 0 0; background: var(--amber); border-bottom: 2px dotted rgba(21,36,45,.5); }
+.stub::before, .stub::after { content: ""; position: absolute; bottom: -9px; width: 16px; height: 16px; border-radius: 50%; background: var(--mat); }
+.stub::before { left: -8px; } .stub::after { right: -8px; }
+.stub h1 { font-size: 30px; line-height: 1.15; font-weight: 800; }
+.stub p { margin-top: 4px; font-size: 16px; line-height: 1.4; }
+.tail { flex: none; margin-left: 14px; text-align: center; }
+.tail b { display: block; min-width: 118px; font: 700 54px/1 var(--num); font-variant-numeric: tabular-nums; }
+.tail b.none { color: rgba(21,36,45,.32); }
+.tail small { font-size: 14px; }
+
+.paper { background: var(--paper); border-radius: 0 0 5px 5px; padding: 10px 18px 20px; }
+.me { margin: 4px 0 6px; padding: 10px 12px; border-radius: 5px; background: #CBEACD; font-size: 15px; line-height: 1.5; }
+.row { display: grid; grid-template-columns: 76px minmax(0, 1fr); border-bottom: 1px solid var(--rule); }
+.row > span:first-child { padding: 15px 0 12px; font-weight: 600; }
+.row input, .row textarea { display: block; width: 100%; min-height: 48px; margin: 4px 0; padding: 10px; border: 0; border-radius: 4px; background: transparent; }
+.row input:focus, .row textarea:focus { outline: 0; background: var(--amber-l); }
+.row textarea { min-height: 92px; resize: vertical; }
+.row ::placeholder { color: #6F808A; }
+.row small { display: block; padding: 0 10px 10px; font-size: 15px; line-height: 1.45; color: var(--ink-2); }
+.row .bad { color: var(--red); font-weight: 600; }
+.num { font-family: var(--num); font-size: 19px; }
+fieldset { min-width: 0; margin: 0; padding: 16px 0 14px; border: 0; border-bottom: 1px solid var(--rule); }
+legend { float: left; width: 100%; padding: 0 0 8px; font-weight: 600; }
+legend span { font-weight: 400; color: var(--ink-2); }
+.chips { clear: both; display: flex; flex-wrap: wrap; margin: 0 -8px -8px 0; }
+.chips label { position: relative; margin: 0 8px 8px 0; }
+.chips input { position: absolute; top: 0; left: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.chips span { display: grid; place-items: center; min-height: 44px; padding: 6px 14px; border-radius: 5px; background: var(--grey-p); font-size: 16px; }
+.chips input:checked + span { background: var(--ink); color: #fff; font-weight: 600; }
+.chips input:focus-visible + span { outline: 3px solid var(--amber); outline-offset: 2px; }
+.tips { padding: 16px 0 18px; font-size: 15px; line-height: 1.6; color: var(--ink-2); }
+.tips p + p { margin-top: 8px; }
+.send { width: 100%; min-height: 56px; border: 0; border-radius: 6px; background: var(--mat); color: #fff; font-size: 19px; font-weight: 700; }
+.send:hover { background: var(--mat-d); }
+.send:disabled { background: #8AA3AD; cursor: default; }
+.fail { margin: 0 0 12px; padding: 12px 14px; border-radius: 5px; background: #F8D6D3; color: #7A150F; font-weight: 600; font-size: 16px; }
+
+/* 送出後，下面那聯撕走，留下存根 */
+.done .stub { border-radius: 5px; border-bottom: 0; display: block; text-align: center; padding: 34px 20px 32px; }
+.done .stub::before, .done .stub::after { display: none; }
+.done .tail { margin-top: 18px; }
+.done .tail b { font-size: 112px; }
+.done .tail small { display: none; }
+.after { padding: 18px 6px; color: #fff; }
+.after dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 16px; margin: 0 0 16px; }
+.after dt { color: #B9D3DD; } .after dd { margin: 0; }
+.after button, .after a { padding: 8px 0; border: 0; background: none; color: #fff; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+@media (prefers-reduced-motion: no-preference) {
+  .tear { transform-origin: 0 0; animation: tear .55s cubic-bezier(.5,0,.9,.5) forwards; pointer-events: none; }
+  @keyframes tear { 30% { transform: rotate(2.5deg) translateY(6px); } 100% { transform: rotate(9deg) translateY(90vh); opacity: .4; } }
+}
+footer { padding: 22px 6px 0; color: #D5E5EB; font-size: 15px; line-height: 1.8; }
+footer a { color: #fff; }
+.strip { margin: 0 -12px; padding: 8px 14px; background: var(--amber); font-size: 14px; font-weight: 600; text-align: center; }
+</style>
+</head>
+<body>
+<p class="strip" id="strip" hidden>示範版，資料不會真的送出去</p>
+<div class="wrap" id="wrap">
+  <header>
+    <a id="home" href="./" aria-label="回首頁"><img src="logo.svg" alt="拾機" width="92" height="52"></a>
+    <p>拾機手機<br>現場快速維修</p>
+    <a class="mine" id="mine" href="my.html">我的紀錄</a>
+  </header>
+  <main>
+    <div class="stub" id="stub">
+      <div><h1 id="title" tabindex="-1">維修單</h1><p id="lead">填完跟店員報末三碼</p></div>
+      <div class="tail"><b class="none" id="tail" aria-live="polite">000</b><small>你的末三碼</small></div>
+    </div>
+    <form class="paper" id="form" novalidate>
+      <p class="me" id="me" hidden></p>
+      <label class="row"><span>姓名</span><span><input name="name" maxlength="30" autocomplete="name" placeholder="怎麼稱呼你"><small class="bad" data-err="name" hidden></small></span></label>
+      <label class="row"><span>電話</span><span><input class="num" name="phone" type="tel" inputmode="numeric" maxlength="16" autocomplete="tel-national" placeholder="0912-345-678"><small class="bad" data-err="phone" hidden></small><small>請填自己的號碼。送修時接不到的話，把家人的號碼寫在說明</small></span></label>
+      <label class="row"><span>LINE ID</span><span><input name="line" maxlength="40" autocomplete="off" autocapitalize="off" placeholder="選填"></span></label>
+      <fieldset><legend>手機品牌</legend><div class="chips" id="brands"></div></fieldset>
+      <label class="row"><span>型號</span><span><input name="model" maxlength="40" autocomplete="off" list="models" placeholder="例：iPhone 13 Pro"><small>不確定可以空著，店員會幫你看</small></span></label>
+      <datalist id="models"></datalist>
+      <fieldset><legend>哪裡壞了 <span>可以選好幾個</span></legend><div class="chips" id="issues"></div></fieldset>
+      <label class="row"><span>說明</span><span><textarea name="desc" maxlength="500" placeholder="例：昨天摔到，右上角點了沒反應"></textarea><small class="bad" data-err="issues" hidden></small></span></label>
+      <div class="tips"><p>還能開機的話，送修前先備份。螢幕密碼不用寫在這裡，需要測試時再跟店員說。</p><p>你填的資料只有本店看得到，用來聯絡維修進度和保固。</p></div>
+      <p class="fail" id="fail" role="alert" hidden></p>
+      <button class="send" id="send">送出維修單</button>
+    </form>
+    <div class="after" id="after" hidden></div>
+  </main>
+  <footer id="shop" hidden></footer>
+</div>
+<script type="module">
+import { FIREBASE, BRANDS, ISSUES, MODELS } from './config.js?v=5';
+import { shopInfo } from './shop.js?v=5';
+
+const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO;
+const $ = (id) => document.getElementById(id);
+const form = $('form');
+const phoneOf = () => { const v = form.phone.value, d = (v.normalize ? v.normalize('NFKC') : v).replace(/\D/g, ''); return d.length >= 11 ? d.replace(/^(00)?8860?/, '0') : d; };
+const randomId = () => { const a = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'; return [...crypto.getRandomValues(new Uint8Array(20))].map((n) => a[n % a.length]).join(''); };
+let id = randomId(), unsure = false;
+
+// 從「我的紀錄」過來的客人已經登入 Google，帶著身分送單，店家收件時就會自動連到他的紀錄
+let me = null;
+try { me = JSON.parse(sessionStorage.getItem('shiji-me')); if (!me || me.until < Date.now() + 60000) me = null; } catch (e) {}
+if (me) {
+  form.name.value = (me.name || '').slice(0, 30); form.phone.value = me.phone || '';
+  $('me').textContent = '已登入 ' + me.email + '，店家收件、確認是本人後，會出現在「我的紀錄」。'; $('me').hidden = false;
+}
+if (DEMO) { $('mine').href = 'my.html?demo'; $('home').href = './?demo'; }
+
+const chip = (type, name, text, on) => { const l = document.createElement('label'), i = document.createElement('input'), s = document.createElement('span'); i.type = type; i.name = name; i.value = text; i.checked = on; s.textContent = text; l.append(i, s); return l; };
+BRANDS.forEach((b, i) => $('brands').append(chip('radio', 'brand', b, i === 0)));
+ISSUES.forEach((b) => $('issues').append(chip('checkbox', 'issues', b, false)));
+const setModels = () => {
+  $('models').textContent = '';
+  $('models').append(...(MODELS[form.brand.value] || []).map((m) => { const o = document.createElement('option'); o.value = m; return o; }));
+  form.model.placeholder = { iPhone: '例：iPhone 13 Pro', Samsung: '例：Galaxy S24', 'Google Pixel': '例：Pixel 9', OPPO: '例：Reno 11' }[form.brand.value] || '手機背面或設定裡找得到';
+};
+setModels();
+$('brands').addEventListener('change', setModels);
+
+const showTail = () => { const p = phoneOf(), t = p.length >= 9 ? p.slice(-3) : ''; $('tail').textContent = t || '000'; $('tail').classList.toggle('none', !t); };
+form.phone.addEventListener('input', showTail);
+form.addEventListener('input', (e) => { const err = form.querySelector(`[data-err="${e.target.name === 'desc' ? 'issues' : e.target.name}"]`); if (err) err.hidden = true; });
+showTail();
+
+const say = (name, text) => { const el = form.querySelector(`[data-err="${name}"]`); el.textContent = text; el.hidden = false; };
+
+async function send(data) {
+  if (DEMO) { (await import('./demo.js?v=5')).demoIntake({ id, ...data }); return; }
+  const root = `projects/${FIREBASE.projectId}/databases/(default)/documents`;
+  const signed = me && me.until > Date.now() ? me : null;
+  const body = signed ? Object.assign({ uid: signed.uid, email: signed.email }, data) : data;
+  const fields = Object.fromEntries(Object.entries(body).map(([k, v]) => [k, { stringValue: v }]));
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 20000);
+  let res;
+  try {
+    res = await fetch(`https://firestore.googleapis.com/v1/${root}:commit?key=${FIREBASE.apiKey}`, {
+      method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, signed ? { Authorization: 'Bearer ' + signed.token } : {}), signal: stop.signal,
+      body: JSON.stringify({ writes: [{ update: { name: `${root}/intakes/${id}`, fields }, updateTransforms: [{ fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } }] }),
+    });
+  } catch (e) { unsure = true; throw e; } finally { clearTimeout(timer); }
+  // 上一次其實有送到、只是沒收到回覆時，再送會被擋下來，這種情況算成功
+  if (res.ok || res.status === 409 || (unsure && res.status === 403)) return;
+  throw new Error('HTTP ' + res.status);
+}
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('fail').hidden = true;
+  const data = {
+    name: form.name.value.trim(), phone: phoneOf(), line: form.line.value.trim(), brand: form.brand.value, model: form.model.value.trim(),
+    issues: [...form.querySelectorAll('[name=issues]:checked')].map((i) => i.value).join('、'), desc: form.desc.value.trim(),
+  };
+  let first = null;
+  if (!data.name) { say('name', '寫一下怎麼稱呼你'); first = first || form.name; }
+  if (!/^(09\d{8}|0[1-8]\d{7,8})$/.test(data.phone)) { say('phone', data.phone ? '號碼好像不對，手機是 09 開頭共 10 碼' : '要有電話才聯絡得到你'); first = first || form.phone; }
+  if (!data.issues && !data.desc) { say('issues', '點選上面的故障狀況，或在這裡寫幾個字'); first = first || form.desc; }
+  if (first) return first.focus();
+  $('send').disabled = true; $('send').textContent = '送出中…';
+  try { await send(data); finish(data); } catch (err) {
+    console.error(err);
+    $('fail').textContent = navigator.onLine ? '沒有送出去，再按一次試試。還是不行就直接跟店員說。' : '手機沒有網路，連上之後再按一次。';
+    $('fail').hidden = false;
+  }
+  $('send').disabled = false; $('send').textContent = '送出維修單';
+});
+
+function finish(data) {
+  form.classList.add('tear');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  scrollTo(0, 0);
+  setTimeout(() => {
+    form.hidden = true; form.classList.remove('tear');
+    $('wrap').classList.add('done');
+    $('title').textContent = '已送出'; $('lead').textContent = '跟店員報這三碼就可以了';
+    const dl = document.createElement('dl');
+    for (const [k, v] of [['姓名', data.name], ['手機', [data.model.toLowerCase().startsWith(data.brand.toLowerCase()) || data.brand === '其他' ? '' : data.brand, data.model].filter(Boolean).join(' ') || data.brand], ['狀況', data.issues || data.desc]]) {
+      const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = k; dd.textContent = v; dl.append(dt, dd);
+    }
+    const p = document.createElement('p'); p.textContent = '有寫錯的話，直接跟店員說就能改。' + (me ? '' : '用 Google 登入「我的紀錄」，之後可以查進度、花費和保固。');
+    const again = document.createElement('button'); again.type = 'button'; again.textContent = '再填一張';
+    again.onclick = () => location.reload();
+    $('after').textContent = ''; $('after').append(dl, p, again);
+    if (DEMO) { const a = document.createElement('a'); a.href = 'admin.html?demo'; a.textContent = '到後台看這張單'; a.style.marginLeft = '20px'; $('after').append(a); }
+    $('after').hidden = false;
+    id = randomId(); unsure = false;
+    $('title').focus({ preventScroll: true });
+  }, calm ? 0 : 480);
+}
+
+if (DEMO) $('strip').hidden = false;
+if (!DEMO && !FIREBASE.projectId) { $('fail').textContent = '線上填單還在準備中，請直接跟店員說。'; $('fail').hidden = false; $('send').disabled = true; } else shopInfo($('shop'), DEMO).catch(() => {});
+</script>
+</body>
+</html>

@@ -4,7 +4,8 @@
 
 | 網址 | 給誰用 |
 | --- | --- |
-| `/repair/` | 客人填維修單，不用登入 |
+| `/repair/` | 首頁，下面三個都從這裡進去 |
+| `/repair/form.html` | 客人填維修單，不用登入 |
 | `/repair/my.html` | 客人用 Google 登入，看自己修過什麼、買過什麼、花多少錢 |
 | `/repair/admin.html` | 店家後台，要用授權過的 Google 帳號登入 |
 | 網址後面加 `?demo` | 示範模式，全部是假資料，不會連到真的資料庫 |
@@ -25,7 +26,10 @@
 
 | 檔案 | 內容 |
 | --- | --- |
-| `index.html` | 客人填單頁 |
+| `index.html` | 首頁 |
+| `form.html` | 客人填單頁 |
+| `shop.js` | 首頁和填單頁下面的店家資訊 |
+| `camera.js` | 開鏡頭：拍進貨單、掃 IMEI 條碼 |
 | `my.html`、`my.js` | 客人查紀錄的頁面 |
 | `admin.html`、`admin.css`、`admin.js` | 後台的外框、樣式、登入和換頁 |
 | `core.js` | 後台共用的小工具和畫面元件 |
@@ -39,7 +43,7 @@
 | `demo.js` | 示範模式的假資料 |
 | `config.js` | Firebase 設定、品牌、故障選項、型號清單 |
 | `firestore.rules` | 安全規則的副本（老闆信箱用 `OWNER_EMAIL` 代替） |
-| `lib-*.js` | 打包好的套件：Preact、Firebase、QR 碼 |
+| `lib-*.js`、`zxing_reader.wasm` | 打包好的套件：Preact、Firebase、QR 碼、讀條碼（ZXing，Apache 2.0／MIT） |
 
 ## 修改之後
 

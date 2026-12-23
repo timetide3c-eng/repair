@@ -1,15 +1,15 @@
 // admin.js：登入、版面、開始同步資料
-import { AskBox, DEMO, ModelLists, Nav, READY, S, ToastBox, backend, cx, hooks, html, render, set, setBackend, toast, useState, useStore } from './core.js?v=4';
-import { Tickets } from './tickets.js?v=4';
-import { Parts } from './stock.js?v=4';
-import { Purchases, Vendors } from './purchases.js?v=4';
-import { Ledger, Returns } from './ng.js?v=4';
-import { Sales } from './sales.js?v=4';
-import { Phones } from './phones.js?v=4';
-import { Customers } from './customers.js?v=4';
-import { autoLink, refreshCards, toConfirm } from './cards.js?v=4';
-import { Report } from './report.js?v=4';
-import { PrintCard, Settings } from './settings.js?v=4';
+import { AskBox, DEMO, ModelLists, Nav, READY, S, ToastBox, backend, cx, hooks, html, render, set, setBackend, toast, useState, useStore } from './core.js?v=5';
+import { Tickets } from './tickets.js?v=5';
+import { Parts } from './stock.js?v=5';
+import { Purchases, Vendors } from './purchases.js?v=5';
+import { Ledger, Returns } from './ng.js?v=5';
+import { Sales } from './sales.js?v=5';
+import { Phones } from './phones.js?v=5';
+import { Customers } from './customers.js?v=5';
+import { autoLink, refreshCards, toConfirm } from './cards.js?v=5';
+import { Report } from './report.js?v=5';
+import { PrintCard, Settings } from './settings.js?v=5';
 
 // ═════════ 進門 ═════════
 
@@ -39,7 +39,7 @@ function App() {
   const loading = TABLES.some((k) => !S[k]);
   const Page = { t: Tickets, p: Parts, k: Sales, i: Purchases, n: Returns, v: Vendors, l: Ledger, h: Phones, c: Customers, r: role === 'owner' ? Report : Settings, s: Settings }[r.tab];
   const wide = 'lrs'.includes(r.tab);
-  const strip = S.stuck ? html`<p class="strip" role="status">沒有網路，${S.waiting} 筆修改會在連上後自動存</p>` : DEMO ? html`<p class="strip">示範版，都是假資料，隨便點沒關係</p>` : null;
+  const strip = S.newer ? html`<p class="strip" role="status">後台有新版本<button onClick=${() => location.reload()}>更新</button></p>` : S.stuck ? html`<p class="strip" role="status">沒有網路，${S.waiting} 筆修改會在連上後自動存</p>` : DEMO ? html`<p class="strip">示範版，都是假資料，隨便點沒關係</p>` : null;
   return html`${strip}<div class=${cx('shell', r.id && !wide && 'open', strip && 'has-strip')}><${Nav} tab=${r.tab} asks=${loading ? 0 : toConfirm().length} />
     ${loading ? html`<section class="list wide-page"><p class="boot">${S.error || '讀取資料中…'}</p></section>` : html`<${Page} id=${wide ? '' : r.id} q=${r.q} />`}</div>
     <${ModelLists} /><datalist id="vendors">${(S.vendors || []).map((v) => html`<option key=${v.id} value=${v.name} />`)}</datalist><${AskBox} /><${ToastBox} />`;
@@ -75,7 +75,7 @@ if (!DEMO && /Line\//.test(navigator.userAgent) && !location.search.includes('op
 
 hooks.saved = () => refreshCards();
 
-const { createBackend } = await (DEMO ? import('./demo.js?v=4') : import('./data.js?v=4'));
+const { createBackend } = await (DEMO ? import('./demo.js?v=5') : import('./data.js?v=5'));
 if (READY) {
   setBackend(createBackend());
   backend.onUser(async (user) => {
@@ -92,6 +92,15 @@ if (READY) {
     } catch { if (!cached) set({ error: '連不上網路，連上後重新整理這一頁。' }); }
   });
 }
+// 後台常常開著好幾天，隔一陣子看一下有沒有新版
+const mine = new URL(import.meta.url).searchParams.get('v');
+async function checkVersion() {
+  if (DEMO || document.hidden) return;
+  try { const live = (await (await fetch('admin.html', { cache: 'no-store' })).text()).match(/admin\.js\?v=(\d+)/)?.[1]; if (live && +live > +mine) set({ newer: true }); } catch {}
+}
+document.addEventListener('visibilitychange', checkVersion);
+setInterval(checkVersion, 9e5);
+
 const root = document.getElementById('app');
 root.textContent = '';
 render(html`<${App} />`, root);

@@ -24,7 +24,8 @@ button { cursor: pointer; }
 .n { font-family: var(--num); font-variant-numeric: tabular-nums; }
 #app { max-width: 540px; margin: 0 auto; }
 header { display: flex; align-items: center; padding: 16px 4px 14px; color: #fff; }
-header img { width: 106px; height: auto; flex: none; margin-right: 14px; }
+header a { flex: none; margin-right: 14px; }
+header img { display: block; width: 106px; height: auto; }
 header p { font-size: 20px; font-weight: 700; line-height: 1.35; }
 .top { position: relative; padding: 20px 18px; border-radius: 5px 5px 0 0; background: var(--amber); border-bottom: 2px dotted rgba(21,36,45,.5); }
 .top::before, .top::after { content: ""; position: absolute; bottom: -9px; width: 16px; height: 16px; border-radius: 50%; background: var(--mat); }
@@ -70,6 +71,6 @@ input:focus { outline: 0; background: var(--amber-l); box-shadow: inset 0 -3px 0
 </head>
 <body>
 <div id="app"><p class="wait">開啟中…</p></div>
-<script type="module" src="my.js?v=4"></script>
+<script type="module" src="my.js?v=5"></script>
 </body>
 </html>
