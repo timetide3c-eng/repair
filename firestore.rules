@@ -1,0 +1,75 @@
+rules_version = '2';
+
+// 拾機維修系統的資料庫規則
+//   老闆：讀寫全部，並且可以新增員工
+//   員工：讀寫全部，但不能新增員工
+//   客人（沒登入）：只能「送出」一張維修單，看不到、改不了任何資料
+// 這份放在公開的 GitHub，所以老闆的信箱用 OWNER_EMAIL 代替；
+// 真正生效的版本在 Firebase 控制台 → Firestore → 規則。
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function myEmail() {
+      return request.auth.token.email.lower();
+    }
+    function verified() {
+      return request.auth != null
+        && request.auth.token.email is string
+        && request.auth.token.email_verified == true;
+    }
+    function isOwner() {
+      return verified() && myEmail() == 'OWNER_EMAIL';
+    }
+    function isStaff() {
+      return isOwner()
+        || (verified() && exists(/databases/$(database)/documents/staff/$(myEmail())));
+    }
+
+    // 客人自己填的單，欄位、長度都檢查過才收
+    function text(d, key, max) {
+      return d[key] is string && d[key].size() <= max;
+    }
+    function validIntake(d) {
+      return d.keys().hasOnly(['name', 'phone', 'line', 'brand', 'model', 'issues', 'desc', 'createdAt'])
+        && d.keys().hasAll(['name', 'phone', 'line', 'brand', 'model', 'issues', 'desc', 'createdAt'])
+        && text(d, 'name', 30) && d.name.size() > 0
+        && text(d, 'phone', 10) && d.phone.matches('^0[0-9]{8,9}$')
+        && text(d, 'line', 40)
+        && text(d, 'brand', 20)
+        && text(d, 'model', 40)
+        && text(d, 'issues', 160)
+        && text(d, 'desc', 500)
+        && d.createdAt == request.time;
+    }
+
+    match /intakes/{id} {
+      allow create: if validIntake(request.resource.data);
+      allow read, update, delete: if isStaff();
+    }
+
+    match /tickets/{id}   { allow read, write: if isStaff(); }
+    match /customers/{id} { allow read, write: if isStaff(); }
+    match /phones/{id}    { allow read, write: if isStaff(); }
+    match /parts/{id} {
+      allow read, write: if isStaff();
+      match /moves/{moveId} { allow read, create: if isStaff(); }
+    }
+
+    // 店家電話、地址：客人頁要顯示，所以可以公開讀；只有店裡的人能改
+    match /config/shop {
+      allow get: if true;
+      allow write: if isStaff();
+    }
+
+    match /staff/{email} {
+      allow read: if isStaff();
+      allow write: if isOwner();
+    }
+
+    // 後台用來判斷「這個人是不是老闆」，裡面沒有資料
+    match /probe/owner {
+      allow get: if isOwner();
+    }
+  }
+}
