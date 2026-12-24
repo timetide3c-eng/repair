@@ -1,8 +1,8 @@
 // seller.js：跟客人收二手機。賣家是誰、看過證件沒有、讓渡書。
-import { Chips, Row, S, SHOP_NAME, ask, backend, can, cleanPhone, cx, html, money, myName, nowT, okPhone, payName, save, showPhone, showTime, toast, up, useState } from './core.js?v=12';
-import { deedOut } from './paper.js?v=12';
-import { SignView } from './check.js?v=12';
-import { phoneName } from './phones.js?v=12';
+import { Chips, Row, S, ask, backend, can, cleanPhone, cx, html, money, myName, nowT, okPhone, payName, save, shopAt, showPhone, showTime, toast, up, useState } from './core.js?v=15';
+import { deedOut } from './paper.js?v=15';
+import { SignView } from './check.js?v=15';
+import { phoneName } from './phones.js?v=15';
 
 // 這些是賣家的個資，放在 buys，只有老闆讀得到。寫的時候直接送到資料庫，不經過這台裝置的快取，所以一定要有網路。
 
@@ -61,7 +61,7 @@ export function SellerForm({ f, change, h, price, payBy }) {
     <div class="ticks">${LOOK.map(([k, name]) => html`<label class="tick" key=${k}><input type="checkbox" checked=${!!f.ticks[k]} onChange=${tick(k)} /><span>${name}</span></label>`)}</div>
     <div class="acts" style="padding-bottom:12px">${f.sign ? html`<p class="static">簽好了</p>` : ''}<button type="button" class=${cx('btn small', f.sign && 'line')} onClick=${start}>${f.sign ? '重簽' : '請賣家簽讓渡書'}</button></div>
     <p class="fine">證件號碼和地址只有老闆看得到。沒簽名也可以先存，印出來再簽。</p>
-    ${signing && html`<${SignView} title="手機讓渡書" who=${f.name.trim()} rows=${[['手機', [phoneName(h), h.color].filter(Boolean).join('　')], h.imei && ['IMEI', h.imei], ['價錢', `${money(price)}（${payName(payBy)}）`], ['賣方', `${f.name.trim()}　${f.idNo.trim().toUpperCase()}`], ['電話', showPhone(f.phone)], f.addr.trim() && ['地址', f.addr.trim()], ['買方', SHOP_NAME]].filter(Boolean)} words=${deedText()} onDone=${(sign) => { setSigning(false); change({ sign }); }} onClose=${() => setSigning(false)} />`}</div>`;
+    ${signing && html`<${SignView} title="手機讓渡書" who=${f.name.trim()} rows=${[['手機', [phoneName(h), h.color].filter(Boolean).join('　')], h.imei && ['IMEI', h.imei], ['價錢', `${money(price)}（${payName(payBy)}）`], ['賣方', `${f.name.trim()}　${f.idNo.trim().toUpperCase()}`], ['電話', showPhone(f.phone)], f.addr.trim() && ['地址', f.addr.trim()], ['買方', shopAt(h).name]].filter(Boolean)} words=${deedText()} onDone=${(sign) => { setSigning(false); change({ sign }); }} onClose=${() => setSigning(false)} />`}</div>`;
 }
 
 // 手機內頁：跟誰收的
@@ -69,7 +69,7 @@ export function SellerSec({ h }) {
   const [f, setF] = useState(null), [seen, setSeen] = useState(null), [busy, setBusy] = useState(false), boss = S.role === 'owner', d = h.deed;
   const get = async () => { const v = recent.get(h.id) || (await backend.seller(h.id)); if (!v) throw new Error('none'); return { ...v, words: v.words || deedText() }; };
   const show = async () => { try { setSeen(await get()); } catch (e) { console.error(e); toast('讀不到，檢查一下網路', { bad: true }); } };
-  const print = async () => { try { await deedOut(await get()); } catch (e) { console.error(e); toast('讀不到，檢查一下網路', { bad: true }); } };
+  const print = async () => { try { await deedOut(await get(), h); } catch (e) { console.error(e); toast('讀不到，檢查一下網路', { bad: true }); } };
   const done = async () => {
     const bad = sellerWrong(f, h.cost);
     if (bad) return toast(bad === '付給賣家多少要填' ? '先把上面的「進價」填好' : bad, { bad: true });

@@ -1,7 +1,7 @@
 // label.js：標籤。先畫成一張黑白圖，再看怎麼印：直接傳給精臣標籤機、存成圖片給精臣的 App，或用瀏覽器的列印視窗
-import { Chips, HOME_URL, Modal, Row, S, customerOf, cx, device, digits, html, showDate, tail, toast, useEffect, useState } from './core.js?v=12';
-import { keep, prefs, printOut } from './paper.js?v=12';
-import { batteryText } from './phones.js?v=12';
+import { Chips, Modal, Row, S, TENANT, customerOf, cx, device, digits, html, showDate, siteUrl, tail, toast, useEffect, useState } from './core.js?v=15';
+import { keep, prefs, printOut } from './paper.js?v=15';
+import { batteryText } from './phones.js?v=15';
 
 // ═════════ 條碼 ═════════
 
@@ -67,14 +67,14 @@ function frame({ c, k }, x, y, w, h, s) {
   c.strokeStyle = '#000';
   box(0.25 * s, 1.1 * s, 0.42 * s); box(0.95 * s, 1.0 * s, 0.13 * s);
 }
-export const TAG = '拾機嚴選二手機';
+export const TAG = TENANT ? '嚴選二手機' : '拾機嚴選二手機';
 const titleOf = (h) => { const t = S.shop.tag || TAG; return h.kind === '全新' ? t.replace('二手', '全新') : h.kind === '零件機' ? t.replace('二手機', '零件機') : t; };
 
 // 賣的手機。照店裡原本的樣子：標題、型號、容量、版本、電池、系統、機況、IMEI 條碼
 export async function phoneTag(h, W, H, k) {
   const s = Math.min(W / 40, H / 30), ox = (W - 40 * s) / 2, oy = (H - 30 * s) / 2, p = pen(W, H, k), { c } = p, X = (v) => ox + v * s, Y = (v) => oy + v * s;
   frame(p, X(1.3), Y(0.7), 37.4 * s, 7 * s, s);
-  const title = titleOf(h), { GLYPH } = await import('./lib-title.js?v=12');
+  const title = titleOf(h), { GLYPH } = await import('./lib-title.js?v=15');
   if ([...title].every((ch) => GLYPH[ch])) {
     const size = Math.min(5, 32 / title.length), gap = size * 0.02, all = title.length * (size + gap) - gap;
     [...title].forEach((ch, i) => { c.save(); c.translate(X(20 - all / 2 + i * (size + gap)) * k, Y(4.2 - size / 2) * k); c.scale((size * s * k) / 500, (size * s * k) / 500); const path = new Path2D(GLYPH[ch]); c.fill(path); c.lineWidth = k > 12 ? 9 : 3; c.lineJoin = 'round'; c.stroke(path); c.restore(); });
@@ -88,7 +88,7 @@ export async function phoneTag(h, W, H, k) {
 
 // 送修的手機。左邊方塊碼掃了直接開那張單，右邊大字是末三碼。不印全名、電話、螢幕密碼，手機放在桌上別人也看得到
 export async function ticketTag(t, W, H, k) {
-  const { qrSvg } = await import('./lib-qr.js?v=12'), code = qrSvg(`${HOME_URL}admin.html#/t/${t.id}`), p = pen(W, H, k), tall = H > W, pad = Math.min(1.5, W * 0.04);
+  const { qrSvg } = await import('./lib-qr.js?v=15'), code = qrSvg(`${siteUrl('admin.html')}#/t/${t.id}`), p = pen(W, H, k), tall = H > W, pad = Math.min(1.5, W * 0.04);
   const side = tall ? Math.min(W - 2 * pad - 2, H * 0.5) : Math.min(W * 0.42, H - 2 * pad), x = tall ? pad : pad + side + 1.4, room = W - x - pad, big = tail(customerOf(t).phone) || t.no.split('-')[1] || t.no;
   const s = Math.min(W / 40, H / (tall ? 60 : 30)) * (tall ? 1.35 : 1), lines = [[big, 8.6, 1, true], [device(t), 3.2, 2], [(t.issues || []).filter((v) => v !== '其他').join('、'), 2.7, 2], [`${t.no}　${showDate(t.createdAt)}`, 2.5, 1]].filter((v) => v[0]);
   const free = tall ? H - side - 2 * pad - 1 : H - 2 * pad;
@@ -122,7 +122,7 @@ let printer = null, device0 = null, nap; // printer：連著的那一台。devic
 async function reach(way) {
   if (printer?.way === way && printer.at.isConnected()) return printer.at;
   await printer?.at.disconnect().catch(() => {});
-  const lib = await import('./lib-niimbot.js?v=12');
+  const lib = await import('./lib-niimbot.js?v=15');
   let at;
   if (way === 'usb') {
     at = new lib.NiimbotSerialClient();
@@ -138,7 +138,7 @@ async function reach(way) {
 }
 async function sendTo(way, cv) {
   clearTimeout(nap);
-  const at = await reach(way), { ImageEncoder, PageColorType } = await import('./lib-niimbot.js?v=12');
+  const at = await reach(way), { ImageEncoder, PageColorType } = await import('./lib-niimbot.js?v=15');
   const task = at.protocol.newPrintTask(at.getPrintTaskType() || 'B1', { totalPages: 1, density: at.getModelMetadata()?.densityDefault || 3, statusPollIntervalMs: 200, statusTimeoutMs: 8000 });
   try {
     await task.printInit();
@@ -192,7 +192,7 @@ export function LabelButton({ draw, name, label = '印標籤', small = true, lin
 // 第一次印：看一下樣子，選大小和怎麼印。之後照選過的直接印
 function LabelDialog({ draw, onClose, onGo }) {
   const p = prefs(), [size, setSize] = useState(p.label || '40×30'), [way, setWay] = useState(usable(p.way) ? p.way : first());
-  useEffect(() => { if (USB || BLE) import('./lib-niimbot.js?v=12').catch(() => {}); }, []);
+  useEffect(() => { if (USB || BLE) import('./lib-niimbot.js?v=15').catch(() => {}); }, []);
   return html`<${Modal} title="印標籤" onClose=${onClose} end=${html`<button class="btn full" onClick=${() => { keep({ label: size, way }); onGo(size, way); }}>${way === 'image' ? '存成圖片' : '印出來'}</button>`}>
     <${Preview} draw=${draw} size=${size} />
     <h3 class="askh">標籤多大</h3><${Sizes} value=${size} onPick=${setSize} />

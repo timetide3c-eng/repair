@@ -6,16 +6,16 @@
 //
 // 省流量的做法：每台裝置會把看過的資料存一份在自己身上，下次打開只跟資料庫要
 // 「上次之後有變動的」。這樣資料累積到幾千筆，還是在免費額度內，搜尋也不用等網路。
-import { FIREBASE, RECAPTCHA_KEY, AI_MODELS } from './config.js?v=12';
-import * as fb from './lib-firebase.js?v=12';
-import { cut, hideCosts } from './costs.js?v=12';
-import { accountOf, deviceName, hashOf, sees } from './pass.js?v=12';
+import { AI_MODELS, BASE, FIREBASE, RECAPTCHA_KEY, TENANT, keyOf } from './config.js?v=15';
+import * as fb from './lib-firebase.js?v=15';
+import { cut, hideCosts } from './costs.js?v=15';
+import { accountOf, deviceName, hashOf, sees } from './pass.js?v=15';
 
 // ── 存在這台裝置上的快取（IndexedDB） ─────────────────────────────
 const local = (() => {
   let opening;
   const open = () => (opening ||= new Promise((ok, no) => {
-    const r = indexedDB.open('shiji-admin', 1);
+    const r = indexedDB.open(keyOf('shiji-admin'), 1);
     r.onupgradeneeded = () => r.result.createObjectStore('kv');
     r.onsuccess = () => ok(r.result);
     r.onerror = () => no(r.error);
@@ -48,9 +48,9 @@ const local = (() => {
 
 // 小標記存在 localStorage，存不了也不能讓整頁壞掉
 const mark = {
-  get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
-  set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
-  drop: (...ks) => { try { ks.forEach((k) => localStorage.removeItem(k)); } catch {} },
+  get: (k) => { try { return localStorage.getItem(keyOf(k)); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem(keyOf(k), v); } catch {} },
+  drop: (...ks) => { try { ks.forEach((k) => localStorage.removeItem(keyOf(k))); } catch {} },
 };
 const ME = 'shiji-me';         // 這台現在是誰在用，先讓畫面出來，背景再跟資料庫確認
 const WIPE = 'shiji-wipe';     // 看過成本的人離開了，資料庫套件自己的快取還沒清乾淨
@@ -102,7 +102,7 @@ const OVERLAP = 2 * 60 * 1000;
 
 // ── 密碼專用的路 ──
 // 直接送到資料庫，不經過資料庫套件，所以不會留在這台裝置的快取裡
-const DOCS = `projects/${FIREBASE.projectId}/databases/(default)/documents`;
+const TOP = `projects/${FIREBASE.projectId}/databases/(default)/documents`, DOCS = [TOP, ...BASE].join('/');
 const typed = (v) => (v == null ? { nullValue: null } : typeof v === 'string' ? { stringValue: v } : typeof v === 'boolean' ? { booleanValue: v } : { integerValue: String(v) });
 const write = (path, data, stamp = [], fresh) => ({
   update: { name: `${DOCS}/${path.join('/')}`, fields: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, typed(v)])) },
@@ -110,11 +110,12 @@ const write = (path, data, stamp = [], fresh) => ({
   ...(fresh && { currentDocument: { exists: false } }),
 });
 const drop = (path) => ({ delete: `${DOCS}/${path.join('/')}` });
+// path：'/資料表/編號' 是讀一份，':commit' 是送出修改
 async function call(user, path, body) {
   let r;
   try {
     const token = await user.getIdToken();
-    r = await fetch(`https://firestore.googleapis.com/v1/${DOCS}${path}`, { method: body ? 'POST' : 'GET', headers: { Authorization: `Bearer ${token}`, ...(body && { 'Content-Type': 'application/json' }) }, body: body && JSON.stringify(body) });
+    r = await fetch(`https://firestore.googleapis.com/v1/${body ? TOP : DOCS}${path}`, { method: body ? 'POST' : 'GET', headers: { Authorization: `Bearer ${token}`, ...(body && { 'Content-Type': 'application/json' }) }, body: body && JSON.stringify(body) });
   } catch (e) { throw Object.assign(new Error('offline'), { code: /^auth\/(user|invalid)/.test(e.code || '') ? 'shiji/device' : 'unavailable' }); }
   const j = await r.json().catch(() => ({}));
   if (r.ok) return j;
@@ -129,8 +130,8 @@ export function createBackend() {
   const stay = [fb.indexedDBLocalPersistence, fb.browserLocalPersistence];
   // box：這台裝置的身分，Google 驗證過一次就一直留著，只能拿來登入，看不到任何資料
   // auth：這次登入的通行證，每次登入都換新的，換人就作廢
-  const box = ROOT ? null : fb.initializeAuth(fb.initializeApp(FIREBASE, 'box'), { persistence: stay });
-  const app = fb.initializeApp(FIREBASE, ROOT ? 'root' : 'admin');
+  const box = ROOT ? null : fb.initializeAuth(fb.initializeApp(FIREBASE, keyOf('box')), { persistence: stay });
+  const app = fb.initializeApp(FIREBASE, keyOf(ROOT ? 'root' : 'admin'));
   const auth = fb.initializeAuth(app, ROOT ? { persistence: fb.inMemoryPersistence, popupRedirectResolver: fb.browserPopupRedirectResolver } : { persistence: stay });
   const db = fb.initializeFirestore(app, ROOT ? { ignoreUndefinedProperties: true } : {
     ignoreUndefinedProperties: true,
@@ -139,13 +140,13 @@ export function createBackend() {
   const store = ROOT ? { get: async () => undefined, set() {}, drop: async () => {}, all: async () => [], only: async () => {}, clear: async () => {} } : local;
   const stops = new Set();
   const keep = (stop) => { stops.add(stop); return () => { stops.delete(stop); stop(); }; };
-  const at = (...path) => fb.doc(db, ...path);
+  const at = (...path) => fb.doc(db, ...BASE, ...path), listOf = (name, d = db) => fb.collection(d, ...BASE, name);
   const views = new Map(); // 正在盯著的資料表，送出修改時先把畫面改好
   let appCheck, tell = () => {}, mine = null, guest = null, leaving = false;
   // 還沒上傳的修改。資料庫套件自己會留著、連上網路就補送，但重新整理後畫面看不到、換人時也不會提醒，
   // 所以這裡另外記一份：重開時先畫上去，也才知道還有幾筆沒送完
   let left = [], seq = 0;
-  const guestsOf = async (phone) => (await fb.getDocs(fb.query(fb.collection(db, 'guests'), fb.where('phone', '==', phone), fb.limit(200)))).docs.map(rowOf);
+  const guestsOf = async (phone) => (await fb.getDocs(fb.query(listOf('guests'), fb.where('phone', '==', phone), fb.limit(200)))).docs.map(rowOf);
   const outbox = () => `${mine.dev}:out:${mine.uid}:`;
   // 一組修改打包成一次送出
   const pack = (ops) => {
@@ -175,7 +176,7 @@ export function createBackend() {
   let google;
   const ready = () => {
     if (google) return google;
-    const a = fb.initializeApp(FIREBASE, 'google'), au = fb.initializeAuth(a, { persistence: fb.inMemoryPersistence, popupRedirectResolver: fb.browserPopupRedirectResolver });
+    const a = fb.initializeApp(FIREBASE, keyOf('google')), au = fb.initializeAuth(a, { persistence: fb.inMemoryPersistence, popupRedirectResolver: fb.browserPopupRedirectResolver });
     return (google = { auth: au, db: fb.initializeFirestore(a, {}) });
   };
   const popup = async (au) => {
@@ -189,7 +190,7 @@ export function createBackend() {
   const oldLogin = async () => {
     let uid;
     try { [uid] = JSON.parse(mark.get('shiji-role') || '[]'); } catch {}
-    if (!uid || uid === 'v10') return null;
+    if (!uid || uid === 'v10' || TENANT) return null;
     const a = fb.initializeApp(FIREBASE), au = fb.initializeAuth(a, { persistence: stay });
     await au.authStateReady();
     if (au.currentUser?.uid !== uid || !au.currentUser.email) return null;
@@ -200,17 +201,17 @@ export function createBackend() {
       dropOld();
     } };
   };
-  const isRoot = (g) => fb.getDocFromServer(fb.doc(g.db, 'probe', 'owner')).then(() => true, (e) => { if (e.code === 'permission-denied') return false; throw e; });
+  const isRoot = (g) => fb.getDocFromServer(fb.doc(g.db, ...BASE, 'probe', 'owner')).then(() => true, (e) => { if (e.code === 'permission-denied') return false; throw e; });
   const register = async (g) => {
     const user = box.currentUser || (await fb.signInAnonymously(box)).user;
-    await fb.setDoc(fb.doc(g.db, 'devices', user.uid), { label: deviceName(), gate: g.user.email.toLowerCase(), at: fb.serverTimestamp() });
+    await fb.setDoc(fb.doc(g.db, ...BASE, 'devices', user.uid), { label: deviceName(), gate: g.user.email.toLowerCase(), at: fb.serverTimestamp() });
   };
   // 有人用 Google 驗證了：准許的就登記這台裝置；老闆還沒設過帳號、或是要重設密碼，就先設
   const knock = async (g, reset) => {
     const mail = g.user.email.toLowerCase(), root = await isRoot(g);
-    if (!root && (reset || !(await fb.getDocFromServer(fb.doc(g.db, 'gates', mail))).exists())) { await g.done(); throw fault(reset ? 'not-owner' : 'stranger', { mail }); }
+    if (!root && (reset || !(await fb.getDocFromServer(fb.doc(g.db, ...BASE, 'gates', mail))).exists())) { await g.done(); throw fault(reset ? 'not-owner' : 'stranger', { mail }); }
     if (root) {
-      const list = (await fb.getDocs(fb.collection(g.db, 'staff'))).docs.map((d) => plain(d.id, d.data())), owner = list.find((x) => x.role === 'owner');
+      const list = (await fb.getDocs(listOf('staff', g.db))).docs.map((d) => plain(d.id, d.data())), owner = list.find((x) => x.role === 'owner');
       if (!owner || reset) { guest = g; return tell({ step: 'first', owner, name: owner?.name || g.user.displayName || '', taken: list.filter((x) => x.role && x.role !== 'owner').map((x) => x.id) }); }
     }
     await register(g);
@@ -218,7 +219,7 @@ export function createBackend() {
     tell({ step: 'login', fresh: true });
   };
 
-  const profile = (id, d) => (!d || d.off || !d.role ? null : { uid: auth.currentUser.uid, dev: box.currentUser?.uid || '', id, name: d.name || id, role: d.role, ...Object.fromEntries(['cost', 'report', 'stock', 'void'].map((p) => [p, sees(d, p)])) });
+  const profile = (id, d) => (!d || d.off || !d.role ? null : { uid: auth.currentUser.uid, dev: box.currentUser?.uid || '', id, name: d.name || id, role: d.role, ...Object.fromEntries(['cost', 'report', 'stock', 'void'].map((p) => [p, sees(d, p)])), ...(d.stores?.length && { stores: d.stores }) });
   const come = async (me) => {
     mine = me;
     if (!ROOT) { mark.set(ME, JSON.stringify(me)); mark.set('shiji-role', JSON.stringify(['v10', me.role])); }
@@ -272,7 +273,7 @@ export function createBackend() {
     stops.forEach((s) => s());
     const saw = (sees(mine, 'cost') && !(same && sees(same, 'cost'))) || all;
     if (!same) mark.drop(ME);
-    try { sessionStorage.clear(); if (why) sessionStorage.setItem('shiji-why', why); } catch {}
+    try { sessionStorage.clear(); if (why) sessionStorage.setItem(keyOf('shiji-why'), why); } catch {}
     if (all) await store.clear(); else if (!same) await store.drop([...['costs', 'purchases', 'expenses'].map((t) => `${mine?.dev}:${t}`), ...(await store.all(`${mine?.dev}:out:`)).map((x) => x.key)]); // 同一個人的，重開時會照新的權限清
     // 通行證丟掉，下一個人登入會拿到新的。told：還沒跟資料庫說已經離開的話先留著，下次打開再補
     if (!same && told) await fb.signOut(auth).catch(() => {});
@@ -298,7 +299,7 @@ export function createBackend() {
     }
   };
   // 別的分頁換人或登出，這一頁也要跟著
-  addEventListener('storage', (e) => { if (e.key === ME && !ROOT && !leaving) { leaving = true; stops.forEach((s) => s()); fb.terminate(db).catch(() => {}).finally(() => location.reload()); } });
+  addEventListener('storage', (e) => { if (e.key === keyOf(ME) && !ROOT && !leaving) { leaving = true; stops.forEach((s) => s()); fb.terminate(db).catch(() => {}).finally(() => location.reload()); } });
 
   return {
     demo: false,
@@ -330,9 +331,9 @@ export function createBackend() {
     prepare: () => { if (!ROOT) ready(); },
 
     // 老闆設自己的帳號密碼
-    async setOwner({ account, name, password }) {
+    async setOwner({ account, name, password, deal }) {
       const g = guest, id = accountOf(account);
-      await send(g.user, [write(['staff', id], { name, role: 'owner' }, ['addedAt']), write(['secrets', id], { hash: await hashOf(id, password) }, ['at']), drop(['tries', id])]);
+      await send(g.user, [write(['staff', id], { name, role: 'owner' }, ['addedAt']), write(['secrets', id], { hash: await hashOf(id, password) }, ['at']), drop(['tries', id]), ...(deal ? [write(['config', 'deal'], { v: deal, who: name, mail: g.user.email }, ['at'])] : [])]);
       await register(g);
       await g.done();
       guest = null;
@@ -390,14 +391,14 @@ export function createBackend() {
       const hash = await hashOf(id, password);
       await send(auth.currentUser, [write(['secrets', id], { hash }, ['at']), drop(['tries', id]), ...uids.map((u) => drop(['sessions', u]))]);
     },
-    watchList: (name, onData, onError) => hold((ok, bad) => fb.onSnapshot(fb.collection(db, name), (s) => { ok(); onData(s.docs.map(rowOf)); }, bad), onError),
+    watchList: (name, onData, onError) => hold((ok, bad) => fb.onSnapshot(listOf(name), (s) => { ok(); onData(s.docs.map(rowOf)); }, bad), onError),
 
     // ── 資料 ──
 
     // 盯著一整個資料表；onData(清單, { all, live, cold })：all 連刪掉的都有，live 代表已經跟資料庫對過，cold 代表現在沒連著
     // days：只要最近幾天的（進銷存紀錄會越積越多）
     watchAll(name, onData, onError, { days } = {}) {
-      const col = fb.collection(db, name);
+      const col = listOf(name);
       const key = `${mine.dev}:${name}`;
       const rows = new Map();   // 畫面看到的（含還沒上傳的修改）
       const solid = new Map();  // 資料庫確認過的，存到這台裝置的是這份
@@ -496,11 +497,15 @@ export function createBackend() {
 
     // 客人剛送出、還沒收的單
     watchIntakes(onData, onError) {
-      const q = fb.query(fb.collection(db, 'intakes'), fb.orderBy('createdAt', 'desc'), fb.limit(50));
+      const q = fb.query(listOf('intakes'), fb.orderBy('createdAt', 'desc'), fb.limit(50));
       return hold((ok, bad) => fb.onSnapshot(q, (s) => { ok(); onData(s.docs.map(rowOf)); }, bad), onError);
     },
     watchShop(onData, onError) {
       return hold((ok, bad) => fb.onSnapshot(at('config', 'shop'), (s) => { ok(); onData(s.data() || {}); }, bad), onError);
+    },
+    // 租用的店：租到哪一天、是不是停用了。拾機改了，馬上就會知道
+    watchLease(onData, onError) {
+      return hold((ok, bad) => fb.onSnapshot(fb.doc(db, ...BASE), (s) => { ok(); if (s.exists()) onData(rowOf(s)); }, bad), onError);
     },
 
     // 進貨單照片，點開才讀
@@ -520,7 +525,7 @@ export function createBackend() {
     // 整個資料表，備份用（畫面上的進出紀錄只有最近 400 天）
     // 備份用，整份都要。沒連上網路時只拿得到這台存的一部分，那不能算備份
     async whole(name) {
-      const s = await fb.getDocs(fb.collection(db, name));
+      const s = await fb.getDocs(listOf(name));
       if (s.metadata.fromCache) throw fault('offline');
       return s.docs.map(rowOf);
     },
@@ -536,10 +541,11 @@ export function createBackend() {
         vendor: text('開這張單的廠商名稱，通常印在最上面。不是客戶、不是收件人'),
         no: text('單號'),
         date: text('開單日期，格式 YYYY-MM-DD，民國年要換成西元年'),
-        total: num('整張單的總金額'),
+        total: num('整張單最後要付的總金額（扣掉折扣和補貼、加上運費和稅之後的）'),
         items: Schema.array({ items: Schema.object({ properties: { name: Schema.string({ description: '品名，照單子上的字' }), spec: text('規格、顏色、等級'), qty: num('數量'), price: num('單價') } }) }),
+        extras: Schema.array({ description: '不是商品的列：運費、運費補貼、折扣、折讓、稅、手續費。沒有就給空的', items: Schema.object({ properties: { name: Schema.string({ description: '名稱，照單子上的字' }), amount: num('金額。單子上寫負數，或是補貼、折扣這種要扣掉的，填負數；要另外加收的填正數') } }) }),
       } });
-      const prompt = '這是台灣手機零件廠商開的銷售單或出貨單照片，可能是橫的、有皺摺、被手指擋到一部分。請把內容讀出來。每一列商品一筆，跨行的品名要接回同一筆。看不清楚或被擋住的欄位填 null，不要猜。如果單價被擋住但看得到金額和數量，用金額除以數量。不要輸出客戶的姓名、電話、地址。';
+      const prompt = '這是台灣手機零件廠商開的銷售單或出貨單照片，可能是橫的、有皺摺、被手指擋到一部分。請把內容讀出來。每一列商品一筆，跨行的品名要接回同一筆。看不清楚或被擋住的欄位填 null，不要猜。如果單價被擋住但看得到金額和數量，用金額除以數量。運費、補貼、折扣、稅這種不是商品的列放到 extras，不要放在 items，負號要照單子保留。不要輸出客戶的姓名、電話、地址。';
       const ai = fb.getAI(app, { backend: new fb.GoogleAIBackend() });
       let last;
       for (const model of AI_MODELS) {
@@ -552,7 +558,7 @@ export function createBackend() {
       throw last;
     },
 
-    newId: () => fb.doc(fb.collection(db, 'tickets')).id,
+    newId: () => fb.doc(listOf('tickets')).id,
 
     // 一次送出一組修改：全部成功或全部不動。成本會自動拆到 costs
     // auto：自動整理的，不是人改的，沒送出去也不用提醒，別台會再整理

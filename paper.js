@@ -1,13 +1,13 @@
 // paper.js：列印。收據（感熱紙或一般紙）、讓渡書、櫃檯立牌。標籤在 label.js
-import { FORM_URL, Modal, OPEN, Row, S, SHOP_NAME, backend, customerOf, device, dueOf, gotOf, html, money, pad, payName, paysOf, set, showDate, showPhone, tail, toast, useEffect, useState, useStore, wall, warrantyEnd } from './core.js?v=12';
-import { LabelButton, LabelSettings, ticketTag } from './label.js?v=12';
-import { Ink, agreeText, checkRows } from './check.js?v=12';
-import { batteryText, phoneName } from './phones.js?v=12';
-import { checkSet, codeOf, linkOf } from './cards.js?v=12';
+import { Logo, Modal, OPEN, Row, S, backend, customerOf, device, dueOf, gotOf, html, keyOf, money, pad, payName, paysOf, set, shopAt, showDate, showPhone, tail, toast, useEffect, useState, useStore, wall, warrantyEnd } from './core.js?v=15';
+import { LabelButton, LabelSettings, ticketTag } from './label.js?v=15';
+import { Ink, agreeText, checkRows } from './check.js?v=15';
+import { batteryText, phoneName } from './phones.js?v=15';
+import { checkSet, codeOf, linkOf } from './cards.js?v=15';
 
 // 用的是瀏覽器自己的列印，電腦裝得起來的印表機都能用。用什麼紙每台裝置自己記，因為每台接的印表機不一樣。
 
-const KEY = 'shiji-print';
+const KEY = keyOf('shiji-print');
 export const prefs = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
 export const keep = (patch) => { try { localStorage.setItem(KEY, JSON.stringify({ ...prefs(), ...patch })); } catch {} set({}); };
 const PAPERS = { 80: '感熱紙 80mm', 58: '感熱紙 58mm', a4: '一般紙 A4' };
@@ -33,24 +33,24 @@ export async function printOut(body, { w, h, margin = 0 } = {}) {
 }
 export function PrintRoom() {
   useStore();
-  return html`<div class="print">${S.paper || html`<${Stand} />`}</div>`;
+  return html`<div class="print">${S.paper}</div>`;
 }
 
 export function useQr(text) {
   const [svg, setSvg] = useState(null);
-  useEffect(() => { let on = true; import('./lib-qr.js?v=12').then((m) => on && setSvg(m.qrSvg(text))); return () => { on = false; }; }, [text]);
+  useEffect(() => { let on = true; import('./lib-qr.js?v=15').then((m) => on && setSvg(m.qrSvg(text))); return () => { on = false; }; }, [text]);
   return svg && html`<svg viewBox=${`0 0 ${svg.size} ${svg.size}`} role="img" aria-label="客人填單 QR 碼" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff" /><path d=${svg.path} fill="#000" /></svg>`;
 }
-const qrOf = async (text) => { const { qrSvg } = await import('./lib-qr.js?v=12'), q = qrSvg(text); return html`<svg class="qrcode" viewBox=${`3 3 ${q.size - 6} ${q.size - 6}`} shape-rendering="crispEdges" aria-hidden="true"><path d=${q.path} /></svg>`; };
+const qrOf = async (text) => { const { qrSvg } = await import('./lib-qr.js?v=15'), q = qrSvg(text); return html`<svg class="qrcode" viewBox=${`3 3 ${q.size - 6} ${q.size - 6}`} shape-rendering="crispEdges" aria-hidden="true"><path d=${q.path} /></svg>`; };
 
 // ═════════ 收據 ═════════
 
 // 有金額的那一段，金額靠右對齊
 const Rows = ({ rows }) => html`<dl class=${rows.some((r) => r && /\$\d/.test(r[1])) ? 'figs' : ''}>${rows.filter((r) => r && r[1] !== '' && r[1] != null).map(([k, v, big]) => html`<dt>${k}</dt><dd class=${big ? 'big' : ''}>${v}</dd>`)}</dl>`;
-function Receipt({ size, title, no, blocks, words, sign, name, foot, code }) {
-  const s = S.shop;
+function Receipt({ size, title, no, blocks, words, sign, name, foot, code, of }) {
+  const s = shopAt(of);
   return html`<div class="slipout" data-size=${size}>
-    <header><img src="logo-small.svg" alt="" /><div><h1>${SHOP_NAME}</h1><p>${[s.tel, s.hours].filter(Boolean).map((x) => html`<span key=${x}>${x}</span> `)}</p><p>${s.addr}</p></div></header>
+    <header><${Logo} /><div><h1>${s.name}</h1><p>${[s.tel, s.hours].filter(Boolean).map((x) => html`<span key=${x}>${x}</span> `)}</p><p>${s.addr}</p></div></header>
     <h2><span>${title}</span><b>${no}</b></h2>
     ${blocks.filter((b) => b.length).map((rows, i) => html`<${Rows} key=${i} rows=${rows} />`)}
     ${words && html`<div class="words">${words.split('\n').filter((x) => x.trim()).map((x, i) => html`<p key=${i}>${x}</p>`)}</div>`}
@@ -74,7 +74,7 @@ const gear = (t) => [['客人', who(customerOf(t))], ['手機', [device(t), t.co
 async function intakeSlip(size, t) {
   const c = customerOf(t), k = t.check, sheet = k?.sign ? await backend.signature(k.sign).catch(() => null) : null;
   await slipOut(size, {
-    title: '維修單', no: t.no, name: c.name, code: await lookup(c),
+    of: t, title: '維修單', no: t.no, name: c.name, code: await lookup(c),
     blocks: [[['收件', `${full(t.createdAt)} ${hour(t.createdAt)}`], ...gear(t), ['故障', (t.issues || []).join('、')], ['說明', t.desc], t.redo && ['回修', `原單 ${t.redo.no}`]], k ? checkRows(k) : [],
       [['報價', t.price == null ? '檢測後再通知' : money(t.price)], t.deposit > 0 && ['已收訂金', `${money(gotOf(t))}（${payName(t.depositBy)}）`], t.price != null && gotOf(t) > 0 && ['尾款', money(dueOf(t)), true]]],
     words: sheet?.words || agreeText(), sign: sheet || null, foot: ['取件時報手機末三碼，或帶這一張。'],
@@ -84,7 +84,7 @@ async function intakeSlip(size, t) {
 async function doneSlip(size, t) {
   const got = (t.paid ?? dueOf(t)) + gotOf(t), end = warrantyEnd(t), back = t.status === 'returned', tailPaid = t.paid ?? dueOf(t);
   await slipOut(size, {
-    title: back ? '退件單' : '維修收據', no: t.no, code: await lookup(customerOf(t)),
+    of: t, title: back ? '退件單' : '維修收據', no: t.no, code: await lookup(customerOf(t)),
     blocks: [[['取件', `${full(t.closedAt)} ${hour(t.closedAt)}`], ...gear(t), [back ? '沒有維修' : '維修', (t.issues || []).filter((x) => x !== '其他').join('、') || t.desc]],
       [t.deposit > 0 && ['訂金', `${showDate(t.depositAt || t.createdAt)} ${payName(t.depositBy)} ${money(t.deposit)}`], ...paysOf(t).map((p) => [p.amount < 0 ? '退款' : p.kind === 'deposit' ? '加收訂金' : '收款', `${showDate(p.t)} ${payName(p.by)} ${money(p.amount)}`]), !!tailPaid && [tailPaid < 0 ? '退款' : '取件收', `${payName(t.payBy)} ${money(tailPaid)}`], ['總共', money(got), true], t.owe > 0 && ['還欠', money(t.owe)]],
       back ? [] : [['保固', end ? `到 ${full(end)}` : '沒有保固'], ['說明', end ? S.shop.terms : '']]],
@@ -93,34 +93,31 @@ async function doneSlip(size, t) {
 }
 export async function saleSlip(size, x) {
   const c = customerOf(x), sum = x.items.reduce((a, i) => a + i.qty * i.price, 0);
-  await slipOut(size, { title: '銷售收據', no: '', code: x.customerId ? await lookup(c) : null,
+  await slipOut(size, { of: x, title: '銷售收據', no: '', code: x.customerId ? await lookup(c) : null,
     blocks: [[['日期', `${full(x.at || x.createdAt)} ${hour(x.at || x.createdAt)}`], x.customerId && ['客人', who(c)]], x.items.map((i) => [i.qty > 1 ? `${i.name} ×${i.qty}` : i.name, money(i.qty * i.price)]), [sum !== x.total && ['原價', money(sum)], ['總共', money(x.total), true], ['付款', payName(x.payBy)]]],
     foot: [NOTE] });
 }
 export async function phoneSlip(size, h) {
   const c = customerOf(h), end = warrantyEnd(h);
-  await slipOut(size, { title: '手機銷售單', no: '', name: c.name, sign: null, code: h.customerId ? await lookup(c) : null,
+  await slipOut(size, { of: h, title: '手機銷售單', no: '', name: c.name, sign: null, code: h.customerId ? await lookup(c) : null,
     blocks: [[['日期', full(h.soldAt)], h.customerId && ['客人', who(c)], ['手機', phoneName(h)], ['顏色', h.color], ['版本', h.ver], ['機況', [h.kind, h.look, h.kind !== '全新' && batteryText(h) && `電池 ${batteryText(h)}`].filter(Boolean).join('　')], ['IMEI', h.imei]], [['售價', money(h.soldPrice), true], ['付款', payName(h.payBy)], ['保固', end ? `到 ${full(end)}` : '沒有保固'], ['說明', end ? S.shop.terms : '']]],
     foot: [NOTE] });
 }
 
 // ═════════ 讓渡書 ═════════
 
-export const deedOut = (d) => printOut(html`<div class="deedout"><h1>手機讓渡書</h1>
-  <p>${d.name}（以下稱賣方）把下面這支手機賣給 ${SHOP_NAME}（以下稱店家）：</p>
+export const deedOut = (d, h) => printOut(html`<div class="deedout"><h1>手機讓渡書</h1>
+  <p>${d.name}（以下稱賣方）把下面這支手機賣給 ${shopAt(h).name}（以下稱店家）：</p>
   <${Rows} rows=${[['手機', d.title], ['IMEI', d.imei || '沒有填'], ['價錢', `${money(d.price)}（${payName(d.payBy)}）`], ['日期', full(d.t)], ['購買證明', d.proof || '沒有']]} />
   <h2>賣方確認</h2><ol>${String(d.words || '').split('\n').filter((x) => x.trim()).map((x, i) => html`<li key=${i}>${x}</li>`)}</ol>
   <h2>賣方資料</h2><${Rows} rows=${[['姓名', d.name], ['證件號碼', d.idNo], ['電話', showPhone(d.phone)], ['地址', d.addr || '沒有填'], ['店家核對', (d.ticks || '').split('、').filter(Boolean).join('、') || '沒有勾選']]} />
   <div class="sides"><div><span>賣方簽名</span>${d.path ? html`<${Ink} sign=${d} />` : html`<i></i>`}</div><div><span>店家經手</span><b>${d.by}</b></div></div>
-  <footer>${[SHOP_NAME, S.shop.addr, S.shop.tel].filter(Boolean).join('　')}</footer></div>`, { margin: 18 });
+  <footer>${[shopAt(h).name, shopAt(h).addr, shopAt(h).tel].filter(Boolean).join('　')}</footer></div>`, { margin: 18 });
 
 // ═════════ 立牌 ═════════
 
-function Stand() {
-  const qr = useQr(FORM_URL);
-  return html`<div class="card"><img src="logo.svg" alt="" /><h1>維修請先掃碼填單</h1>${qr}<p>填完跟店員報手機末三碼</p><p><b>${SHOP_NAME}</b></p></div>`;
-}
-export const standOut = () => printOut(null, { margin: 10 });
+const Stand = ({ qr, name }) => html`<div class="card"><${Logo} big /><h1>維修請先掃碼填單</h1>${qr}<p>填完跟店員報手機末三碼</p><p><b>${name}</b></p></div>`;
+export const standOut = async (url, name) => printOut(html`<${Stand} qr=${await qrOf(url)} name=${name} />`, { margin: 10 });
 
 // ═════════ 按鈕和設定 ═════════
 

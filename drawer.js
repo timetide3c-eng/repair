@@ -1,6 +1,6 @@
 // drawer.js：錢櫃和交班。老闆在「報表」的日報裡用；店員的選單上直接就是「交班」。
-import { Chips, Head, Modal, NumberDialog, PayBy, Row, S, ask, backend, can, cx, digits, gone, html, midnight, money, myName, notLater, now, nowT, payName, put, quit, save, showDate, showTime, toNum, up, useEffect, useState, wall, ymd } from './core.js?v=12';
-import { SOON, bizDay, cashOp, closeOf, counts, drawerNow, gapOf, gapText, redate, splitText } from './money.js?v=12';
+import { ALL, Chips, Head, Modal, NumberDialog, PayBy, Row, S, ask, backend, can, cx, digits, gone, html, midnight, money, multi, myName, myStores, notLater, now, nowT, payName, put, quit, save, showDate, showTime, tagOf, toNum, up, useEffect, useState, wall, ymd } from './core.js?v=15';
+import { SOON, bizDay, cashOp, closeOf, counts, drawerNow, gapOf, gapText, redate, splitText } from './money.js?v=15';
 
 const clock = (t) => showTime(t).split(' ')[1];
 const WD = '日一二三四五六';
@@ -78,16 +78,18 @@ export function Expense({ e = {}, day = nowT(), onClose }) {
   const boss = can('report');
   const [f, setF] = useState({ amount: String(e.amount ?? ''), cat: e.cat || '其他', note: e.note || '', date: e.date || ymd(Math.min(day, nowT())), pay: e.pay || 'cash' });
   const change = (patch) => setF((o) => ({ ...o, ...patch })), n = toNum(f.amount);
+  const which = S.store === ALL && multi() && !e.id, [where, setWhere] = useState(null); // 全部一起看的時候，要選是哪一家店花的
   const home = (pay) => (pay === 'bank' ? 'expenses' : 'drawer');
   const done = () => {
-    if (!n) return;
+    if (!n || (which && where == null)) return;
     onClose();
     const { pay, ...rest } = f, data = { ...rest, amount: n, note: f.note.trim(), ...(pay === 'bank' ? { pay } : { kind: 'out' }) };
-    const fresh = () => put(home(pay), backend.newId(), { ...data, by: e.by || myName(), madeAt: nowT(), createdAt: now() });
+    const fresh = () => put(home(pay), backend.newId(), { ...data, ...(e.id ? { store: e.store || '' } : which && { store: where }), by: e.by || myName(), madeAt: nowT(), createdAt: now() });
     save(!e.id ? [fresh()] : pay === e.pay ? [up(home(pay), e.id, { ...data, ...redate(f.date, e.madeAt || e.createdAt) })] : [up(home(e.pay), e.id, { deleted: true }), fresh()], e.id ? '已儲存' : `已記下 ${f.cat} ${money(n)}`);
   };
   const drop = () => { onClose(); save([up(home(e.pay), e.id, { deleted: true, gone: gone() })], '已刪除'); };
-  return html`<${Modal} title=${e.id ? '修改雜支' : '記雜支'} onClose=${onClose} end=${html`${e.id && can('void') && html`<button class="btn line" onClick=${drop}>刪除</button>`}<button class="btn full" disabled=${!n} onClick=${done}>${e.id ? '儲存' : '記下來'}</button>`}>
+  return html`<${Modal} title=${e.id ? '修改雜支' : '記雜支'} onClose=${onClose} end=${html`${e.id && can('void') && html`<button class="btn line" onClick=${drop}>刪除</button>`}<button class="btn full" disabled=${!n || (which && where == null)} onClick=${done}>${e.id ? '儲存' : '記下來'}</button>`}>
+    ${which && html`<p style="margin-bottom:8px">哪一家店</p><div class="chips" style="margin-bottom:14px">${myStores().filter((x) => !x.off).map((x) => html`<button type="button" key=${x.id} aria-pressed=${where === x.id ? 'true' : 'false'} onClick=${() => setWhere(x.id)}>${x.name}</button>`)}</div>`}
     <label><p style="margin-bottom:8px">花了多少</p><input class="big-in" inputmode="numeric" autofocus value=${f.amount} onInput=${(x) => change({ amount: digits(x.target.value).slice(0, 8) })} onKeyDown=${(x) => x.key === 'Enter' && done()} /></label>
     <div class="rows" style="padding:10px 0"><${Row} group label="類別"><${Chips} options=${boss ? SPEND : SPEND.filter((x) => x !== '薪水' && x !== '房租')} value=${f.cat} onPick=${(cat) => change({ cat: cat || '其他' })} /></${Row}>
       ${boss && html`<${Row} group label="怎麼付" hint=${f.pay === 'bank' ? '只有看得到報表的人知道，錢櫃不會變' : '從錢櫃拿的，交班的人看得到這筆'}>${e.id && !can('void') ? html`<p class="static">${payName(f.pay)}</p>` : html`<${PayBy} out value=${f.pay} onPick=${(pay) => change({ pay })} />`}</${Row}>`}
@@ -119,7 +121,7 @@ export function CloseList({ rows, setDlg }) {
   const who = [...each].filter((x) => x[1]).map(([name, v]) => `${name}${gapText(v)}`);
   return html`<div class="sec"><h3>交班紀錄${rows.length > 1 && html`<span class="muted">合計${gapText(off)}</span>`}</h3>
     ${rows.length > 1 && who.length > 0 && html`<p class="fine">${who.join('，')}</p>`}
-    ${rows.slice(0, all ? 400 : 8).map((c) => html`<div class="entry" key=${c.id}><span class="n">${showDate(c.date)}</span><div><p><button class="plain" onClick=${() => setDlg(c)}>${crew(c)}</button></p><p class="l2">${clock(c.at)}${c.cashIn == null ? '' : `，這班收 ${money(c.cashIn + (c.bankIn || 0))}`}</p><p class="l2">數到 ${money(c.count)}${c.take ? `，收走 ${money(c.take)}` : ''}</p>${c.note && html`<p class="l2">${c.note}</p>`}</div>${c.off == null && c.secret ? html`<span class="muted">老闆對</span>` : html`<b class=${cx('n', c.off < 0 && 'alert')}>${gapText(c.off)}</b>`}</div>`)}
+    ${rows.slice(0, all ? 400 : 8).map((c) => html`<div class="entry" key=${c.id}><span class="n">${showDate(c.date)}</span><div><p><button class="plain" onClick=${() => setDlg(c)}>${crew(c)}</button></p><p class="l2">${tagOf(c) && `${tagOf(c)}，`}${clock(c.at)}${c.cashIn == null ? '' : `，這班收 ${money(c.cashIn + (c.bankIn || 0))}`}</p><p class="l2">數到 ${money(c.count)}${c.take ? `，收走 ${money(c.take)}` : ''}</p>${c.note && html`<p class="l2">${c.note}</p>`}</div>${c.off == null && c.secret ? html`<span class="muted">老闆對</span>` : html`<b class=${cx('n', c.off < 0 && 'alert')}>${gapText(c.off)}</b>`}</div>`)}
     ${rows.length > 8 && !all && html`<p style="padding:10px 0 14px"><button class="plain" onClick=${() => setAll(true)}>看全部 ${rows.length} 筆</button></p>`}</div>`;
 }
 function CloseDetail({ c, onClose }) {
@@ -146,7 +148,7 @@ export function DrawerDialogs({ dlg, onClose, day }) {
 // 一筆一筆的錢。day：同一天的只要寫幾點
 export const MoneyRow = ({ e, day, setDlg }) => {
   const v = e.in - e.out, mine = e.edit && (can('void') || e.edit.by === myName()); // 別人記的，沒有「作廢和刪除」的權限不能改
-  return html`<div class="entry"><span class="n">${day ? (e.day ? '' : clock(e.t)) : showDate(e.t)}</span><div><p>${e.href ? html`<a href=${e.href}>${e.what}</a>` : mine ? html`<button class="plain" onClick=${() => setDlg(e.edit)}>${e.what || e.kind}</button>` : e.what || e.kind}</p><p class="l2">${[e.kind, e.who, e.bank && !(e.edit && !e.edit.madeAt) && payName(e.by)].filter(Boolean).join('，')}</p>${e.note && html`<p class="l2">${e.note}</p>`}</div><b class=${cx('n', v < 0 && 'alert')}>${v > 0 ? '+' : ''}${money(v)}</b></div>`;
+  return html`<div class="entry"><span class="n">${day ? (e.day ? '' : clock(e.t)) : showDate(e.t)}</span><div><p>${e.href ? html`<a href=${e.href}>${e.what}</a>` : mine ? html`<button class="plain" onClick=${() => setDlg(e.edit)}>${e.what || e.kind}</button>` : e.what || e.kind}</p><p class="l2">${[tagOf(e), e.kind, e.who, e.bank && !(e.edit && !e.edit.madeAt) && payName(e.by)].filter(Boolean).join('，')}</p>${e.note && html`<p class="l2">${e.note}</p>`}</div><b class=${cx('n', v < 0 && 'alert')}>${v > 0 ? '+' : ''}${money(v)}</b></div>`;
 };
 
 // 「交班」頁：給看不到報表的人用

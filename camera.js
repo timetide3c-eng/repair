@@ -1,5 +1,5 @@
 // camera.js：在網頁裡直接開鏡頭。拍進貨單、拍收件照片、掃 IMEI 條碼、掃自己印的標籤都用這個
-import { cx, html, imeiLooksWrong, useEffect, useRef, useState } from './core.js?v=12';
+import { cx, html, imeiLooksWrong, useEffect, useRef, useState } from './core.js?v=15';
 
 const WHY = {
   NotAllowedError: '相機被擋住了。到瀏覽器的網站設定，把這個網站的「相機」改成允許，再按一次。',
@@ -27,7 +27,7 @@ async function readCodes(cv, own) {
     } catch { builtin = null; }
   }
   if (builtin && !own) { try { return (await builtin.detect(cv)).map((c) => ({ text: c.rawValue, y: c.boundingBox.y })); } catch { builtin = null; } }
-  const { scanImage } = await import('./lib-scan.js?v=12');
+  const { scanImage } = await import('./lib-scan.js?v=15');
   return scanImage(cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, cv.width, cv.height));
 }
 // 條碼裡是不是 IMEI：15 碼（後面可能多兩碼版本號），而且檢查碼要對

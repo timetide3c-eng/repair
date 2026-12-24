@@ -1,10 +1,10 @@
 // my.js：客人用電話和密碼登入，看自己的維修和購買紀錄。
 // 只讀得到 cards/{自己的電話} 這一份，內容由後台整理，安全規則擋掉其他所有資料。
 // 第一次要有店家給的查詢碼（印在維修單上，或在店家傳的連結裡），才能設密碼。不然知道電話的人都能搶先設。
-import { html, render, useState, useEffect } from './lib-ui.js?v=12';
-import { FIREBASE, OWNED } from './config.js?v=12';
-import { shopInfo } from './shop.js?v=12';
-import { badPassword, hashOf } from './pass.js?v=12';
+import { html, render, useState, useEffect } from './lib-ui.js?v=15';
+import { BASE, FIREBASE, OWNED, TENANT, keyOf, pageUrl } from './config.js?v=15';
+import { firstOf, gone, lastBrand, okLogo, shopInfo, tabIcon } from './shop.js?v=15';
+import { badPassword, hashOf } from './pass.js?v=15';
 
 const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO;
 const money = (n) => '$' + Math.round(n || 0).toLocaleString('en-US');
@@ -18,11 +18,11 @@ const [, linkPhone = '', linkCode = ''] = /^#(0\d{8,9})(?:-(\d{6}))?$/.exec(loca
 if (linkPhone) history.replaceState(null, '', location.pathname + location.search);
 
 async function connect() {
-  if (DEMO) return (await import('./demo.js?v=12')).demoMember();
-  const fb = await import('./lib-firebase.js?v=12');
-  const app = fb.initializeApp(FIREBASE);
+  if (DEMO) return (await import('./demo.js?v=15')).demoMember();
+  const fb = await import('./lib-firebase.js?v=15');
+  const app = fb.initializeApp(FIREBASE, keyOf('[DEFAULT]'));
   const auth = fb.initializeAuth(app, { persistence: [fb.indexedDBLocalPersistence, fb.browserLocalPersistence] });
-  const db = fb.initializeFirestore(app, {}), at = (...p) => fb.doc(db, ...p), now = fb.serverTimestamp;
+  const db = fb.initializeFirestore(app, {}), at = (...p) => fb.doc(db, ...BASE, ...p), now = fb.serverTimestamp;
   await auth.authStateReady();
   const wrong = (code) => Object.assign(new Error(code), { code });
   let stop = () => {};
@@ -43,10 +43,15 @@ async function connect() {
 }
 
 // 帶著姓名電話去填維修單，不用再打一次
-const carry = (card) => { try { sessionStorage.setItem('shiji-me', JSON.stringify({ name: card.name || '', phone: card.phone || '' })); } catch {} };
-const Frame = ({ children }) => html`${DEMO && html`<p class="strip">示範版，都是假資料</p>`}<header><a href=${DEMO ? './?demo' : './'} aria-label="回首頁"><img src="logo.svg" alt="拾機" width="106" height="60" /></a><p>拾機手機<br />現場快速維修</p></header><main>${children}</main><p class="foot own">${OWNED}</p>`;
+const carry = (card) => { try { sessionStorage.setItem(keyOf('shiji-me'), JSON.stringify({ name: card.name || '', phone: card.phone || '' })); } catch {} };
+// 租用的店用他們自己的店名和 LOGO
+let own = TENANT && !DEMO ? lastBrand() : {};
+const Brand = () => (!TENANT ? html`<a href=${pageUrl('', DEMO ? 'demo' : '')} aria-label="回首頁"><img src="logo.svg" alt="拾機" width="106" height="60" /></a><p>拾機手機<br />現場快速維修</p>` : html`<a href=${pageUrl('', DEMO ? 'demo' : '')} aria-label="回首頁">${own.name && (okLogo(own.logo) ? html`<img class="plate" src=${own.logo} alt="" />` : html`<span class="plate one">${firstOf(own.name)}</span>`)}</a><p>${own.name}</p>`);
+const Frame = ({ children }) => html`${DEMO && html`<p class="strip">示範版，都是假資料</p>`}<header><${Brand} /></header><main>${children}</main><p class="foot own">${OWNED}</p>`;
 
 function App({ me }) {
+  const [, redraw] = useState(0);
+  useEffect(() => { shopInfo(null, DEMO).then((s) => { if (s.gone || s.shut) return gone(s.name); if (!TENANT) return; own = s; document.title = `我的紀錄｜${s.name}`; tabIcon(s); redraw(1); }).catch(() => {}); }, []);
   const [phone, setPhone] = useState(undefined), [card, setCard] = useState(undefined), [err, setErr] = useState(''), [form, setForm] = useState(link.code ? 'new' : 'in');
   useEffect(() => { me.who().then((p) => setPhone(p && (!linkPhone || linkPhone === p) ? p : ''), () => { setPhone(''); setErr('連不上網路，檢查一下再重新整理。'); }); }, []);
   useEffect(() => {
@@ -110,15 +115,14 @@ function Card({ card }) {
   const open = card.rows.filter((r) => r.open), past = card.rows.filter((r) => !r.open && (tab === 'all' || r.k === tab));
   const kinds = Object.keys(KIND).filter((k) => card.rows.some((r) => !r.open && r.k === k));
   const until = (t) => { if (!t) return ''; const left = Math.round((t - new Date().setHours(0, 0, 0, 0)) / 864e5); return left >= 0 ? `保固到 ${day(t)}，還有 ${left} 天` : `保固已在 ${day(t)} 到期`; };
-  const slip = (r, i) => html`<div class="slip" data-k=${r.open ? 'open' : r.k} key=${i}><div class="stub"><b>${day(r.at)}</b><small>${KIND[r.k]}</small></div><div class="in"><div class="l1"><strong>${r.title}</strong>${r.amount != null && html`<b>${money(r.amount)}</b>`}</div>${r.text && html`<p>${r.text}</p>`}${r.open ? html`<p class="st">${r.st}${r.due ? `，尾款 ${money(r.due)}` : ''}</p>` : r.st === '未修退回' ? html`<p>沒有維修，已退回</p>` : ''}${until(r.until) && html`<p>${until(r.until)}</p>`}</div></div>`;
+  const slip = (r, i) => html`<div class="slip" data-k=${r.open ? 'open' : r.k} key=${i}><div class="stub"><b>${day(r.at)}</b><small>${KIND[r.k]}</small></div><div class="in"><div class="l1"><strong>${r.title}</strong>${r.amount != null && html`<b>${money(r.amount)}</b>`}</div>${r.text && html`<p>${r.text}</p>`}${r.shop && html`<p>${r.shop}</p>`}${r.open ? html`<p class="st">${r.st}${r.due ? `，尾款 ${money(r.due)}` : ''}</p>` : r.st === '未修退回' ? html`<p>沒有維修，已退回</p>` : ''}${until(r.until) && html`<p>${until(r.until)}</p>`}</div></div>`;
   return html`<div class="top solo two"><div><h1>${card.name || '您'}的紀錄</h1><small>${card.rows.length ? `共 ${card.rows.length} 筆` : '目前還沒有紀錄'}</small></div>${card.spent > 0 && html`<div><p class="big">${money(card.spent)}</p><small>累計花費</small></div>`}</div>
     ${!card.rows.length && html`<p class="sum">帳號設好了。之後在店裡維修或購買，就會出現在這裡。</p>`}
     ${open.length > 0 && html`<p class="sum"><b>處理中</b></p>${open.map(slip)}`}
     ${kinds.length > 1 && html`<div class="tabs">${[['all', '全部'], ...kinds.map((k) => [k, KIND[k]])].map(([k, n]) => html`<button key=${k} aria-pressed=${tab === k ? 'true' : 'false'} onClick=${() => setTab(k)}>${n}</button>`)}</div>`}
     ${past.length > 0 && html`<p class="sum">${tab === 'all' ? '全部' : KIND[tab]} <b class="n">${past.length}</b> 筆，花了 <b class="n">${money(past.reduce((a, r) => a + (r.amount || 0), 0))}</b></p>${past.map(slip)}`}
-    <a class="btn white" href=${DEMO ? 'form.html?demo' : 'form.html'} onClick=${() => carry(card)}>填新的維修單</a>`;
+    <a class="btn white" href=${pageUrl('form.html', DEMO ? 'demo' : '')} onClick=${() => carry(card)}>填新的維修單</a>`;
 }
 
-shopInfo(null, DEMO).catch(() => {});
 const root = document.getElementById('app');
 try { const me = await connect(); root.textContent = ''; render(html`<${App} me=${me} />`, root); } catch (e) { console.error(e); root.innerHTML = '<p class="wait">打不開，檢查一下網路再重新整理。</p>'; }

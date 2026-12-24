@@ -1,11 +1,16 @@
 // demo.js：示範模式（admin.html?demo）。全部是假資料，只存在這個瀏覽器，不會連到真的資料庫。
-import { HIDDEN, cut, hideCosts } from './costs.js?v=12';
-import { PERMS, accountOf, sees } from './pass.js?v=12';
+import { TENANT, keyOf } from './config.js?v=15';
+import { DEMO_NAME, DEMO_STORES } from './shop.js?v=15';
+import { HIDDEN, cut, hideCosts } from './costs.js?v=15';
+import { PERMS, accountOf, sees } from './pass.js?v=15';
 
-const KEY = 'shiji-demo-7', INTAKE_KEY = 'shiji-demo-intakes', WHO = 'shiji-demo-who';
+const TWO = /[?&]stores/.test(location.search); // ?demo&stores：兩家店的樣子
+const KEY = keyOf(TWO ? 'shiji-demo-7-two' : 'shiji-demo-7'), INTAKE_KEY = keyOf(TWO ? 'shiji-demo-intakes-two' : 'shiji-demo-intakes'), WHO = keyOf('shiji-demo-who');
 // ?demo&staff：看員工登入後的樣子，?demo&staff=cost,void 可以指定權限。?demo&door=google、first、login：看進門的畫面
 const ASK = new URLSearchParams(location.search), STAFF = ASK.has('staff'), DAY = 864e5;
 const DEMO_PASS = 'demo1234';
+// 租用的店（?demo&s=代號）：&lease=soon、late、read、shut 看快到期、過期、只能看、鎖住的樣子
+const LEASE = { name: DEMO_NAME, fee: 500, pay: '轉帳後把末五碼傳 LINE 給拾機：timetide_3c', until: new Date().setHours(23, 59, 59, 0) + ({ soon: 5, late: -3, read: -12, shut: -70 }[ASK.get('lease')] ?? 38) * DAY };
 const at = (days, h = 14, m = 0) => { const d = new Date(Date.now() - days * DAY); d.setHours(h, m, 0, 0); return Math.min(d.getTime(), Date.now() - 6e4); };
 const ymd = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const no = (t, n) => ymd(t).slice(2).replace(/-/g, '') + '-' + String(n).padStart(2, '0');
@@ -114,13 +119,27 @@ function seed() {
     closes.push({ id: `z${d}${h}`, kind: 'close', shift, date: ymd(t), at: t, start: keep, cashIn, cashOut, added: 0, taken: 0, bankIn: add(bank.filter((x) => x[0] > from && x[0] <= t)), due, count, off, take, keep: count - take, who, by: '店長', mail: 'demo@example.com', note: off === -100 ? '找錯錢' : '', createdAt: t, updatedAt: t });
     keep = count - take; from = t;
   }
-  const db = { customers, parts, tickets, phones, vendors, purchases, sales, returns, moves, expenses, drawer, closes, staff: [{ id: '店長', name: '店長', role: 'owner', addedAt: at(300), savedAt: at(6) }, { id: '小幫手', name: '小幫手', role: 'staff', cost: false, report: false, stock: true, void: false, off: false, addedAt: at(90) }, { id: 'n-demo', name: '阿華' }], shop: { tel: '', line: '', ig: 'timetide_3c', addr: '', hours: '' } };
+  const db = { customers, parts, tickets, phones, vendors, purchases, sales, returns, moves, expenses, drawer, closes, staff: [{ id: '店長', name: '店長', role: 'owner', addedAt: at(300), savedAt: at(6) }, { id: '小幫手', name: '小幫手', role: 'staff', cost: false, report: false, stock: true, void: false, off: false, addedAt: at(90) }, { id: 'n-demo', name: '阿華' }], shop: { tel: '', line: '', ig: TENANT ? '' : 'timetide_3c', addr: '', hours: '' } };
+  if (TWO) split(db);
   // 跟正式版一樣，成本拆出來另外放
   db.costs = [];
   for (const t of HIDDEN) db[t] = db[t].map((r) => { const { open, secret } = cut(t, r); if (t !== 'moves' && Object.values(secret).some((v) => v != null)) db.costs.push({ id: `${t}_${r.id}`, ...secret, updatedAt: r.updatedAt }); return open; });
   Object.assign(db, { cash: [], gates: [{ id: 'shop@example.com', at: at(80) }], secrets: [{ id: '店長', hash: DEMO_PASS }, { id: '小幫手', hash: DEMO_PASS }],
     devices: [{ id: 'demo', label: '櫃檯電腦', gate: 'shop@example.com', at: at(80) }, { id: 'demo-2', label: '小幫手的手機', gate: 'helper@example.com', at: at(30) }], sessions: [{ id: 'demo', by: 'demo', who: '店長', at: at(0, 9) }, { id: 'demo-2', by: 'demo-2', who: '小幫手', at: at(1, 18) }] });
   return db;
+}
+
+// 兩家店：一部分的單、手機、料件算中和店的，小幫手只在中和店上班
+function split(db) {
+  const b = (x) => Object.assign(x, { store: 'b' }), some = (list, ids) => list.filter((x) => ids.includes(x.id)).forEach(b);
+  some(db.tickets, ['t2', 't5', 't9']);
+  db.tickets.filter((x) => x.id[0] === 'x' && x.id.slice(1) % 3 === 1).forEach(b);
+  for (const t of db.tickets) if (t.store) t.no = 'B' + t.no;
+  some(db.phones, ['h2', 'h4']);
+  db.sales.filter((_, i) => i % 3 === 1).forEach(b);
+  for (const p of db.parts.filter((_, i) => i % 3 === 0)) db.parts.push(b({ ...p, id: p.id + 'b', qty: Math.max(1, p.qty - 1), place: '' }));
+  db.shop.stores = DEMO_STORES;
+  db.staff.find((x) => x.id === '小幫手').stores = ['b'];
 }
 
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
@@ -153,7 +172,7 @@ export function createBackend() {
   const come = (id) => {
     const s = db.staff.find((x) => x.id === id) || db.staff.find((x) => x.role === 'owner'), only = ASK.get('staff');
     const may = s.role !== 'owner' && STAFF && only ? { ...s, ...Object.fromEntries(PERMS.map(([k]) => [k, only.split(',').includes(k)])) } : s;
-    me = { uid: 'demo', dev: 'demo', id: s.id, name: s.name, role: s.role, ...Object.fromEntries(PERMS.map(([k]) => [k, sees(may, k)])) };
+    me = { uid: 'demo', dev: 'demo', id: s.id, name: s.name, role: s.role, ...Object.fromEntries(PERMS.map(([k]) => [k, sees(may, k)])), ...(s.stores?.length && { stores: s.stores }) };
     if (keep.get() != null || ASK.has('door')) keep.set(s.id);
     tell({ step: 'in', me });
   };
@@ -185,7 +204,7 @@ export function createBackend() {
     },
     unsent: async () => 0,
     reach: async () => true,
-    async leave(all, why) { keep.set(''); try { if (why) sessionStorage.setItem('shiji-why', why); } catch {} location.reload(); },
+    async leave(all, why) { keep.set(''); try { if (why) sessionStorage.setItem(keyOf('shiji-why'), why); } catch {} location.reload(); },
     reset() { try { for (const k of [KEY, INTAKE_KEY]) localStorage.removeItem(k); sessionStorage.clear(); } catch {} location.reload(); },
     async hire(id, data, password) {
       await wait();
@@ -198,7 +217,8 @@ export function createBackend() {
     tidy: async () => {},
     watchAll: (name, cb) => on(name, () => { const all = db[name].map((r) => ({ ...r })); cb(all.filter((r) => !r.deleted), { all, live: true }); }),
     watchIntakes: (cb) => on('intakes', () => cb([...intakes()])),
-    watchShop: (cb) => on('shop', () => cb({ ...db.shop })),
+    watchShop: (cb) => on('shop', () => cb({ ...db.shop, ...(TENANT && !db.shop.name && { name: DEMO_NAME }) })),
+    watchLease: (cb) => on('lease', () => cb(LEASE)),
     photo: async (id) => photos[id] || '',
     shot: async (id) => kept.shots[id]?.img || '',
     signature: async (id) => kept.signs[id] || null,
@@ -229,7 +249,7 @@ export function createBackend() {
         if (col === 'photos') { photos[id] = data.img; continue; }
         if (kept[col]) { if (op === 'delete') delete kept[col][id]; else kept[col][id] = apply({ id }, data); continue; }
         if (['keys', 'knocks', 'cards'].includes(col)) continue;
-        if (col === 'config') { db.shop = apply({}, data); touched.add('shop'); continue; }
+        if (col === 'config') { db.shop = apply(op === 'merge' ? { ...db.shop } : {}, data); touched.add('shop'); continue; }
         if (col === 'intakes') { mem = intakes().filter((x) => x.id !== id); write(INTAKE_KEY, mem); touched.add('intakes'); continue; }
         const list = db[col]; const i = list.findIndex((r) => r.id === id);
         if (op === 'delete') { if (i >= 0) list.splice(i, 1); } else if (op === 'set') {

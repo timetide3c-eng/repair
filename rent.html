@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="same-origin">
+<meta name="theme-color" content="#0E3E50">
+<title>租給同行｜拾機</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script>/* 跟這台後台用同一種介面 */ (function () { var q = /[?&]ui=(\w+)/.exec(location.search), u = q && q[1]; try { u = u || localStorage.getItem('shiji-ui') || localStorage.getItem('shiji-shop-ui'); } catch (e) {} document.documentElement.setAttribute('data-ui', u || 'slip'); })();</script>
+<link rel="stylesheet" href="admin.css?v=15">
+<link rel="stylesheet" href="ui-board.css?v=15">
+<link rel="stylesheet" href="ui-meter.css?v=15">
+<style>
+.rent { max-width: 720px; margin: 0 auto; padding: 0 12px calc(32px + env(safe-area-inset-bottom)); }
+.rent .head { position: static; margin: 0; padding: 18px 0 8px; }
+.rent .bar { position: static; margin: 0; padding: 14px 0 8px; }
+.rent .slips { grid-template-columns: minmax(0, 1fr); }
+.rent .slip .stub b { font-size: 22px; }
+.rent .links p { padding: 9px 0; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere; } .rent .links small { display: block; color: var(--ink-2); font-size: 14px; }
+.rent .pay { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--rule); }
+.rent .own { padding-top: 24px; } .rent .big small { margin: 0 8px 0 0; }
+</style>
+</head>
+<body>
+<div id="app"><p class="boot">開啟中…</p></div>
+<noscript>這一頁需要開啟 JavaScript 才能使用。</noscript>
+<script type="module" src="rent.js?v=15"></script>
+</body>
+</html>

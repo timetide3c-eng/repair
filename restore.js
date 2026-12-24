@@ -1,7 +1,7 @@
 // restore.js：備份和還原。只有老闆用得到。
-import { Modal, NO_LOGIN, S, backend, download, html, myName, now, nowT, okPhone, partsOf, put, showDate, showTime, toast, up, useState, ymd } from './core.js?v=12';
-import { signsOf } from './check.js?v=12';
-import { forgotten } from './customers.js?v=12';
+import { Modal, NO_LOGIN, S, TENANT, backend, download, html, myName, now, nowT, okPhone, partsOf, put, short, showDate, showTime, toast, up, useState, ymd } from './core.js?v=15';
+import { signsOf } from './check.js?v=15';
+import { forgotten } from './customers.js?v=15';
 
 // 備份檔裡是資料庫的原樣（成本另外一張表），時間都是毫秒數字。雲端硬碟每小時存的那一份也是同一種格式。
 
@@ -18,7 +18,7 @@ export async function exportAll(quiet) {
   try {
     const far = await Promise.all(FAR.map((t) => backend.whole(t)));
     const tables = Object.fromEntries(Object.keys(NAMES).map((t) => [t, shown(FAR.includes(t) ? far[FAR.indexOf(t)] : S.whole[t] || [])]));
-    download(`拾機備份_${ymd()}_${showTime(nowT()).split(' ')[1].replace(':', '')}.json`, JSON.stringify({ kind: 'shiji-backup', v: 2, at: nowT(), from: 'app', tables: { ...tables, staff: S.staff, config: [{ id: 'shop', ...S.shop }] } }), 'application/json');
+    download(`${short()}備份_${ymd()}_${showTime(nowT()).split(' ')[1].replace(':', '')}.json`, JSON.stringify({ kind: 'shiji-backup', v: 2, at: nowT(), from: 'app', ...(TENANT && { shop: TENANT }), tables: { ...tables, staff: S.staff, config: [{ id: 'shop', ...S.shop }] } }), 'application/json');
   } catch (e) { console.error(e); toast('備份要連上網路才能存完整，連上再按一次', { bad: true }); return false; }
   const boss = S.staff.find((x) => x.role === 'owner');
   if (boss) backend.commit([up('staff', boss.id, { savedAt: nowT() })]).catch(() => {});
@@ -30,6 +30,7 @@ export async function exportAll(quiet) {
 async function read(file) {
   const text = /\.gz$/i.test(file.name) ? await new Response(file.stream().pipeThrough(new DecompressionStream('gzip'))).text() : await file.text(), d = JSON.parse(text);
   if (d.kind !== 'shiji-backup' || !d.tables) throw new Error(d.tickets ? 'old' : 'kind');
+  if ((d.shop || '') !== TENANT) throw new Error('shop'); // 別家店的，還原進來會整個亂掉
   return d;
 }
 const tidy = (v) => (Array.isArray(v) ? v.map(tidy) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, tidy(v[k])])) : v);
@@ -109,7 +110,7 @@ export function Restore() {
       setPlan({ at: d?.at, pics, ...(d ? await compare(d) : { list: [] }) });
     } catch (x) {
       console.error(x);
-      toast(x.message === 'old' ? '這是第 11 版以前存的備份，這裡還原不了' : x.message === 'kind' || x instanceof SyntaxError ? '這不是拾機的備份檔' : '讀不了。檔案壞了，或是現在沒有網路', { bad: true });
+      toast(x.message === 'old' ? '這是第 11 版以前存的備份，這裡還原不了' : x.message === 'shop' ? '這是別家店的備份，不能還原到這裡' : x.message === 'kind' || x instanceof SyntaxError ? '這不是這個系統的備份檔' : '讀不了。檔案壞了，或是現在沒有網路', { bad: true });
     }
     setBusy('');
   };

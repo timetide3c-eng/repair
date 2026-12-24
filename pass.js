@@ -1,5 +1,5 @@
 // pass.js：帳號、密碼和權限。後台畫面和資料層共用
-import { FIREBASE } from './config.js?v=12';
+import { BASE, FIREBASE } from './config.js?v=15';
 
 // 每個人可以分開開關的權限。老闆全部都有
 export const PERMS = [
@@ -20,7 +20,7 @@ export const badPassword = (p, id) => (p.length < 6 ? '密碼至少 6 個字' : 
 export async function hashOf(id, password) {
   const bytes = (t) => new TextEncoder().encode(t);
   const key = await crypto.subtle.importKey('raw', bytes(String(password).normalize('NFKC')), 'PBKDF2', false, ['deriveBits']);
-  const out = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: bytes(`${FIREBASE.projectId}/${id}`), iterations: 300000 }, key, 256);
+  const out = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: bytes([FIREBASE.projectId, ...BASE, id].join('/')), iterations: 300000 }, key, 256);
   return [...new Uint8Array(out)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 

@@ -1,6 +1,7 @@
 // door.js：進後台的畫面。先用 Google 驗證這台裝置（只要一次），再輸入自己的帳號密碼
-import { accountOf, badAccount, badPassword } from './pass.js?v=12';
-import { OWNED, Row, S, backend, cx, html, set, useEffect, useMemo, useRef, useState } from './core.js?v=12';
+import { accountOf, badAccount, badPassword } from './pass.js?v=15';
+import { Logo, OWNED, Row, S, TENANT, backend, cx, html, keyOf, set, short, useEffect, useMemo, useRef, useState } from './core.js?v=15';
+import { DEAL_V, Deal } from './lease.js?v=15';
 
 // 密碼欄不用瀏覽器的「密碼」格式：店裡的電腦大家共用，瀏覽器記住老闆的密碼就白做了
 const MASK = window.CSS?.supports?.('-webkit-text-security', 'disc');
@@ -16,10 +17,10 @@ const WORDS = {
   'auth/admin-restricted-operation': '資料庫還沒開啟「匿名」登入方式，要先到 Firebase 控制台打開。', 'auth/operation-not-allowed': '資料庫還沒開啟「匿名」登入方式，要先到 Firebase 控制台打開。',
   'resource-exhausted': '今天的免費額度用完了，下午 4 點左右會恢復。', 'shiji/device': '這台裝置要重新用 Google 驗證，重新整理這一頁再試。', 'shiji/wrong': '帳號或密碼不對。',
 };
-const sayOf = (e) => (!e ? '' : e.code === 'shiji/stranger' ? `${e.mail} 還沒有准許。請老闆到「設定」的「准許的 Google 帳號」加入。` : e.code === 'shiji/not-owner' ? `${e.mail} 不是老闆的 Google 帳號。員工忘記密碼，請老闆在「設定」裡重設。`
+const sayOf = (e) => (!e ? '' : e.code === 'shiji/stranger' ? `${e.mail} 還沒有准許。${TENANT ? '你是老闆的話，跟拾機說你用的是這個帳號；店員' : ''}請老闆到「設定」的「准許的 Google 帳號」加入。` : e.code === 'shiji/not-owner' ? `${e.mail} 不是老闆的 Google 帳號。員工忘記密碼，請老闆在「設定」裡重設。`
   : e.code === 'shiji/wait' ? `試錯太多次了，等 ${e.seconds} 秒再試。` : e.code === 'shiji/wrong' && e.n >= 10 ? '帳號或密碼不對。已經錯了十次，一分鐘後才能再試。' : WORDS[e.code] ?? `沒有成功：${e.code || e.message}`);
 
-const Frame = ({ title, children, err }) => html`<main class="door"><img src="logo-full.png" alt="拾機" /><h1>${title}</h1>${children}${err && html`<p class="alert" role="alert">${err}</p>`}<p class="own">${OWNED}</p></main>`;
+const Frame = ({ title, children, err }) => html`<main class="door"><${Logo} full alt="1" /><h1>${title}</h1>${children}${err && html`<p class="alert" role="alert">${err}</p>`}<p class="own">${OWNED}</p></main>`;
 // 按鈕按下去要等的動作：等的時候不能再按，失敗就把原因寫出來
 function useTry(first) {
   const [busy, setBusy] = useState(false), [err, setErr] = useState(first || '');
@@ -30,24 +31,24 @@ function useTry(first) {
 function Google({ root }) {
   const { busy, err, run } = useTry(sayOf(S.door.error));
   useEffect(() => backend.prepare?.(), []);
-  if (webview) return html`<${Frame} title="拾機後台"><p>這裡是 App 內建的瀏覽器，Google 不讓人在這裡登入。請點右上角選單，改用 Safari 或 Chrome 開啟。</p></${Frame}>`;
-  return html`<${Frame} title=${root ? '老闆備用入口' : '拾機後台'} err=${err}>
+  if (webview) return html`<${Frame} title=${`${short()}後台`}><p>這裡是 App 內建的瀏覽器，Google 不讓人在這裡登入。請點右上角選單，改用 Safari 或 Chrome 開啟。</p></${Frame}>`;
+  return html`<${Frame} title=${root ? '老闆備用入口' : `${short()}後台`} err=${err}>
     <p>${root ? '用老闆的 Google 帳號直接進後台。重新整理或關掉這一頁就會登出。' : '這台裝置第一次用，先用 Google 驗證一次。之後只要輸入自己的帳號密碼，Google 不會留在這台裝置上。'}</p>
     <button class="btn" disabled=${busy} onClick=${() => run(() => backend.google())}>${busy ? '等待驗證…' : root ? '用老闆的 Google 登入' : '用 Google 驗證這台裝置'}</button></${Frame}>`;
 }
 
 // 用過這台裝置的帳號，換班時點名字就好
-const RECENT = 'shiji-names';
+const RECENT = keyOf('shiji-names');
 const recent = () => { try { return JSON.parse(localStorage.getItem(RECENT)) || []; } catch { return []; } };
 const remember = (id) => { try { localStorage.setItem(RECENT, JSON.stringify([id, ...recent().filter((x) => x !== id)].slice(0, 6))); } catch {} };
 
 function Login() {
   const names = useMemo(recent, []), [f, setF] = useState({ account: '', password: '' }), [help, setHelp] = useState(false), box = useRef();
-  const why = useMemo(() => { try { const w = sessionStorage.getItem('shiji-why'); sessionStorage.removeItem('shiji-why'); return w; } catch { return ''; } }, []);
+  const why = useMemo(() => { try { const k = keyOf('shiji-why'), w = sessionStorage.getItem(k); sessionStorage.removeItem(k); return w; } catch { return ''; } }, []);
   const { busy, err, setErr, run } = useTry(why === 'kick' ? '這台被登出了，或這個帳號停用了。有問題請找老闆。' : why === 'idle' ? '一段時間沒人用，自動登出了。' : '');
   const change = (patch) => { setErr(''); setF((o) => ({ ...o, ...patch })); };
   const enter = (e) => { e.preventDefault(); run(async () => { woke(); await backend.login(f.account, f.password); remember(accountOf(f.account)); }); };
-  return html`<${Frame} title="拾機後台" err=${err}>
+  return html`<${Frame} title=${`${short()}後台`} err=${err}>
     <form class="sheet key" onSubmit=${enter}>
       <${Row} group label="帳號"><input autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20" aria-label="帳號" autofocus=${!names.length} value=${f.account} onInput=${(e) => change({ account: e.target.value })} />
         ${names.length > 0 && html`<div class="chips">${names.map((n) => html`<button type="button" key=${n} aria-pressed=${accountOf(f.account) === n ? 'true' : 'false'} onClick=${() => { change({ account: n }); box.current?.querySelector('.secret')?.focus(); }}>${n}</button>`)}</div>`}</${Row}>
@@ -60,13 +61,14 @@ function Login() {
 function First() {
   const { owner, name, taken = [] } = S.door;
   const [f, setF] = useState({ account: owner?.id || '', name: name || '', password: '', twice: '' }), { busy, err, setErr, run } = useTry();
+  const deal = TENANT && !owner, [agree, setAgree] = useState(false), [read, setRead] = useState(false); // 租用的店第一次用，要同意約定
   const change = (patch) => { setErr(''); setF((o) => ({ ...o, ...patch })); };
   const id = accountOf(f.account);
   const submit = (e) => {
     e.preventDefault();
-    const bad = badAccount(id) || (taken.includes(id) && '這個帳號已經是員工的了，換一個') || (!f.name.trim() && '填一下名字，交班和紀錄會用到') || badPassword(f.password, id) || (f.password !== f.twice && '兩次打的密碼不一樣');
+    const bad = badAccount(id) || (taken.includes(id) && '這個帳號已經是員工的了，換一個') || (!f.name.trim() && '填一下名字，交班和紀錄會用到') || badPassword(f.password, id) || (f.password !== f.twice && '兩次打的密碼不一樣') || (deal && !agree && '看一下租用約定，同意的話打個勾');
     if (bad) return setErr(bad);
-    run(async () => { woke(); await backend.setOwner({ account: id, name: f.name.trim(), password: f.password }); remember(id); });
+    run(async () => { woke(); await backend.setOwner({ account: id, name: f.name.trim(), password: f.password, ...(deal && { deal: DEAL_V }) }); remember(id); });
   };
   return html`<${Frame} title=${owner ? '重設老闆的密碼' : '先設定老闆的帳號'} err=${err}>
     <p>${owner ? 'Google 驗證過了，輸入新的密碼。' : '以後進後台，每個人用自己的帳號密碼。先設定你自己的，進去之後再到「設定」加員工。'}</p>
@@ -75,7 +77,8 @@ function First() {
       <${Row} label="名字"><input autocomplete="off" maxlength="20" placeholder="交班和紀錄上會顯示" value=${f.name} onInput=${(e) => change({ name: e.target.value })} /></${Row}>
       <${Row} group label="密碼"><${Secret} label="密碼" placeholder="至少 6 個字" value=${f.password} onInput=${(password) => change({ password })} /></${Row}>
       <${Row} group label="再打一次"><${Secret} label="再打一次密碼" value=${f.twice} onInput=${(twice) => change({ twice })} /></${Row}>
-      <button class="btn full" disabled=${busy}>${busy ? '設定中…' : owner ? '改好，進後台' : '設定好，進後台'}</button></form></${Frame}>`;
+      ${deal && html`<p class="dealrow"><label class="tick"><input type="checkbox" checked=${agree} onChange=${(e) => { setErr(''); setAgree(e.target.checked); }} /><span>我看過租用約定，同意</span></label><button type="button" class="plain" onClick=${() => setRead(true)}>看約定</button></p>`}
+      <button class="btn full" disabled=${busy}>${busy ? '設定中…' : owner ? '改好，進後台' : '設定好，進後台'}</button></form>${read && html`<${Deal} onClose=${() => setRead(false)} />`}</${Frame}>`;
 }
 
 export function Door() {
@@ -87,7 +90,7 @@ export function Door() {
 }
 
 // ── 放著沒人用就自動登出 ── 每台裝置自己設定，預設不用
-const IDLE = 'shiji-idle', SEEN = 'shiji-seen';
+const IDLE = keyOf('shiji-idle'), SEEN = keyOf('shiji-seen');
 const num = (k) => { try { return Number(localStorage.getItem(k)) || 0; } catch { return 0; } };
 export const idleMinutes = () => num(IDLE);
 export const setIdle = (m) => { try { localStorage.setItem(IDLE, String(m)); } catch {} woke(); set({}); };

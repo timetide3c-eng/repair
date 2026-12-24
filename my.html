@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant-TW">
+<html lang="zh-Hant-TW" data-title="我的紀錄">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -8,14 +8,17 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#17556B">
 <meta name="referrer" content="same-origin">
-<script>/* 店家選的介面。第一次來還不知道是哪一種，最多等 0.5 秒 */ (function () { var d = document.documentElement, q = /[?&]ui=(\w+)/.exec(location.search), u = q && q[1]; try { u = u || localStorage.getItem('shiji-shop-ui'); } catch (e) {} d.setAttribute('data-ui', u || 'slip'); if (!u && !/[?&]demo/.test(location.search)) { d.setAttribute('data-wait', ''); setTimeout(function () { d.removeAttribute('data-wait'); }, 500); } })();</script>
-<style>[data-wait] body { visibility: hidden; }</style>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script>/* 店家選的介面。第一次來還不知道是哪一種，最多等 0.5 秒。網址有 ?s= 的是租用的店，店名和 LOGO 等一下換成他們的 */ (function () { var d = document.documentElement, l = location.search, s = /[?&]s=([^&]*)/.exec(l), k = s ? '@' + (s[1].toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16) || '-') : '', q = /[?&]ui=(\w+)/.exec(l), u = q && q[1]; try { u = u || localStorage.getItem('shiji-shop-ui' + k); } catch (e) {} d.setAttribute('data-ui', u || 'slip'); if (s) { d.setAttribute('data-rent', 'wait'); document.querySelector('link[rel=icon]').href = 'data:,'; document.querySelector('link[rel=apple-touch-icon]').remove(); document.title = d.getAttribute('data-title') || '手機維修'; } if (!u && !/[?&]demo/.test(l)) { d.setAttribute('data-wait', ''); setTimeout(function () { d.removeAttribute('data-wait'); }, 500); } })();</script>
+<style>[data-wait] body, [data-rent="wait"] [data-shop] { visibility: hidden; } html:not([data-rent]) .rented { display: none; }
+.plate { display: block; box-sizing: border-box; width: auto; height: var(--plate); max-width: calc(var(--plate) * 2.8); padding: calc(var(--plate) * .1); border-radius: 8px; background: #fff; object-fit: contain; }
+.plate.one { display: grid; place-items: center; width: var(--plate); padding: 0; background: var(--ink); color: var(--paper); font-size: calc(var(--plate) * .58); font-weight: 800; line-height: 1; } header a { text-decoration: none; }
+.nobody { max-width: 460px; margin: 30vh auto; padding: 24px; border-radius: 8px; background: var(--paper); color: var(--ink); text-align: center; }</style>
 <style>
 @font-face { font-family: "B612"; font-weight: 400; font-display: swap; src: url(num-400.woff2) format("woff2"); unicode-range: U+0020-007E; }
 @font-face { font-family: "B612"; font-weight: 700; font-display: swap; src: url(num-700.woff2) format("woff2"); unicode-range: U+0020-007E; }
-:root { color-scheme: light; --mat: #17556B; --mat-d: #0E3E50; --ink: #15242D; --ink-2: #4A5D68; --rule: #C6D2D8; --paper: #fff; --amber: #F2AC1E; --amber-l: #FFEFC4; --grey-p: #E6ECEF; --green-p: #CBEACD; --blue-p: #D3E6F4; --red: #A8231B; --num: "B612", system-ui, sans-serif; }
+:root { color-scheme: light; --plate: 60px; --mat: #17556B; --mat-d: #0E3E50; --ink: #15242D; --ink-2: #4A5D68; --rule: #C6D2D8; --paper: #fff; --amber: #F2AC1E; --amber-l: #FFEFC4; --grey-p: #E6ECEF; --green-p: #CBEACD; --blue-p: #D3E6F4; --red: #A8231B; --num: "B612", system-ui, sans-serif; }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; min-height: 100vh; padding: 0 12px calc(32px + env(safe-area-inset-bottom)); color: var(--ink); font: 400 17px/1.55 system-ui, -apple-system, "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", "Microsoft JhengHei UI", "Microsoft JhengHei", sans-serif; background-color: var(--mat); background-image: linear-gradient(rgba(255,255,255,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.07) 1px, transparent 1px); background-size: 32px 32px; overflow-wrap: anywhere; }
@@ -74,11 +77,11 @@ input::placeholder { color: #5C6970; opacity: 1; }
 .strip { margin: 0 -12px; padding: 8px 14px; background: var(--amber); font-size: 14px; font-weight: 600; text-align: center; }
 .wait { padding: 60px 0; color: #fff; text-align: center; }
 </style>
-<link rel="stylesheet" href="look-board.css?v=12">
-<link rel="stylesheet" href="look-meter.css?v=12">
+<link rel="stylesheet" href="look-board.css?v=15">
+<link rel="stylesheet" href="look-meter.css?v=15">
 </head>
 <body>
 <div id="app"><p class="wait">開啟中…</p></div>
-<script type="module" src="my.js?v=12"></script>
+<script type="module" src="my.js?v=15"></script>
 </body>
 </html>

@@ -1,14 +1,15 @@
 // people.js：員工帳號、准許的 Google 帳號、驗證過的裝置。只有老闆看得到這幾塊
-import { PERMS, accountOf, badAccount, badPassword, sees } from './pass.js?v=12';
-import { Auto, Modal, Row, S, ask, backend, html, now, put, save, showTime, toast, up, useEffect, useState } from './core.js?v=12';
-import { Secret } from './door.js?v=12';
+import { PERMS, accountOf, badAccount, badPassword, sees } from './pass.js?v=15';
+import { Auto, Modal, Row, S, ask, backend, html, multi, now, put, save, showTime, storeName, stores, toast, up, useEffect, useState } from './core.js?v=15';
+import { StorePick } from './stores.js?v=15';
+import { Secret } from './door.js?v=15';
 
 export const permText = (s) => (s.role === 'owner' ? '老闆，全部都可以' : PERMS.filter(([k]) => sees(s, k)).map((x) => x[1]).join('、') || '收件、修機、賣東西、交班');
 
 // 新增員工，或改一個人的名字、密碼、權限
 function Person({ s, busyOn, onClose }) {
   const fresh = !s.role, boss = s.role === 'owner', self = s.id && s.id === S.me.id;
-  const [f, setF] = useState({ name: s.name || '', account: '', password: '', cost: !!s.cost, report: !!s.report, stock: fresh || !!s.stock, void: !!s.void, off: !!s.off });
+  const [f, setF] = useState({ name: s.name || '', account: '', password: '', cost: !!s.cost, report: !!s.report, stock: fresh || !!s.stock, void: !!s.void, off: !!s.off, stores: s.stores || [] });
   const [busy, setBusy] = useState(false), [err, setErr] = useState('');
   const change = (patch) => { setErr(''); setF((o) => ({ ...o, ...patch })); };
   const id = fresh ? accountOf(f.account || f.name) : s.id, uids = busyOn.filter((x) => x.who === s.id && x.id !== S.me.uid).map((x) => x.id); // 他登入中的（不含我自己這一台）
@@ -18,7 +19,7 @@ function Person({ s, busyOn, onClose }) {
       || (S.staff.some((x) => x.role && x.id !== s.id && x.name === name) && '已經有同名的人了，換個叫法，紀錄才分得出是誰');
     if (bad) return setErr(bad);
     setBusy(true);
-    const data = { name, role: s.role || 'staff', cost: f.cost || f.report, report: f.report, stock: f.stock, void: f.void, off: f.off };
+    const data = { name, role: s.role || 'staff', cost: f.cost || f.report, report: f.report, stock: f.stock, void: f.void, off: f.off, ...(multi() && { stores: f.stores.length === stores().length ? [] : f.stores }) };
     try {
       if (fresh) {
         await backend.hire(id, data, f.password);
@@ -43,6 +44,7 @@ function Person({ s, busyOn, onClose }) {
       <${Row} group label=${fresh ? '密碼' : '新密碼'}><${Secret} label=${fresh ? '密碼' : '新密碼'} placeholder=${fresh ? '至少 6 個字' : '不改就空著'} value=${f.password} onInput=${(password) => change({ password })} /></${Row}></div>
     ${boss ? html`<p class="fine">老闆的帳號全部都可以看、可以改。</p>` : html`<h3 class="permhead">可以做什麼</h3><p class="fine">收件、改維修進度、用料、賣東西、交班，每個人都可以。其他的打勾才可以：</p>
       ${PERMS.map(([k, name, about]) => html`<label class="tick" key=${k}><input type="checkbox" checked=${k === 'cost' ? f.cost || f.report : f[k]} disabled=${k === 'cost' && f.report} onChange=${(e) => change({ [k]: e.target.checked })} /><span>${name}<small>${about}</small></span></label>`)}
+      <${StorePick} value=${f.stores} onPick=${(list) => change({ stores: list })} />
       ${!fresh && html`<label class="tick"><input type="checkbox" checked=${f.off} onChange=${(e) => change({ off: e.target.checked })} /><span>停用這個帳號<small>馬上登出，不能再進來。之後可以再打開</small></span></label>`}`}
     ${!fresh && !self && html`<p style="padding:4px 0 10px"><button class="plain red" onClick=${fire}>刪除這個帳號</button></p>`}</${Modal}>`;
 }
@@ -63,7 +65,7 @@ export function People() {
   const dropDevice = async (d) => { if (await ask({ title: `移除「${d.label}」？`, body: '會馬上登出，那台要重新用 Google 驗證才能再登入。', ok: '移除', red: true })) save([{ op: 'delete', path: ['devices', d.id] }, ...end(d)], '已移除'); };
   return html`<div class="sheet"><div class="sec"><h3>員工帳號<button class="btn small" disabled=${S.dirty !== 0} onClick=${() => setWho({})}>新增員工</button></h3>
       <p class="fine">${S.dirty !== 0 ? `正在把舊資料裡的成本收起來${S.dirty ? `（剩 ${S.dirty} 筆）` : ''}，好了才能加員工。等太久就重新整理這一頁。` : '每個人用自己的帳號密碼進後台，可以看什麼、改什麼分開設定，改了馬上生效。'}</p>
-      ${staff.map((s) => html`<div class="who-row" key=${s.id}><div><p><b>${s.name}</b>${s.off ? '（停用中）' : s.id === S.me.id ? '（你）' : ''}</p><p>帳號 ${s.id}</p><p>${permText(s)}</p></div><button class="btn small line" aria-label=${`設定 ${s.name}`} onClick=${() => setWho(s)}>設定</button></div>`)}
+      ${staff.map((s) => html`<div class="who-row" key=${s.id}><div><p><b>${s.name}</b>${s.off ? '（停用中）' : s.id === S.me.id ? '（你）' : ''}</p><p>帳號 ${s.id}</p><p>${permText(s)}${s.role !== 'owner' && s.stores?.length && multi() ? `，在${s.stores.map(storeName).join('、')}` : ''}</p></div><button class="btn small line" aria-label=${`設定 ${s.name}`} onClick=${() => setWho(s)}>設定</button></div>`)}
       ${names.map((s) => html`<div class="who-row" key=${s.id}><div><p>${s.name}</p><p>還沒有帳號，只有交班時選得到</p></div><span class="acts tight"><button class="btn small line" disabled=${S.dirty !== 0} onClick=${() => setWho(s)}>給他帳號</button><button class="btn small line" onClick=${() => dropName(s)}>移除</button></span></div>`)}</div></div>
     <div class="sheet"><div class="sec"><h3>准許的 Google 帳號</h3><p class="fine">每台裝置第一次進後台，要用這裡的 Google 帳號驗證一次。你自己的不用加。員工要用自己的手機，就把他的 Gmail 加進來。</p>
       <p class="note warn">店裡共用的電腦不要登入你自己的 Google。員工可以從同一個瀏覽器打開你的 Gmail 和資料庫，權限就等於沒設。請用另一個店用的 Gmail 驗證。</p>

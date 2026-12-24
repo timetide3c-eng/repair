@@ -1,19 +1,37 @@
 // 拾機維修系統的設定檔。
 // FIREBASE 這段是「資料庫的地址」，不是密碼，放在公開的 GitHub 沒有關係；
 // 真正擋人的是 Firebase 裡的安全規則（firestore.rules）。
-export const FIREBASE = {
+// recaptcha 是拍照進貨的 AI 用的，空著就代表還沒開通，拍照後要自己輸入內容
+const OWN = {
   apiKey: 'AIzaSyCx8vO3UCgO81B3u0ri7E4mInBrvMRCBgc',
   authDomain: 'shiji-repair.firebaseapp.com',
   projectId: 'shiji-repair',
   appId: '1:712169324897:web:b2e8bc78ae40c67c964520',
+  recaptcha: '6Lf9-U4uAAAAAKYpq_HaQH4GMUvXfT0-s72aggEf',
+};
+// 租給同行的店，資料放在另一個 Firebase 專案，不會跟拾機的混在一起，也不會用掉拾機的免費額度
+export const RENT = {
+  apiKey: '',
+  authDomain: '',
+  projectId: '',
+  appId: '',
+  recaptcha: '',
 };
 
-// 拍照進貨用的 AI。RECAPTCHA_KEY 空著就代表還沒開通，拍照後要自己輸入內容
-export const RECAPTCHA_KEY = '6Lf9-U4uAAAAAKYpq_HaQH4GMUvXfT0-s72aggEf';
+// 網址後面的 ?s=代號：是哪一家租用的店。沒有就是拾機自己
+const s = new URLSearchParams(location.search).get('s');
+export const TENANT = s == null ? '' : s.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16) || '-';
+export const { recaptcha: RECAPTCHA_KEY, ...FIREBASE } = TENANT ? RENT : OWN;
+export const BASE = TENANT ? ['shops', TENANT] : []; // 這家店的資料放在資料庫的哪一層
+export const keyOf = (k) => (TENANT ? `${k}@${TENANT}` : k); // 存在瀏覽器裡的東西，每家店分開
+// 站內的連結，要一直帶著是哪一家店
+export const pageUrl = (file = '', q = '') => { const all = [TENANT && `s=${TENANT}`, q].filter(Boolean).join('&'); return (file || './') + (all && `?${all}`); };
+
 export const AI_MODELS = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'];
 
 export const SHOP_NAME = '拾機手機現場快速維修';
-// 系統是誰的。店名和 LOGO 之後可以換成別家的，這一行不會變
+export const SHORT = '拾機';
+// 系統是誰的。租用的店，店名和 LOGO 會換成他們的，這一行不會變
 export const OWNED = '系統由拾機提供 © 2026 拾機手機現場快速維修，未經同意不得複製、轉售';
 
 // 客人填單頁和後台共用的選項

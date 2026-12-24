@@ -1,8 +1,8 @@
 // stock.js：料件庫存
-import { Auto, BackBar, Chips, Head, Missing, Modal, NumberDialog, PART_CATS, Pane, Row, S, Slip, ask, backend, can, canStock, cx, digits, finder, go, gone, guessCat, html, inc, money, norm, now, partMove, put, replace, save, showTime, toNum, toast, up, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=12';
-import { copy } from './tickets.js?v=12';
-import { PayChips, SnapButton, purchaseOps } from './purchases.js?v=12';
-import { MoveText, NgDialog } from './ng.js?v=12';
+import { Auto, BackBar, Chips, Head, Missing, Modal, NumberDialog, PART_CATS, Pane, Row, S, Slip, ask, backend, can, canStock, copy, cx, digits, elsewhere, finder, go, gone, guessCat, html, inc, money, norm, now, partMove, put, replace, save, showTime, storeName, tagOf, toNum, toast, up, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=15';
+import { PayChips, SnapButton, purchaseOps } from './purchases.js?v=15';
+import { MoveText, NgDialog } from './ng.js?v=15';
+import { SendPart, mayMove } from './stores.js?v=15';
 
 // ═════════ 料件庫存 ═════════
 
@@ -30,7 +30,7 @@ export function Parts({ id }) {
     ${rows.length > 0 && html`<p class="sum"><span>共 <b>${rows.reduce((a, p) => a + Math.max(0, p.qty), 0).toLocaleString()}</b> 個</span>${cost && html`<span>庫存成本 <b>${money(rows.reduce((a, p) => a + Math.max(0, p.qty) * (p.cost || 0), 0))}</b></span>`}</p>`}
     ${tab === 'low' && !k && rows.length > 0 && html`<p class="sum"><button class="btn small line" onClick=${() => copy(orderText(rows), '叫貨清單已複製，貼到 LINE 改一下數量就能傳')}>複製叫貨清單</button></p>`}
     <div class="slips">${rows.slice(0, max).map((p) => html`<${Slip} key=${p.id} href=${'#/p/' + p.id} on=${p.id === id} tint=${p.qty <= 0 ? 'pink' : isLow(p) ? 'yellow' : 'grey'} stub=${p.qty} sub=${p.qty <= 0 ? '沒貨' : isLow(p) ? '該補貨' : '個'} title=${p.name}>
-      <span class="l2">${[p.place && `放在 ${p.place}`, cost && p.cost != null && `進價 ${money(p.cost)}`, p.price ? `報價 ${money(p.price)}` : ''].filter(Boolean).join('，') || p.cat}</span></${Slip}>`)}</div>
+      <span class="l2">${[tagOf(p), p.place && `放在 ${p.place}`, cost && p.cost != null && `進價 ${money(p.cost)}`, p.price ? `報價 ${money(p.price)}` : ''].filter(Boolean).join('，') || p.cat}</span></${Slip}>`)}</div>
     ${rows.length > max && html`<button class="btn line more" onClick=${() => setMax(max + 100)}>再看 ${Math.min(100, rows.length - max)} 項</button>`}
     ${rows.length === 0 && html`<div class="empty"><p>${all.length ? '找不到符合的料件。' : cost ? '還沒有料件。拍一張進貨單，系統會自己建好；有 Excel 清單也可以整批貼上。' : '還沒有料件。'}</p>${!all.length && stock && html`<button class="btn line" onClick=${() => setPaste(true)}>整批貼上清單</button>`}</div>`}
     ${rows.length > 0 && !k && stock && html`<p style="padding-top:14px;text-align:center"><button class="plain" onClick=${() => setPaste(true)}>整批貼上清單</button></p>`}
@@ -91,7 +91,7 @@ export function Part({ p }) {
   const [dlg, setDlg] = useState('');
   const log = useMemo(() => S.moves.filter((m) => m.partId === p.id).sort((a, b) => b.at - a.at), [S.moves, p.id]);
   const [more, setMore] = useState(false);
-  const waiting = S.returns.filter((r) => r.partId === p.id && r.status === 'wait').reduce((a, r) => a + r.qty, 0), cost = can('cost'), stock = canStock();
+  const waiting = S.returns.filter((r) => r.partId === p.id && r.status === 'wait').reduce((a, r) => a + r.qty, 0), cost = can('cost'), stock = canStock(), away = elsewhere(p);
   const edit = (patch) => save([up('parts', p.id, patch)], '已儲存');
   const remove = async () => {
     if (!(await ask({ still: () => S.byPart.has(p.id), title: `刪除「${p.name}」？`, body: p.qty > 0 ? `還有 ${p.qty} 個庫存，刪了就不會再列入。以前維修單上的用料紀錄會留著。` : '以前維修單上的用料紀錄會留著。', ok: '刪除', red: true }))) return;
@@ -101,7 +101,8 @@ export function Part({ p }) {
   return html`<${BackBar} to="料件庫存" />
     <div class="sheet">
       <div class="top" data-tint=${p.qty <= 0 ? 'pink' : isLow(p) ? 'yellow' : 'grey'}><div class="top-row"><span class="big">${p.qty}<small>個</small></span><div class="who"><h2>${p.name}</h2>${isLow(p) && html`<p>${p.qty <= 0 ? '沒貨了' : `剩 ${p.qty} 個，低於提醒量 ${p.min}`}</p>`}</div></div></div>
-      <div class="sec"><div class="acts" style="padding-bottom:12px">${cost && html`<button class="btn" onClick=${() => setDlg('in')}>進貨</button>`}<a class=${cx('btn', cost && 'line')} href=${'#/k/new?p=' + p.id}>賣出</a>${stock && html`<button class="btn line" disabled=${p.qty <= 0} onClick=${() => setDlg('ng')}>標 NG</button><button class="btn line" onClick=${() => setDlg('count')}>盤點修正</button>`}</div>
+      <div class="sec"><div class="acts" style="padding-bottom:12px">${cost && html`<button class="btn" onClick=${() => setDlg('in')}>進貨</button>`}<a class=${cx('btn', cost && 'line')} href=${'#/k/new?p=' + p.id}>賣出</a>${stock && html`<button class="btn line" disabled=${p.qty <= 0} onClick=${() => setDlg('ng')}>標 NG</button><button class="btn line" onClick=${() => setDlg('count')}>盤點修正</button>`}${mayMove() && stock && html`<button class="btn line" disabled=${p.qty <= 0} onClick=${() => setDlg('send')}>調到別家店</button>`}</div>
+        ${away.length > 0 && html`<p class="fine">別家店也有：${away.map((x) => `${storeName(x.store)} ${x.qty} 個`).join('、')}</p>`}
         ${waiting > 0 && html`<p class="fine"><a href="#/n">有 ${waiting} 個 NG 等著退廠商</a></p>`}
         <fieldset disabled=${!stock}>
         <${Row} label="名稱"><${Auto} value=${p.name} maxlength="80" onSave=${(name) => name && edit({ name })} /></${Row}>
@@ -117,6 +118,7 @@ export function Part({ p }) {
     </div>
     ${can('void') && html`<div class="foot"><span></span><button class="plain red" onClick=${remove}>刪除這個料件</button></div>`}
     ${dlg === 'in' && html`<${StockIn} p=${p} onClose=${() => setDlg('')} />`}
+    ${dlg === 'send' && html`<${SendPart} p=${p} onClose=${() => setDlg('')} />`}
     ${dlg === 'ng' && html`<${NgDialog} p=${p} max=${p.qty} onClose=${() => setDlg('')} />`}
     ${dlg === 'count' && html`<${NumberDialog} title="盤點修正" label="實際數到幾個" start=${p.qty} ok="改成這個數量" onClose=${() => setDlg('')}
       extra=${() => !cost && html`<p style="padding-top:10px">新到的貨不要在這裡加，拍單子給老闆入庫。不然老闆再入一次，庫存會多算。</p>`} onDone=${(n) => { setDlg(''); if (n !== p.qty) save([up('parts', p.id, { qty: inc(n - p.qty) }), partMove(p.id, { kind: 'count', delta: n - p.qty })], `庫存改成 ${n} 個`); }} />`}`;

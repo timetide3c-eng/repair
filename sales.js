@@ -1,7 +1,7 @@
 // sales.js：賣配件
-import { BackBar, Head, Missing, Pane, PayBy, Row, S, Slip, Who, ask, backend, can, customerOf, customerOps, daysAgo, digits, finder, gone, html, inc, isCash, logged, money, myName, now, nowT, okPhone, partMove, payName, put, replace, save, showDate, showPhone, showTime, toNum, up, useState } from './core.js?v=12';
-import { cashOp, counted } from './money.js?v=12';
-import { PrintButton, saleSlip } from './paper.js?v=12';
+import { BackBar, Head, Missing, Pane, PayBy, Row, S, Slip, Who, ask, backend, can, customerOf, customerOps, daysAgo, digits, finder, gone, html, inc, isCash, logged, money, myName, now, nowT, okPhone, partMove, payName, put, replace, save, showDate, showPhone, showTime, tagOf, toNum, up, useState } from './core.js?v=15';
+import { cashOp, counted } from './money.js?v=15';
+import { PrintButton, saleSlip } from './paper.js?v=15';
 
 export function saleOps(f) {
   const id = backend.newId();
@@ -20,7 +20,7 @@ export function Sales({ id, q }) {
   const today = S.sales.filter((x) => !x.voided && daysAgo(x.createdAt) === 0), current = S.sales.find((x) => x.id === id);
   return html`<section class="list"><${Head} title="料件" sub="k" kw=${kw} setKw=${setKw} hint="品名、客人、電話" action=${html`<a class="btn" href="#/k/new">賣配件</a>`} />
     ${!k && today.length > 0 && html`<p class="sum">今天賣了 <b>${money(today.reduce((a, x) => a + x.total, 0))}</b></p>`}
-    <div class="slips" style="margin-top:12px">${rows.slice(0, max).map((x) => { const c = customerOf(x); return html`<${Slip} key=${x.id} href=${'#/k/' + x.id} on=${x.id === id} tint=${x.voided ? 'grey' : 'green'} zh stub=${showDate(x.createdAt)} sub=${x.voided ? '已作廢' : showTime(x.createdAt).split(' ')[1]} title=${saleName(x)} right=${money(x.total)}><span class="l2">${x.customerId ? `${c.name || '沒留姓名'}${c.phone ? ` ${showPhone(c.phone)}` : ''}` : '沒留客人資料'}</span></${Slip}>`; })}</div>
+    <div class="slips" style="margin-top:12px">${rows.slice(0, max).map((x) => { const c = customerOf(x); return html`<${Slip} key=${x.id} href=${'#/k/' + x.id} on=${x.id === id} tint=${x.voided ? 'grey' : 'green'} zh stub=${showDate(x.createdAt)} sub=${x.voided ? '已作廢' : showTime(x.createdAt).split(' ')[1]} title=${saleName(x)} right=${money(x.total)}><span class="l2">${tagOf(x) && `${tagOf(x)}，`}${x.customerId ? `${c.name || '沒留姓名'}${c.phone ? ` ${showPhone(c.phone)}` : ''}` : '沒留客人資料'}</span></${Slip}>`; })}</div>
     ${rows.length > max && html`<button class="btn line more" onClick=${() => setMax(max + 100)}>再看 ${Math.min(100, rows.length - max)} 筆</button>`}
     ${rows.length === 0 && html`<div class="empty"><p>${k ? '找不到這筆銷售。' : '還沒有銷售紀錄。保護貼、充電線這些有建庫存的，都可以在這裡結帳。'}</p></div>`}
   </section>

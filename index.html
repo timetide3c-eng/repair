@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant-TW">
+<html lang="zh-Hant-TW" data-title="">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,13 +7,16 @@
 <meta name="description" content="手機送修填維修單，查自己的維修進度、花費和保固。">
 <meta name="theme-color" content="#17556B">
 <meta name="referrer" content="same-origin">
-<script>/* 店家選的介面。第一次來還不知道是哪一種，最多等 0.5 秒 */ (function () { var d = document.documentElement, q = /[?&]ui=(\w+)/.exec(location.search), u = q && q[1]; try { u = u || localStorage.getItem('shiji-shop-ui'); } catch (e) {} d.setAttribute('data-ui', u || 'slip'); if (!u && !/[?&]demo/.test(location.search)) { d.setAttribute('data-wait', ''); setTimeout(function () { d.removeAttribute('data-wait'); }, 500); } })();</script>
-<style>[data-wait] body { visibility: hidden; }</style>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<script>/* 登入過後台的裝置，把「店家後台」排到最上面 */ try { if (localStorage.getItem('shiji-role')) document.documentElement.className = 'staff'; } catch (e) {}</script>
+<script>/* 店家選的介面。第一次來還不知道是哪一種，最多等 0.5 秒。網址有 ?s= 的是租用的店，店名和 LOGO 等一下換成他們的 */ (function () { var d = document.documentElement, l = location.search, s = /[?&]s=([^&]*)/.exec(l), k = s ? '@' + (s[1].toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16) || '-') : '', q = /[?&]ui=(\w+)/.exec(l), u = q && q[1]; try { u = u || localStorage.getItem('shiji-shop-ui' + k); } catch (e) {} d.setAttribute('data-ui', u || 'slip'); if (s) { d.setAttribute('data-rent', 'wait'); document.querySelector('link[rel=icon]').href = 'data:,'; document.querySelector('link[rel=apple-touch-icon]').remove(); document.title = d.getAttribute('data-title') || '手機維修'; } if (!u && !/[?&]demo/.test(l)) { d.setAttribute('data-wait', ''); setTimeout(function () { d.removeAttribute('data-wait'); }, 500); } })();</script>
+<style>[data-wait] body, [data-rent="wait"] [data-shop] { visibility: hidden; } html:not([data-rent]) .rented { display: none; }
+.plate { display: block; box-sizing: border-box; width: auto; height: var(--plate); max-width: calc(var(--plate) * 2.8); padding: calc(var(--plate) * .1); border-radius: 8px; background: #fff; object-fit: contain; }
+.plate.one { display: grid; place-items: center; width: var(--plate); padding: 0; background: var(--ink); color: var(--paper); font-size: calc(var(--plate) * .58); font-weight: 800; line-height: 1; } header a { text-decoration: none; }
+.nobody { max-width: 460px; margin: 30vh auto; padding: 24px; border-radius: 8px; background: var(--paper); color: var(--ink); text-align: center; }</style>
+<script>/* 登入過後台的裝置，把「店家後台」排到最上面 */ (function () { var s = /[?&]s=([^&]*)/.exec(location.search); try { if (localStorage.getItem('shiji-role' + (s ? '@' + s[1].toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16) : ''))) document.documentElement.className = 'staff'; } catch (e) {} })();</script>
 <style>
-:root { color-scheme: light; --mat: #17556B; --mat-d: #0E3E50; --ink: #15242D; --ink-2: #4A5D68; --paper: #fff; --amber: #F2AC1E; --blue-p: #D3E6F4; --grey-p: #E6ECEF; }
+:root { color-scheme: light; --plate: 84px; --mat: #17556B; --mat-d: #0E3E50; --ink: #15242D; --ink-2: #4A5D68; --paper: #fff; --amber: #F2AC1E; --blue-p: #D3E6F4; --grey-p: #E6ECEF; }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; min-height: 100vh; padding: 0 12px calc(28px + env(safe-area-inset-bottom)); color: var(--ink); font: 400 17px/1.5 system-ui, -apple-system, "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", "Microsoft JhengHei UI", "Microsoft JhengHei", sans-serif;
@@ -51,13 +54,13 @@ footer { padding: 20px 6px 0; color: #D5E5EB; font-size: 15px; line-height: 1.8;
 footer p { margin: 0; } footer a { color: #fff; } .own { font-size: 13px; line-height: 1.7; }
 .strip { margin: 0 -12px; padding: 8px 14px; background: var(--amber); font-size: 14px; font-weight: 600; text-align: center; }
 </style>
-<link rel="stylesheet" href="look-board.css?v=12">
-<link rel="stylesheet" href="look-meter.css?v=12">
+<link rel="stylesheet" href="look-board.css?v=15">
+<link rel="stylesheet" href="look-meter.css?v=15">
 </head>
 <body>
 <p class="strip" id="strip" hidden>示範版，都是假資料</p>
 <div class="wrap">
-  <header><img src="logo.svg" alt="拾機" width="168" height="95"><h1>拾機手機現場快速維修</h1></header>
+  <header><img data-shop="logo" src="logo.svg" alt="拾機" width="168" height="95"><h1 data-shop="name">拾機手機現場快速維修</h1></header>
   <nav aria-label="首頁">
     <a class="slip form" href="form.html"><span class="stub"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5 3h14v18l-2.3-1.6L14.3 21 12 19.4 9.7 21l-2.4-1.6L5 21z"/><path d="M9 8h6M9 12h6"/></svg></span><span class="in"><strong>填維修單</strong><span>不用登入，要送修先填這張</span></span></a>
     <a class="slip" href="my.html"><span class="stub"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="M15.7 15.7 21 21M7.8 9.2h5.4M7.8 12.2h3.4"/></svg></span><span class="in"><strong>查我的紀錄</strong><span>用電話看進度、花費、保固</span></span></a>
@@ -67,10 +70,12 @@ footer p { margin: 0; } footer a { color: #fff; } .own { font-size: 13px; line-h
   <footer class="own">系統由拾機提供 © 2026 拾機手機現場快速維修，未經同意不得複製、轉售</footer>
 </div>
 <script type="module">
-import { shopInfo } from './shop.js?v=12';
+import { pageUrl } from './config.js?v=15';
+import { dressed } from './shop.js?v=15';
 const demo = new URLSearchParams(location.search).has('demo');
-if (demo) { document.getElementById('strip').hidden = false; document.querySelectorAll('nav a').forEach((a) => { a.href += '?demo'; }); }
-shopInfo(document.getElementById('shop'), demo).catch(() => {});
+if (demo) document.getElementById('strip').hidden = false;
+document.querySelectorAll('nav a').forEach((a) => { a.href = pageUrl(a.getAttribute('href'), demo ? 'demo' : ''); });
+dressed(document.getElementById('shop'), demo).catch(() => {});
 </script>
 </body>
 </html>

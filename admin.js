@@ -1,41 +1,47 @@
 // admin.js：版面、進門、開始同步資料
-import { HIDDEN, JOINED, dropCosts, joinCosts, leaked } from './costs.js?v=12';
-import { AskBox, DEMO, ModelLists, Nav, READY, S, ToastBox, backend, can, cx, hooks, html, render, set, setBackend, toast, useStore } from './core.js?v=12';
-import { mirrorOps } from './money.js?v=12';
-import { PrintRoom } from './paper.js?v=12';
-import { oldShotOps } from './check.js?v=12';
-import { oldSellerOps } from './seller.js?v=12';
-import { Tickets } from './tickets.js?v=12';
-import { Parts } from './stock.js?v=12';
-import { Purchases, Vendors } from './purchases.js?v=12';
-import { Ledger, Returns } from './ng.js?v=12';
-import { Sales } from './sales.js?v=12';
-import { Phones } from './phones.js?v=12';
-import { Customers } from './customers.js?v=12';
-import { refreshCards, sweepOld } from './cards.js?v=12';
-import { Daily } from './drawer.js?v=12';
-import { Report } from './report.js?v=12';
-import { Door, dozed, watchIdle } from './door.js?v=12';
-import { Settings } from './settings.js?v=12';
+import { HIDDEN, JOINED, dropCosts, joinCosts, leaked } from './costs.js?v=15';
+import { DEMO_NAME, getShop, keepBrand, lastBrand, tabIcon } from './shop.js?v=15';
+import { ALL, AskBox, DEMO, Logo, ModelLists, Nav, READY, S, TENANT, ToastBox, backend, can, cx, hooks, html, inStore, keyOf, locked, multi, myStores, pageUrl, render, set, setBackend, short, splitUp, toast, useStore } from './core.js?v=15';
+import { mirrorOps } from './money.js?v=15';
+import { PrintRoom } from './paper.js?v=15';
+import { oldShotOps } from './check.js?v=15';
+import { oldSellerOps } from './seller.js?v=15';
+import { Tickets } from './tickets.js?v=15';
+import { Parts } from './stock.js?v=15';
+import { Purchases, Vendors } from './purchases.js?v=15';
+import { Ledger, Returns } from './ng.js?v=15';
+import { Sales } from './sales.js?v=15';
+import { Phones } from './phones.js?v=15';
+import { Customers } from './customers.js?v=15';
+import { refreshCards, sweepOld } from './cards.js?v=15';
+import { gateOf } from './stores.js?v=15';
+import { Gone, Shut, leaseOf, leaseStrip, lockGate } from './lease.js?v=15';
+import { Daily } from './drawer.js?v=15';
+import { Report } from './report.js?v=15';
+import { Door, dozed, watchIdle } from './door.js?v=15';
+import { Settings } from './settings.js?v=15';
 
 const spell = (ms) => (ms < 72e5 ? `${Math.round(ms / 6e4)} 分鐘` : ms < 1728e5 ? `${Math.round(ms / 36e5)} 小時` : `${Math.round(ms / 864e5)} 天`);
 function App() {
   useStore();
   const { route: r, step } = S;
-  if (!READY) return html`<main class="door"><img src="logo-full.png" alt="拾機" /><h1>還沒接上資料庫</h1><p>config.js 裡的 Firebase 設定是空的。想先看畫面，可以進示範模式。</p><a class="btn" href="?demo">看示範</a></main>`;
+  if (!READY) return html`<main class="door"><${Logo} full /><h1>還沒接上資料庫</h1><p>config.js 裡的 Firebase 設定是空的。想先看畫面，可以進示範模式。</p><a class="btn" href="?demo">看示範</a></main>`;
+  if (step === 'gone') return html`<${Gone} />`;
   if (!step) return html`<p class="boot">${S.error || '開啟中…'}</p>`;
   if (step === 'flush') return html`<p class="boot">上次還有 ${S.door.left} 筆修改沒上傳。連上網路就會自己存好，存完會請你重新登入。</p>`;
   if (step !== 'in') return html`<${Door} key=${step} /><${AskBox} />`;
+  if (leaseOf().state === 'shut') return html`<${Shut} /><${AskBox} /><${ToastBox} />`;
   const loading = TABLES.some((k) => !S[k]), Till = can('report') ? Report : Daily;
+  const gate = !loading && (lockGate(r) || gateOf(r)); // 有分店的時候：先選哪一家店，或這一筆是別家店的
   const Page = { t: Tickets, p: Parts, k: Sales, i: can('cost') ? Purchases : Parts, n: Returns, v: Vendors, l: Ledger, h: Phones, c: Customers, r: Till, d: Till, s: Settings }[r.tab];
   const wide = 'lrsd'.includes(r.tab);
   const strip = S.newer ? html`<p class="strip" role="status">後台有新版本<button onClick=${() => location.reload()}>更新</button></p>`
     : S.stuck ? html`<p class="strip" role="status">連不上資料庫（沒網路，或今天的免費額度用完了），${S.waiting} 筆修改會在連上後自動存</p>`
     : S.error && !loading ? html`<p class="strip" role="status">${S.error}，畫面可能不是最新的<button onClick=${() => location.reload()}>重新整理</button></p>`
     : S.cold && !loading ? html`<p class="strip" role="status">連不上資料庫（沒網路，或今天的免費額度用完了），看到的是這台上次存的資料</p>`
-    : Math.abs(S.off) > 18e4 ? html`<p class="strip" role="status">這台的時間${S.off > 0 ? '快' : '慢'}了 ${spell(Math.abs(S.off))}，後台照正確的時間記帳。到這台的設定把日期時間改成自動</p>` : DEMO ? html`<p class="strip">示範版，都是假資料，隨便點沒關係</p>` : backend.root ? html`<p class="strip">老闆備用入口，重新整理就會登出</p>` : null;
-  return html`${strip}<div class=${cx('shell', r.id && !wide && 'open', strip && 'has-strip')} data-tab=${r.tab}><${Nav} tab=${r.tab} />
-    ${loading ? html`<section class="list wide-page"><p class="boot">${S.error || ['讀取資料中…', '這台第一次用，要先下載全部資料，大約 1 分鐘，先不要關掉。', '還沒下載完。可能是網路慢，或今天的免費額度用完了（下午 4 點左右恢復）。放著就好，連上會自己繼續。'][S.slow]}</p></section>` : html`<${Page} id=${wide ? '' : r.id} q=${r.q} />`}</div>
+    : Math.abs(S.off) > 18e4 ? html`<p class="strip" role="status">這台的時間${S.off > 0 ? '快' : '慢'}了 ${spell(Math.abs(S.off))}，後台照正確的時間記帳。到這台的設定把日期時間改成自動</p>` : leaseStrip() || (DEMO ? html`<p class="strip">示範版，都是假資料，隨便點沒關係</p>` : backend.root ? html`<p class="strip">老闆備用入口，重新整理就會登出</p>` : null);
+  return html`${strip}<div class=${cx('shell', r.id && !wide && !gate && 'open', strip && 'has-strip')} data-tab=${r.tab}><${Nav} tab=${r.tab} />
+    ${loading ? html`<section class="list wide-page"><p class="boot">${S.error || ['讀取資料中…', '這台第一次用，要先下載全部資料，大約 1 分鐘，先不要關掉。', '還沒下載完。可能是網路慢，或今天的免費額度用完了（下午 4 點左右恢復）。放著就好，連上會自己繼續。'][S.slow]}</p></section>` : gate || html`<${Page} key=${S.store} id=${wide ? '' : r.id} q=${r.q} />`}</div>
     <${ModelLists} /><datalist id="vendors">${(S.vendors || []).map((v) => html`<option key=${v.id} value=${v.name} />`)}</datalist><${AskBox} /><${ToastBox} />`;
 }
 
@@ -55,11 +61,23 @@ function show(name) {
   const redo = name === 'costs' ? ['parts', ...JOINED.filter((t) => t !== 'parts')] : name === 'parts' && may ? ['parts', 'tickets', 'sales', 'returns'] : [name];
   for (const t of redo) {
     if (!lists[t]) continue;
-    patch[t] = !JOINED.includes(t) || (!may && !HIDDEN.includes(t)) ? lists[t] : may ? joinCosts(t, lists[t], costs, (id) => byPart.get(id)?.cost) : dropCosts(t, lists[t]);
-    if (t === 'parts') patch.byPart = byPart = index(patch.parts);
+    let rows = !JOINED.includes(t) || (!may && !HIDDEN.includes(t)) ? lists[t] : may ? joinCosts(t, lists[t], costs, (id) => byPart.get(id)?.cost) : dropCosts(t, lists[t]);
+    if (t === 'parts' && may) rows = rows.map((p) => (p.cost == null && p.like && costs.get('parts_' + p.like)?.cost != null ? { ...p, cost: costs.get('parts_' + p.like).cost } : p)); // 看不到進價的人從別家店調來的，照原本那個算
+    S.all[t] = rows;
+    patch[t] = splitUp(t) ? rows.filter(inStore) : rows;
+    if (t === 'parts') patch.byPart = byPart = index(rows);
     if (t === 'customers') patch.byCustomer = new Map(patch.customers.map((c) => [c.id, { phone: '', ...c }]));
     if (t === 'vendors') patch.byVendor = index(patch.vendors);
   }
+  set(patch);
+}
+
+// 換一家店看，或店的名單變了：每一份重新挑一次
+function sortOut() {
+  const mine = myStores();
+  if (multi() && !(S.store === ALL ? mine.length > 1 : mine.some((x) => x.id === S.store))) S.store = mine[0]?.id ?? '';
+  const patch = {};
+  for (const t of [...names, 'intakes']) if (S.all[t]) patch[t] = splitUp(t) ? S.all[t].filter(inStore) : S.all[t];
   set(patch);
 }
 
@@ -117,29 +135,49 @@ function startWatching() {
     }, fail(name), name === 'moves' ? { days: 400 } : {});
   }
   // 開著後台時有新的進來才跳提醒，剛打開時不跳
-  const notice = (key, text) => { let first = true; return (list) => { well(key); const fresh = !first && list.some((x) => !S[key].find((y) => y.id === x.id)); first = false; set({ [key]: list }); if (fresh) toast(text, { go: 't' }); document.title = `${list.length ? `（${list.length}）` : ''}拾機後台`; }; };
+  const notice = (key, text) => { let first = true; return (every) => { well(key); S.all[key] = every; const list = every.filter(inStore), fresh = !first && list.some((x) => !S[key].find((y) => y.id === x.id)); first = false; set({ [key]: list }); if (fresh) toast(text, { go: 't' }); document.title = `${list.length ? `（${list.length}）` : ''}${short()}後台`; }; };
   backend.watchIntakes(notice('intakes', '有客人送出新的維修單'), fail('intakes'));
   // 沒有自己選過介面的裝置，下次打開就跟著店家選的
-  backend.watchShop((shop) => { try { localStorage.setItem('shiji-shop-ui', shop.ui || 'slip'); } catch {} well('shop'); set({ shop }); }, fail('shop'));
+  backend.watchShop((shop) => { const was = JSON.stringify(S.shop.stores || []); keepStores(shop); well('shop'); set({ shop }); if (JSON.stringify(shop.stores || []) !== was) sortOut(); }, fail('shop'));
+  if (TENANT) backend.watchLease((lease) => {
+    const was = leaseOf().state;
+    well('lease'); set({ lease });
+    if (was === 'shut' && leaseOf().state !== 'shut') location.reload(); // 解鎖了，每張表要重新接
+  }, fail('lease'));
   backend.watchList('staff', (staff) => { well('staff'); set({ staff }); }, fail('staff')); // 交班要選人
 }
 
 // LINE 內建瀏覽器打不開 Google 登入，直接請 LINE 換到外面的瀏覽器
-if (!DEMO && /Line\//.test(navigator.userAgent) && !location.search.includes('openExternalBrowser')) location.search = '?openExternalBrowser=1';
+if (!DEMO && /Line\//.test(navigator.userAgent) && !location.search.includes('openExternalBrowser')) location.search = pageUrl('', 'openExternalBrowser=1').slice(2);
 
 hooks.saved = () => { refreshCards(); markNow(); };
+hooks.store = sortOut;
+// 店的名單在這台留一份，下次打開不用等資料庫就知道要看哪一家
+function keepStores(shop) { try { localStorage.setItem(keyOf('shiji-shop-ui'), shop.ui || 'slip'); localStorage.setItem(keyOf('shiji-stores'), JSON.stringify(shop.stores || [])); } catch {} if (TENANT) { keepBrand(shop); tabIcon(shop); } }
+try { S.store = localStorage.getItem(keyOf('shiji-store')) || ''; S.shop = { stores: JSON.parse(localStorage.getItem(keyOf('shiji-stores'))) || [] }; } catch {}
+// 租用的店：登入畫面就要用他們的店名和 LOGO。先用上次看過的，再去問一次；沒有這家店就停在這裡
+if (TENANT) {
+  S.shop = { ...S.shop, ...lastBrand(), ...(DEMO && { name: DEMO_NAME }) };
+  tabIcon(S.shop);
+  if (READY && !DEMO) getShop().then((s) => (s.gone || (s.shut && S.step !== 'in') ? set({ step: 'gone', shop: { ...S.shop, name: s.name || '', logo: s.logo || '' } }) : set({ shop: { ...S.shop, name: s.name || '', logo: s.logo || '' } }))).catch(() => {});
+}
 
-const { createBackend } = await (DEMO ? import('./demo.js?v=12') : import('./data.js?v=12'));
+const { createBackend } = await (DEMO ? import('./demo.js?v=15') : import('./data.js?v=15'));
 if (READY) {
-  setBackend(createBackend());
+  const b = createBackend(), send = b.commit;
+  // 租約到期的店，自動整理的那些也不用送，送了也會被擋下來
+  if (TENANT) b.commit = (ops, auto) => (locked() && auto ? Promise.resolve() : send.call(b, ops, auto));
+  setBackend(b);
   watchIdle();
   backend.start(({ step, me, left, flushed, lost, ...door }) => {
+    if (S.step === 'gone') return;
     if (step === 'in' && dozed()) { // 太久沒人用要登出，但上次的修改要先送完
       if (!left) return backend.leave(false, 'idle');
       set({ step: 'flush', door: { left } });
       return flushed.then(() => backend.leave(false, 'idle'));
     }
     set({ step, me: me || null, role: me?.role || '', door });
+    if (step === 'in') sortOut();
     if (step === 'in') startWatching();
     if (step === 'in' && left) { // 上次沒送完的，算進還沒上傳的筆數，換人的時候才會提醒
       set({ waiting: S.waiting + left });
@@ -153,9 +191,10 @@ if (READY) {
 const mine = new URL(import.meta.url).searchParams.get('v');
 // 新舊兩版同時開著會算出不一樣的錢，所以切到別的視窗、手上又沒有打到一半的東西時，自己換成新版
 const busy = () => S.waiting || S.ask || document.querySelector('dialog') || /\/new/.test(location.hash) || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName);
+const HOP = keyOf('shiji-hop');
 const hop = () => {
-  if (!S.newer || !document.hidden || busy() || sessionStorage.getItem('shiji-hop') === S.newer) return;
-  sessionStorage.setItem('shiji-hop', S.newer); // 同一版只自動換一次，換不成就留給人按
+  if (!S.newer || !document.hidden || busy() || sessionStorage.getItem(HOP) === S.newer) return;
+  sessionStorage.setItem(HOP, S.newer); // 同一版只自動換一次，換不成就留給人按
   location.reload();
 };
 document.addEventListener('visibilitychange', hop);

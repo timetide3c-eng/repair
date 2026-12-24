@@ -1,17 +1,16 @@
 // customers.js：客戶與紀錄
-import { Auto, BackBar, Head, Missing, Modal, NO_LOGIN, OPEN, Pane, Row, S, SHOP_NAME, STATUS, Slip, ask, backend, can, cleanPhone, cx, device, dropPhone, findByPhone, finder, go, html, money, norm, okPhone, replace, save, showDate, showPhone, tail, toast, up, useEffect, useMemo, useState, warrantyText } from './core.js?v=12';
-import { signsOf } from './check.js?v=12';
-import { copy } from './tickets.js?v=12';
-import { saleName } from './sales.js?v=12';
-import { phoneName } from './phones.js?v=12';
-import { codeOf, joined, linkOf, markSet, resetOps } from './cards.js?v=12';
+import { Auto, BackBar, Head, Missing, Modal, NO_LOGIN, OPEN, Pane, Row, S, STATUS, Slip, ask, backend, brand, can, cleanPhone, copy, cx, device, dropPhone, findByPhone, finder, go, html, money, norm, okPhone, replace, save, showDate, showPhone, tail, toast, up, useEffect, useMemo, useState, warrantyText } from './core.js?v=15';
+import { signsOf } from './check.js?v=15';
+import { saleName } from './sales.js?v=15';
+import { phoneName } from './phones.js?v=15';
+import { codeOf, joined, linkOf, markSet, resetOps } from './cards.js?v=15';
 
 // ═════════ 客戶與維修紀錄 ═════════
 
 export function historyOf(id) {
-  const list = S.tickets.filter((t) => t.customerId === id).map((t) => ({ at: t.createdAt, t }));
-  for (const h of S.phones) if (h.customerId === id && h.status === 'sold') list.push({ at: h.soldAt, h });
-  for (const s of S.sales) if (s.customerId === id && !s.voided) list.push({ at: s.createdAt, s });
+  const list = S.all.tickets.filter((t) => t.customerId === id).map((t) => ({ at: t.createdAt, t }));
+  for (const h of S.all.phones) if (h.customerId === id && h.status === 'sold') list.push({ at: h.soldAt, h });
+  for (const s of S.all.sales) if (s.customerId === id && !s.voided) list.push({ at: s.createdAt, s });
   return list.sort((a, b) => b.at - a.at);
 }
 
@@ -22,11 +21,11 @@ export function Customers({ id }) {
   const past = useMemo(() => {
     const m = new Map();
     const add = (cid, at, what, kind) => { if (!cid) return; const o = m.get(cid) || { n: 0, buy: 0, last: 0, what: '' }; o[kind]++; if (at > o.last) { o.last = at; o.what = what; } m.set(cid, o); };
-    for (const t of S.tickets || []) add(t.customerId, t.createdAt, device(t), 'n');
-    for (const h of S.phones) if (h.status === 'sold') add(h.customerId, h.soldAt, `買 ${phoneName(h)}`, 'buy');
-    for (const x of S.sales) if (!x.voided) add(x.customerId, x.createdAt, `買 ${saleName(x)}`, 'buy');
+    for (const t of S.all.tickets || []) add(t.customerId, t.createdAt, device(t), 'n');
+    for (const h of S.all.phones) if (h.status === 'sold') add(h.customerId, h.soldAt, `買 ${phoneName(h)}`, 'buy');
+    for (const x of S.all.sales) if (!x.voided) add(x.customerId, x.createdAt, `買 ${saleName(x)}`, 'buy');
     return m;
-  }, [S.tickets, S.phones, S.sales]);
+  }, [S.all.tickets, S.all.phones, S.all.sales]);
   const k = norm(kw), num = /^\d+$/.test(k), hit = finder(kw);
   const rows = all.filter((c) => !k || (num ? c.phone.includes(k) : hit?.(c.name, c.line, c.note, c.phone)))
     .sort((a, b) => (num ? b.phone.endsWith(k) - a.phone.endsWith(k) : 0) || (past.get(b.id)?.last || b.createdAt) - (past.get(a.id)?.last || a.createdAt));
@@ -73,7 +72,7 @@ function Login({ c }) {
   useEffect(() => { let on = true; joined(c).then((t) => { if (on) { setSeen(t); if (t) markSet(c); } }, () => on && setSeen(null)); return () => { on = false; }; }, [c.phone, c.code, c.codeAt]);
   const set = seen || c.set, none = !set && !c.code;
   const reset = async () => { if (none || await ask({ title: '重設這位客人的密碼？', body: '他原本的密碼就不能用了，已經登入的手機也會登出。會產生一組新的查詢碼，請他用新的再設一次密碼。', ok: '重設' })) { setSeen(null); save(resetOps(c), none ? '查詢碼好了' : '已重設，把新的查詢碼給客人'); } };
-  const text = () => `${c.name ? `${c.name}您好，` : '您好，'}您在${SHOP_NAME}的維修進度、花費和保固，在這裡看。${codeOf(c) ? '第一次打開，設一個密碼就可以' : '用您的電話和密碼登入'}：\n${linkOf(c)}`;
+  const text = () => `${c.name ? `${c.name}您好，` : '您好，'}您在${brand()}的維修進度、花費和保固，在這裡看。${codeOf(c) ? '第一次打開，設一個密碼就可以' : '用您的電話和密碼登入'}：\n${linkOf(c)}`;
   return html`<${Row} group label="查紀錄" hint=${set ? '帳號是他的電話。忘記密碼就按重設。' : '客人第一次登入，用這組號碼設密碼，設好就作廢。'}><p class="static">${set ? `設好密碼了${seen ? `，${showDate(seen)} 登入過` : ''}` : c.code ? html`查詢碼 <b class="n">${c.code}</b>` : '還沒有查詢碼'}</p>
     <div class="acts" style="padding:0 8px 8px"><button class="btn small line" onClick=${() => copy(text(), '文字已複製，貼到 LINE 就可以')}>複製給客人的訊息</button><button class="btn small line" onClick=${reset}>${none ? '產生查詢碼' : '重設密碼'}</button></div></${Row}>`;
 }

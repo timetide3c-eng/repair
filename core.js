@@ -1,13 +1,15 @@
 // core.js：後台各頁共用的工具、資料狀態、動作和小元件。
-import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=12';
-import { SHOP_NAME, BRANDS, ISSUES, MODELS, FIREBASE, OWNED } from './config.js?v=12';
-import { sees } from './pass.js?v=12';
-export { html, render, useState, useEffect, useMemo, useRef, SHOP_NAME, BRANDS, ISSUES, MODELS, FIREBASE, OWNED };
+import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=15';
+import { SHOP_NAME, SHORT, BRANDS, ISSUES, MODELS, FIREBASE, OWNED, RENT, TENANT, keyOf, pageUrl } from './config.js?v=15';
+import { sees } from './pass.js?v=15';
+import { firstOf, okLogo } from './shop.js?v=15';
+export { html, render, useState, useEffect, useMemo, useRef, SHOP_NAME, SHORT, BRANDS, ISSUES, MODELS, FIREBASE, OWNED, RENT, TENANT, keyOf, pageUrl };
 
 export const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO;
 export const READY = DEMO || !!FIREBASE.projectId;
 export const HOME_URL = new URL('./', location.href.split(/[?#]/)[0]).href;
-export const FORM_URL = HOME_URL + 'form.html';
+// 給客人的完整網址。租用的店會帶著是哪一家
+export const siteUrl = (file = '', q = '') => HOME_URL + pageUrl(file, q).replace(/^\.\//, '');
 
 // ═════════ 小工具 ═════════
 
@@ -90,7 +92,7 @@ export const guessCat = (name) => {
 };
 export const KINDS = ['二手', '全新', '福利品', '零件機'];
 export const STORAGE = ['64GB', '128GB', '256GB', '512GB', '1TB', '2TB'];
-export const MOVE = { first: '建檔', in: '進貨', use: '維修用掉', sale: '賣出', back: '退回庫存', ng: '標 NG', swap: '廠商換新', count: '盤點修正', void: '作廢' };
+export const MOVE = { first: '建檔', in: '進貨', come: '別家店調來', out: '調去別家店', use: '維修用掉', sale: '賣出', back: '退回庫存', ng: '標 NG', swap: '廠商換新', count: '盤點修正', void: '作廢' };
 
 // ═════════ 資料與動作 ═════════
 
@@ -100,6 +102,8 @@ export const S = {
   intakes: [], staff: [], shop: {}, paper: null, toast: null, ask: null, dirty: null, waiting: 0, stuck: false, error: '', off: 0, slow: 0, cold: false,
   route: readRoute(), ui: document.documentElement.dataset.ui || 'slip', byCustomer: new Map(), byPart: new Map(), byVendor: new Map(),
   whole: {}, // 連刪掉的都在裡面
+  lease: null, // 租用的店：租到哪一天
+  all: {}, store: '', // 有分店的時候：S.tickets 這些只有現在這家店的，S.all 是每一家的。store 是現在在哪一家，'*' 是全部一起看
 };
 export const subs = new Set();
 export const set = (patch) => { Object.assign(S, patch); subs.forEach((f) => f()); };
@@ -125,10 +129,22 @@ export function toast(text, more = {}) {
   toastTimer = setTimeout(() => set({ toast: null }), more.undo ? 7000 : more.bad || more.go ? 8000 : 2600);
 }
 
+export async function copy(text, msg) {
+  try { await navigator.clipboard.writeText(text); } catch {
+    const a = document.createElement('textarea'); a.value = text; document.body.append(a); a.select(); document.execCommand('copy'); a.remove();
+  }
+  toast(msg);
+}
+
 // 送出修改。畫面會先更新，資料在背景上傳；沒網路時 Firebase 會等連上再傳。
 export let stuckTimer;
-export const hooks = { saved: () => {} };
+export const hooks = { saved: () => {}, store: () => {} };
+// 租約到期超過 7 天，或拾機停用了：只能看、能匯出。真正擋的是資料庫規則（firestore-rent.rules），這裡是先講清楚
+export const LATE = 7;
+export const KEEP = 60;
+export const locked = () => !!S.lease && (S.lease.off || S.lease.shut || nowT() > S.lease.until + LATE * 864e5);
 export function save(ops, msg, undo) {
+  if (locked()) return toast('租約到期了，現在只能看，不能改', { bad: true });
   set({ waiting: S.waiting + 1 });
   clearTimeout(stuckTimer);
   stuckTimer = setTimeout(() => S.waiting > 0 && set({ stuck: true }), 4000);
@@ -154,10 +170,47 @@ export async function quit(all) {
 // still：按確定的那一刻再看一次。問的時候別台可能已經先處理完了，不能再做第二次
 export const ask = ({ still, ...opts }) => new Promise((ok) => set({ ask: { ...opts, done: (v) => { set({ ask: null }); if (v && still && !still()) { toast('別台剛剛先改過了，看一下現在的樣子再決定', { bad: true }); v = null; } ok(v); } } }));
 
+// ═════════ 分店 ═════════
+// 只有一家店的時候，下面這些都等於沒有。店的名單在 config/shop 的 stores。
+// 第一家（總店）的編號是空的：以前的資料沒有寫是哪一家，就是總店的。客戶、廠商、員工每家店共用，其他的分開
+export const ALL = '*';
+const SPLIT = new Set(['tickets', 'parts', 'phones', 'purchases', 'returns', 'moves', 'sales', 'drawer', 'closes', 'expenses', 'cash', 'intakes']);
+export const stores = () => (S.shop.stores?.length > 1 ? S.shop.stores : []);
+export const multi = () => stores().length > 0;
+export const storeOf = (id) => stores().find((x) => x.id === (id || ''));
+export const storeName = (id) => storeOf(id)?.name || '';
+// 這個人能用哪幾家。沒有特別指定就是全部；關掉的店只有老闆還看得到
+export const myStores = () => stores().filter((x) => (S.role === 'owner' || !x.off) && (S.role === 'owner' || !S.me?.stores?.length || S.me.stores.includes(x.id)));
+export const splitUp = (col) => multi() && SPLIT.has(col);
+export const inStore = (x) => !multi() || S.store === ALL || (x.store || '') === S.store;
+// 別家店也有的同一種料件
+export const elsewhere = (p) => (multi() ? S.all.parts.filter((x) => (x.store || '') !== (p.store || '') && x.qty > 0 && !storeOf(x.store)?.off && norm(x.name) === norm(p.name)) : []);
+export const sameStore = (a, b) => !multi() || (a.store || '') === (b.store || '');
+// 轉過店的：某個時間點在哪一家。之前收的、付的錢，還是算在當時那家店的錢櫃
+export const storeAt = (x, t) => { let s = x.store || ''; for (const m of [...(x.moved || [])].reverse()) if (t < m.t) s = m.from; else break; return s; };
+export const movedTo = (x, to) => ({ store: to, moved: push({ t: nowT(), from: x.store || '', to, by: myName() }) });
+// 打開的這一筆，還有它是哪一家店的。新開的單、扣的庫存、退的錢都記在同一家
+const PAGES = { t: 'tickets', p: 'parts', k: 'sales', i: 'purchases', n: 'returns', h: 'phones' };
+export const opened = (r = S.route) => (r.id && r.id !== 'new' && PAGES[r.tab] && (S.all[PAGES[r.tab]] || []).find((x) => x.id === r.id)) || null;
+export const hereStore = () => { if (!multi()) return ''; const x = opened(); return x ? x.store || '' : S.store === ALL ? '' : S.store; };
+export function setStore(id) { try { localStorage.setItem(keyOf('shiji-store'), id); } catch {} set({ store: id }); hooks.store(); }
+// 店名。租用的店用他們自己的；short 是放在「××後台」、匯出檔名前面的
+export const brand = () => (TENANT ? S.shop.name || S.lease?.name || '' : SHOP_NAME);
+export const short = () => (TENANT ? brand() : SHORT);
+// 店名、電話、地址、營業時間。印單子、傳訊息都用那一筆自己的店
+export function shopAt(x) {
+  const s = storeOf(x ? x.store : S.store), own = s?.id ? s : S.shop;
+  return { name: s ? `${brand()} ${s.name}` : brand(), tel: own.tel || S.shop.tel || '', addr: own.addr || '', hours: own.hours || S.shop.hours || '' };
+}
+
 export const up = (col, id, data) => ({ op: 'update', path: [col, id], data });
-export const put = (col, id, data) => ({ op: 'set', path: [col, id], data });
+export const put = (col, id, data) => {
+  if (SPLIT.has(col)) { const { store = hereStore(), ...rest } = data; data = store ? { ...rest, store } : rest; }
+  return { op: 'set', path: [col, id], data };
+};
 // 進銷存紀錄：每一次庫存變動都寫一行，之後查得到是誰、為了什麼
-export const partMove = (partId, data) => put('moves', backend.newId(), { partId, name: S.byPart.get(partId)?.name || '', ...data, by: myName(), at: now() });
+// 記在料件自己那家店：轉過店的單拿掉料件，是還給原本那家
+export const partMove = (partId, data) => { const p = S.byPart.get(partId); return put('moves', backend.newId(), { partId, name: p?.name || '', ...(p && { store: p.store || '' }), ...data, by: myName(), at: now() }); };
 // note：這一步順便記下來的事（改了什麼金額、原本收多少）
 export const gone = () => ({ t: nowT(), by: myName() }); // 刪除、作廢時記下是誰、什麼時候
 export const logged = (s, note) => push({ s, t: nowT(), by: myName(), ...(note && { note }) });
@@ -185,7 +238,7 @@ export function warrantyText(x) {
 }
 
 export function nextNo() {
-  const head = ymd().slice(2).replace(/-/g, '');
+  const head = (storeOf(hereStore())?.code || '') + ymd().slice(2).replace(/-/g, ''); // 分店的單號前面多一個字母，兩家店同時開單才不會同號
   const used = (S.whole.tickets || S.tickets).filter((t) => (t.no || '').startsWith(head)).map((t) => +t.no.split('-')[1] || 0);
   return `${head}-${pad(Math.max(0, ...used) + 1)}`;
 }
@@ -281,10 +334,10 @@ export function customerOps(f) {
   return { id, ops: [put('customers', id, { name: f.name || '', phone: f.phone || '', line: f.line || '', note: '', createdAt: now() })] };
 }
 
-export function searchTickets(kw) {
+export function searchTickets(kw, from = S.tickets) {
   const k = norm(kw), num = /^\d+$/.test(k), hit = finder(kw);
   const out = [];
-  for (const t of S.tickets) {
+  for (const t of from) {
     const c = customerOf(t), ph = c.phone || '';
     let s = 0;
     if (num && ph.endsWith(k)) s = 100;
@@ -356,11 +409,18 @@ export const ICON = {
 };
 export const Icon = ({ of }) => html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${ICON[of]}</svg>`;
 
+// LOGO。拾機自己的是檔案；租用的店用他們放上去的圖，沒放就用店名第一個字
+export function Logo({ home, big, full, alt = '' }) {
+  if (!TENANT) return html`<img class=${home ? 'home' : ''} src=${full ? 'logo-full.png' : big ? 'logo.svg' : 'logo-small.svg'} alt=${alt && SHORT} />`;
+  const pic = okLogo(S.shop.logo), name = brand();
+  return pic ? html`<img class=${cx('plate', home && 'home')} src=${pic} alt=${alt && name} />` : name && html`<span class=${cx('plate one', home && 'home')} aria-hidden="true">${firstOf(name)}</span>`;
+}
+
 export function Nav({ tab }) {
   const items = [['t', '維修單'], ['p', '料件'], ['h', '手機'], ['c', '客戶'], can('report') ? ['r', '報表'] : ['d', '交班'], ['s', '設定']];
   const here = 'pknivl'.includes(tab) ? 'p' : tab === 'd' && can('report') ? 'r' : tab, fresh = S.intakes.length;
   return html`<nav class="nav" aria-label="主選單">
-    <img class="home" src="logo-small.svg" alt="拾機" />
+    <${Logo} home alt="1" />
     ${items.map(([k, name]) => html`<a key=${k} href=${'#/' + k} class=${k === 's' ? 'last' : ''} aria-current=${here === k ? 'page' : null}>
       <${Icon} of=${k} />${name}${k === 't' && fresh > 0 && html`<span class="dot" aria-label=${`${fresh} 件待確認`}>${fresh}</span>`}</a>`)}
     <button class="now" onClick=${() => quit()}><b>${myName()}</b>換人</button>
@@ -375,9 +435,14 @@ export function StockTabs({ on }) {
   return html`<nav class="subs" ref=${ref} aria-label="料件分頁">${[['p', '庫存'], ['k', '銷售'], can('cost') && ['i', '進貨單'], ['n', 'NG 待退', wait], ['v', '廠商'], ['l', '進出紀錄']].filter(Boolean).map(([k, name, n]) => html`<a key=${k} href=${'#/' + k} aria-current=${on === k ? 'page' : null}>${name}${n > 0 && html`<span class="n">${n}</span>`}</a>`)}</nav>`;
 }
 
+// 現在看哪一家店。只能用一家的人就只寫店名
+const StoreSwitch = () => { const mine = myStores(); return !multi() ? null : mine.length > 1 ? html`<select class="shopat" aria-label="看哪一家店" value=${S.store} onChange=${(e) => setStore(e.target.value)}>${mine.map((x) => html`<option key=${x.id} value=${x.id}>${x.name}${x.off ? '（已關店）' : ''}</option>`)}<option value=${ALL}>全部一起看</option></select>` : html`<p class="shopat">${storeName(S.store)}</p>`; };
+// 全部一起看的時候，每一筆寫是哪一家店的
+export const tagOf = (x) => (S.store === ALL && multi() ? storeName(x.store) : '');
+
 export function Head({ title, action, kw, setKw, hint, tabs, tab, setTab, sub, scan }) {
   return html`<div class="head">
-    <div class="head-top"><h1>${title}</h1>${action}</div>${sub && html`<${StockTabs} on=${sub} />`}
+    <${StoreSwitch} /><div class="head-top"><h1>${title}</h1>${action}</div>${sub && html`<${StockTabs} on=${sub} />`}
     ${setKw && html`<div class=${cx('find', scan && 'withscan')}><input type="search" enterkeyhint="search" autocomplete="off" aria-label=${'搜尋' + title} placeholder=${hint} value=${kw} onInput=${(e) => setKw(e.target.value)} />
       ${kw ? html`<button aria-label="清除搜尋" onClick=${() => setKw('')}>✕</button>` : scan}</div>`}
     ${tabs && !kw && html`<div class="tabs">${tabs.filter(Boolean).map(([k, name, count]) => html`<button key=${k} aria-pressed=${tab === k ? 'true' : 'false'} onClick=${() => setTab(k)}>${name}${count != null && html`<span class="n">${count}</span>`}</button>`)}</div>`}
@@ -393,7 +458,7 @@ export function Pane({ id, empty, children }) {
   useEffect(() => { if (ref.current) ref.current.scrollTop = 0; }, [id]);
   return id ? html`<section class="pane" ref=${ref}><div class="pane-in">${children}</div></section>` : html`<section class="pane pane-none"><p>${empty}</p></section>`;
 }
-export const BackBar = ({ to, children }) => html`<div class=${cx('bar', !children && 'bare')}><button class="back" onClick=${back}><span aria-hidden="true">‹</span>${to}</button><span class="saved">${children}</span></div>`;
+export const BackBar = ({ to, children }) => html`<div class=${cx('bar', !children && !multi() && 'bare')}><button class="back" onClick=${back}><span aria-hidden="true">‹</span>${to}</button><span class="saved">${children}${multi() && html`<b>${storeName(hereStore())}</b>`}</span></div>`;
 export const Missing = ({ what, to }) => html`<${BackBar} to=${to} /><div class="empty"><p>找不到${what}，可能已經刪除了。</p></div>`;
 
 export const Row = ({ label, children, hint, bad, group }) => html`<${group ? 'div' : 'label'} class="row"><span class="lab">${label}</span><span class="val">${children}${hint && html`<small class=${cx('hint', bad && 'bad')}>${hint}</small>`}</span></${group ? 'div' : 'label'}>`;
@@ -466,7 +531,7 @@ export function Who({ f, change, line = true }) {
     if (!k && nm.length < 1) return [];
     return (S.customers || []).filter((c) => (k ? c.phone.startsWith(k) || c.phone.endsWith(k) : norm(c.name).includes(nm))).slice(0, 4);
   }, [ph, f.name, picked, S.customers]);
-  const past = picked ? S.tickets.filter((t) => t.customerId === picked.id).length : 0;
+  const past = picked ? (S.all.tickets || S.tickets).filter((t) => t.customerId === picked.id).length : 0;
   return html`<div>
     <${Row} label="電話" hint=${picked ? `老客戶，修過 ${past} 次` : ph && !okPhone(ph) ? '還沒打完' : ''}>
       <input class="n" type="tel" inputmode="numeric" autocomplete="off" placeholder="打末三碼可以找老客戶" value=${showPhone(ph)} onInput=${(e) => { const phone = cleanPhone(e.target.value); const same = findByPhone(phone); change(same ? { phone, customerId: same.id, name: same.name || f.name, line: same.line || f.line } : { phone, customerId: '' }); }} /></${Row}>

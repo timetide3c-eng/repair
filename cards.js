@@ -1,19 +1,19 @@
 // cards.js：客人登入後看得到的那一張紀錄，還有他的帳號。
-import { HOME_URL, OPEN, S, STATUS, backend, device, dueOf, myName, now, nowT, okPhone, put, up, warrantyEnd } from './core.js?v=12';
-import { saleName } from './sales.js?v=12';
-import { phoneName } from './phones.js?v=12';
+import { OPEN, S, STATUS, TENANT, backend, device, dueOf, keyOf, multi, myName, now, nowT, okPhone, put, siteUrl, storeName, up, warrantyEnd } from './core.js?v=15';
+import { saleName } from './sales.js?v=15';
+import { phoneName } from './phones.js?v=15';
 
 // 客人不能直接讀維修單。後台把他自己的部分整理成一份放進 cards/{電話}，成本和店內備註都不會放進去。
 // 帳號就是電話。第一次用查詢碼設密碼（keys/{電話}），設好查詢碼就作廢；密碼只有客人自己知道，店家只能重設。
 
 export function cardOf(c, rowsOf) {
-  const rows = [];
+  const rows = [], at = (x) => (multi() ? { shop: storeName(x.store) } : {}); // 有分店的時候，寫是哪一家
   for (const t of rowsOf.tickets) {
     const open = OPEN.includes(t.status);
-    rows.push({ k: 'fix', at: t.createdAt || 0, no: t.no || '', title: device(t), text: (t.issues || []).join('、') || t.desc || '', st: STATUS[t.status]?.name || '', open, amount: t.price ?? null, due: open && t.price ? dueOf(t) : t.owe || null, until: warrantyEnd(t) || null });
+    rows.push({ k: 'fix', at: t.createdAt || 0, no: t.no || '', title: device(t), text: (t.issues || []).join('、') || t.desc || '', st: STATUS[t.status]?.name || '', open, amount: t.price ?? null, due: open && t.price ? dueOf(t) : t.owe || null, until: warrantyEnd(t) || null, ...at(t) });
   }
-  for (const x of rowsOf.sales) if (!x.voided) rows.push({ k: 'buy', at: x.createdAt || 0, title: saleName(x), text: '', st: '', open: false, amount: x.total, until: null });
-  for (const h of rowsOf.phones) if (h.status === 'sold') rows.push({ k: 'phone', at: h.soldAt || 0, title: phoneName(h), text: [h.color, h.kind].filter(Boolean).join('，'), st: '', open: false, amount: h.soldPrice ?? null, until: warrantyEnd(h) || null });
+  for (const x of rowsOf.sales) if (!x.voided) rows.push({ k: 'buy', at: x.createdAt || 0, title: saleName(x), text: '', st: '', open: false, amount: x.total, until: null, ...at(x) });
+  for (const h of rowsOf.phones) if (h.status === 'sold') rows.push({ k: 'phone', at: h.soldAt || 0, title: phoneName(h), text: [h.color, h.kind].filter(Boolean).join('，'), st: '', open: false, amount: h.soldPrice ?? null, until: warrantyEnd(h) || null, ...at(h) });
   rows.sort((a, b) => b.at - a.at);
   return { name: c.name || '', phone: c.phone || '', spent: rows.reduce((a, r) => a + (r.open ? 0 : r.amount || 0), 0), rows: rows.slice(0, 300) };
 }
@@ -35,7 +35,7 @@ export function codeOf(c) {
   return code;
 }
 // 點了直接到「設密碼」，電話和查詢碼都填好；設過密碼的就到登入，電話填好。放在 # 後面，不會送到任何伺服器
-export const linkOf = (c) => { if (!c?.id || !okPhone(c.phone)) return ''; const code = codeOf(c); return `${HOME_URL}my.html#${c.phone}${code && `-${code}`}`; };
+export const linkOf = (c) => { if (!c?.id || !okPhone(c.phone)) return ''; const code = codeOf(c); return `${siteUrl('my.html')}#${c.phone}${code && `-${code}`}`; };
 export const resetOps = (c) => { const code = newCode(); stuck.delete(c.phone); return [put('keys', c.phone, { code, hash: '', at: now(), by: myName() }), { op: 'delete', path: ['knocks', c.phone] }, ...twinsOf(c.phone).map((x) => up('customers', x.id, { code: x.id === c.id ? code : '', codeAt: now(), set: false }))]; };
 
 // 客人登入過沒有，最近一次是什麼時候。重設以前的不算
@@ -61,7 +61,7 @@ const wrote = new Map();
 export function refreshCards(wait = 1500) {
   clearTimeout(timer);
   timer = setTimeout(() => {
-    if (!S.tickets || !S.sales || !S.phones || !S.customers) return;
+    if (!S.all.tickets || !S.all.sales || !S.all.phones || !S.customers) return;
     const people = new Map();
     for (const c of S.customers) if (okPhone(c.phone)) people.set(c.phone, [...(people.get(c.phone) || []), c]);
     const group = (list) => list.reduce((m, x) => { if (x.customerId) { if (!m.has(x.customerId)) m.set(x.customerId, []); m.get(x.customerId).push(x); } return m; }, new Map());
@@ -70,7 +70,7 @@ export function refreshCards(wait = 1500) {
     for (const [phone, list] of people) {
       const main = list.find((c) => c.code || c.set);
       if (!main) continue;
-      made ||= { tickets: group(S.tickets), sales: group(S.sales), phones: group(S.phones) };
+      made ||= { tickets: group(S.all.tickets), sales: group(S.all.sales), phones: group(S.all.phones) };
       const card = cardOf(main, Object.fromEntries(Object.entries(made).map(([k, m]) => [k, list.flatMap((c) => m.get(c.id) || [])]))), sig = signature(card);
       if (sig === main.cardSig || (main.cardSig && wrote.get(phone) === sig)) continue;
       wrote.set(phone, sig);
@@ -82,8 +82,8 @@ export function refreshCards(wait = 1500) {
 
 // 第 11 版是用 Google 連結的，留下來的信箱和舊紀錄用不到了，老闆打開時清掉。每台只查一次
 export async function sweepOld() {
-  const KEY = 'shiji-swept', done = () => { try { return localStorage.getItem(KEY); } catch { return '1'; } };
-  if (done()) return;
+  const KEY = keyOf('shiji-swept'), done = () => { try { return localStorage.getItem(KEY); } catch { return '1'; } };
+  if (TENANT || done()) return; // 租用的店沒有舊版的東西
   const [links, cards] = await Promise.all(['links', 'cards'].map((t) => backend.whole(t))), drop = (t, rows) => rows.map((r) => ({ op: 'delete', path: [t, r.id] }));
   const ops = [...drop('links', links), ...drop('cards', cards.filter((r) => !okPhone(r.id))), ...S.customers.filter((x) => x.accounts).map((x) => up('customers', x.id, { accounts: { $del: true } }))];
   for (let i = 0; i < ops.length; i += 300) await backend.commit(ops.slice(i, i + 300), true);

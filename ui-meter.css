@@ -229,3 +229,4 @@
   [data-ui="meter"] { color-scheme: light; --ink: #000; --ink-2: #000; --bench: #fff; }
   [data-ui="meter"] body { background: #fff; color: #000; }
 }
+[data-ui="meter"] dialog .paste { border-color: #978D81; }
