@@ -1,7 +1,7 @@
 // purchases.js：拍照進貨、進貨單、廠商
-import { Auto, BackBar, Chips, Head, Missing, Pane, PayBy, Row, S, Slip, ask, backend, can, canStock, cx, dayAt, digits, findVendor, finder, go, gone, guessCat, html, inc, matchPart, money, myName, norm, notLater, now, nowT, partMove, payName, push, put, replace, save, showDate, showPhone, toNum, up, useEffect, useMemo, useRef, useState, vendorName, vendorOps, ymd } from './core.js?v=11';
-import { counted } from './money.js?v=11';
-import { Lens } from './camera.js?v=11';
+import { Auto, BackBar, Chips, Head, Missing, Pane, PayBy, Row, S, Slip, ask, backend, can, canStock, cx, dayAt, digits, findVendor, finder, go, gone, guessCat, html, inc, matchPart, money, myName, norm, notLater, now, nowT, partMove, payName, push, put, replace, save, showDate, showPhone, toNum, up, useEffect, useMemo, useRef, useState, vendorName, vendorOps, ymd } from './core.js?v=12';
+import { counted } from './money.js?v=12';
+import { Lens, shrink } from './camera.js?v=12';
 
 // 進貨單 → 一次完成：廠商建檔、料件建檔或加庫存、更新進價、寫進出紀錄、存照片
 export function purchaseOps(f) {
@@ -38,19 +38,6 @@ const brief = (items) => (items || []).map((x) => x.name).join('、');
 
 // ── 照片 ──
 let snapped = null;
-async function shrink(file, side, quality) {
-  const url = URL.createObjectURL(file);
-  try {
-    const img = new Image();
-    img.src = url;
-    await img.decode();
-    const k = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight));
-    const cv = document.createElement('canvas');
-    cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
-    cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
-    return cv.toDataURL('image/jpeg', quality);
-  } finally { URL.revokeObjectURL(url); }
-}
 export function SnapButton({ label = '拍照進貨' }) {
   const [on, setOn] = useState(false);
   const take = (file) => { setOn(false); snapped = file; const to = 'i/new?s=' + nowT(); if (S.route.tab === 'i' && S.route.id === 'new') replace(to); else go(to); };

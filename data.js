@@ -6,10 +6,10 @@
 //
 // 省流量的做法：每台裝置會把看過的資料存一份在自己身上，下次打開只跟資料庫要
 // 「上次之後有變動的」。這樣資料累積到幾千筆，還是在免費額度內，搜尋也不用等網路。
-import { FIREBASE, RECAPTCHA_KEY, AI_MODELS } from './config.js?v=11';
-import * as fb from './lib-firebase.js?v=11';
-import { cut, hideCosts } from './costs.js?v=11';
-import { accountOf, deviceName, hashOf, sees } from './pass.js?v=11';
+import { FIREBASE, RECAPTCHA_KEY, AI_MODELS } from './config.js?v=12';
+import * as fb from './lib-firebase.js?v=12';
+import { cut, hideCosts } from './costs.js?v=12';
+import { accountOf, deviceName, hashOf, sees } from './pass.js?v=12';
 
 // ── 存在這台裝置上的快取（IndexedDB） ─────────────────────────────
 const local = (() => {
@@ -74,6 +74,7 @@ const encode = (data) => {
     else if (v && typeof v === 'object' && '$now' in v) out[k] = fb.serverTimestamp();
     else if (v && typeof v === 'object' && '$push' in v) out[k] = fb.arrayUnion(...v.$push);
     else if (v && typeof v === 'object' && '$del' in v) out[k] = fb.deleteField();
+    else if (v && typeof v === 'object' && '$t' in v) out[k] = fb.Timestamp.fromMillis(v.$t); // 還原備份：照原本的時間寫回去
     else out[k] = v;
   }
   return out;
@@ -88,6 +89,7 @@ const guess = (row, { op, data }) => {
     else if (o && '$now' in o) out[k] = Date.now();
     else if (o && '$push' in o) out[k] = [...(out[k] || []), ...o.$push];
     else if (o && '$del' in o) delete out[k];
+    else if (o && '$t' in o) out[k] = o.$t;
     else if (o && op === 'merge') out[k] = { ...out[k], ...o };
     else if (v !== undefined) out[k] = v;
   }
@@ -143,6 +145,7 @@ export function createBackend() {
   // 還沒上傳的修改。資料庫套件自己會留著、連上網路就補送，但重新整理後畫面看不到、換人時也不會提醒，
   // 所以這裡另外記一份：重開時先畫上去，也才知道還有幾筆沒送完
   let left = [], seq = 0;
+  const guestsOf = async (phone) => (await fb.getDocs(fb.query(fb.collection(db, 'guests'), fb.where('phone', '==', phone), fb.limit(200)))).docs.map(rowOf);
   const outbox = () => `${mine.dev}:out:${mine.uid}:`;
   // 一組修改打包成一次送出
   const pack = (ops) => {
@@ -496,11 +499,6 @@ export function createBackend() {
       const q = fb.query(fb.collection(db, 'intakes'), fb.orderBy('createdAt', 'desc'), fb.limit(50));
       return hold((ok, bad) => fb.onSnapshot(q, (s) => { ok(); onData(s.docs.map(rowOf)); }, bad), onError);
     },
-    // 客人申請連結帳號，還沒確認的
-    watchLinks(onData, onError) {
-      const q = fb.query(fb.collection(db, 'links'), fb.where('status', '==', 'wait'), fb.limit(50));
-      return hold((ok, bad) => fb.onSnapshot(q, (s) => { ok(); onData(s.docs.map(rowOf)); }, bad), onError);
-    },
     watchShop(onData, onError) {
       return hold((ok, bad) => fb.onSnapshot(at('config', 'shop'), (s) => { ok(); onData(s.data() || {}); }, bad), onError);
     },
@@ -510,6 +508,15 @@ export function createBackend() {
       const s = await fb.getDoc(at('photos', id));
       return s.exists() ? s.data().img : '';
     },
+    // 收件照片、客人簽名，也是點開才讀
+    async shot(id) { const s = await fb.getDoc(at('shots', id)); return s.exists() ? s.data().img : ''; },
+    async signature(id) { const s = await fb.getDoc(at('signs', id)); return s.exists() ? rowOf(s) : null; },
+    // 這支電話的客人登入過沒有，最近一次什麼時候。visitors：登入過的每一台
+    async joined(phone) { return (await guestsOf(phone)).reduce((m, x) => Math.max(m, x.at || 0), 0) || null; },
+    visitors: async (phone) => (await guestsOf(phone)).map((x) => x.id),
+    // 二手機賣家的個資：直接跟資料庫說，不經過套件，這台裝置才不會留一份。所以一定要有網路
+    saveSeller: (id, data) => send(auth.currentUser, [write(['buys', id], data, ['at'])]),
+    async seller(id) { const r = await call(auth.currentUser, `/buys/${id}`).catch((e) => { if (e.code === 'not-found') return null; throw e; }); return r && { id, ...Object.fromEntries(Object.entries(r.fields || {}).map(([k, v]) => [k, 'integerValue' in v ? Number(v.integerValue) : 'timestampValue' in v ? Date.parse(v.timestampValue) : Object.values(v)[0]])) }; },
     // 整個資料表，備份用（畫面上的進出紀錄只有最近 400 天）
     // 備份用，整份都要。沒連上網路時只拿得到這台存的一部分，那不能算備份
     async whole(name) {
@@ -548,9 +555,10 @@ export function createBackend() {
     newId: () => fb.doc(fb.collection(db, 'tickets')).id,
 
     // 一次送出一組修改：全部成功或全部不動。成本會自動拆到 costs
-    commit(ops) {
+    // auto：自動整理的，不是人改的，沒送出去也不用提醒，別台會再整理
+    commit(ops, auto) {
       const undo = [], touched = new Set(), all = hideCosts(ops, sees(mine, 'cost')), key = `${outbox()}${Date.now()}-${++seq}`;
-      store.set(key, { ops: all });
+      if (!auto) store.set(key, { ops: all });
       for (const o of all) {
         const { op, path: [col, id], data } = o, v = op !== 'delete' && views.get(col);
         if (v) { undo.push(v.put(id, { ...o, data: { ...data, updatedAt: { $now: true } } })); touched.add(v); }

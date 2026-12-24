@@ -31,6 +31,7 @@
 [data-ui="board"] .btn.small { min-height: 40px; padding: 4px 16px; border-radius: 20px; font-size: 16px; }
 [data-ui="board"] .withbtn .scan { padding: 0; border-radius: 12px; min-height: 44px; }
 [data-ui="board"] .btn.line { box-shadow: inset 0 0 0 2px var(--ink); }
+[data-ui="board"] .lens .btn.line { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .6); }
 [data-ui="board"] .chips button { min-height: 44px; padding: 4px 16px; border-radius: 22px; font-size: 16px; }
 [data-ui="board"] .find input { height: 52px; border-radius: 26px; padding-left: 22px; box-shadow: none; }
 [data-ui="board"] .find input:focus { box-shadow: inset 0 0 0 3px var(--mat); }

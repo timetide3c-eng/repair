@@ -1,6 +1,6 @@
 // door.js：進後台的畫面。先用 Google 驗證這台裝置（只要一次），再輸入自己的帳號密碼
-import { accountOf, badAccount, badPassword } from './pass.js?v=11';
-import { OWNED, Row, S, backend, cx, html, set, useEffect, useMemo, useRef, useState } from './core.js?v=11';
+import { accountOf, badAccount, badPassword } from './pass.js?v=12';
+import { OWNED, Row, S, backend, cx, html, set, useEffect, useMemo, useRef, useState } from './core.js?v=12';
 
 // 密碼欄不用瀏覽器的「密碼」格式：店裡的電腦大家共用，瀏覽器記住老闆的密碼就白做了
 const MASK = window.CSS?.supports?.('-webkit-text-security', 'disc');

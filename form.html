@@ -43,7 +43,6 @@ header .mine { flex: none; padding: 10px 14px; border-radius: 6px; background: r
 .tail small { font-size: 14px; }
 
 .paper { background: var(--paper); border-radius: 0 0 5px 5px; padding: 10px 18px 20px; }
-.me { margin: 4px 0 6px; padding: 10px 12px; border-radius: 5px; background: #CBEACD; font-size: 15px; line-height: 1.5; }
 .row { display: grid; grid-template-columns: 76px minmax(0, 1fr); border-bottom: 1px solid var(--rule); }
 .row > span:first-child { padding: 15px 0 12px; font-weight: 600; }
 .row input, .row textarea { display: block; width: 100%; min-height: 48px; margin: 4px 0; padding: 10px; border: 0; border-radius: 4px; background: transparent; }
@@ -92,8 +91,8 @@ footer a { color: #fff; } .own { font-size: 13px; line-height: 1.7; }
 fieldset > small { clear: both; display: block; padding-top: 8px; font-size: 15px; color: var(--red); font-weight: 600; }
 .strip { margin: 0 -12px; padding: 8px 14px; background: var(--amber); font-size: 14px; font-weight: 600; text-align: center; }
 </style>
-<link rel="stylesheet" href="look-board.css?v=11">
-<link rel="stylesheet" href="look-meter.css?v=11">
+<link rel="stylesheet" href="look-board.css?v=12">
+<link rel="stylesheet" href="look-meter.css?v=12">
 </head>
 <body>
 <p class="strip idle" id="idle" role="alert" hidden>還在填嗎？點一下畫面，不然 15 秒後會清空</p>
@@ -110,7 +109,6 @@ fieldset > small { clear: both; display: block; padding-top: 8px; font-size: 15p
       <div class="tail"><b class="none" id="tail" aria-live="polite">000</b><small>你的末三碼</small></div>
     </div>
     <form class="paper" id="form" novalidate>
-      <p class="me" id="me" hidden></p>
       <label class="row"><span>姓名</span><span><input name="name" maxlength="30" autocomplete="name" placeholder="怎麼稱呼你"><small class="bad" data-err="name" hidden></small></span></label>
       <label class="row"><span>電話</span><span><input class="num" name="phone" type="tel" inputmode="numeric" maxlength="16" autocomplete="tel-national" placeholder="0912-345-678"><small class="bad" data-err="phone" hidden></small><small>請填自己的號碼。送修時接不到的話，把家人的號碼寫在說明</small></span></label>
       <label class="row"><span>LINE ID</span><span><input name="line" maxlength="40" autocomplete="off" autocapitalize="off" placeholder="選填"></span></label>
@@ -138,8 +136,8 @@ fieldset > small { clear: both; display: block; padding-top: 8px; font-size: 15p
   <footer class="own">系統由拾機提供 © 2026 拾機手機現場快速維修，未經同意不得複製、轉售</footer>
 </div>
 <script type="module">
-import { FIREBASE, BRANDS, ISSUES, MODELS } from './config.js?v=11';
-import { shopInfo } from './shop.js?v=11';
+import { FIREBASE, BRANDS, ISSUES, MODELS } from './config.js?v=12';
+import { shopInfo } from './shop.js?v=12';
 
 const ask = new URLSearchParams(location.search), DEMO = ask.has('demo') || !!window.SHIJI_DEMO;
 const COUNTER = ask.has('counter'); // 店裡的平板給客人填：不連到別頁、不記住上一位打過的字，填完自動清空
@@ -150,13 +148,10 @@ const phoneOf = () => { const d = numbers(form.phone.value); return d.length >= 
 const randomId = () => { const a = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'; return [...crypto.getRandomValues(new Uint8Array(20))].map((n) => a[n % a.length]).join(''); };
 let id = randomId(), unsure = false;
 
-// 從「我的紀錄」過來的客人已經登入 Google，帶著身分送單，店家收件時就會自動連到他的紀錄
+// 從「我的紀錄」過來的客人，姓名和電話幫他帶過來
 let me = null;
-try { me = COUNTER ? null : JSON.parse(sessionStorage.getItem('shiji-me')); if (!me || me.until < Date.now() + 60000) me = null; } catch (e) {}
-if (me) {
-  form.name.value = (me.name || '').slice(0, 30); form.phone.value = me.phone || '';
-  $('me').textContent = '已登入 ' + me.email + '，店家收件、確認是本人後，會出現在「我的紀錄」。'; $('me').hidden = false;
-}
+try { me = COUNTER ? null : JSON.parse(sessionStorage.getItem('shiji-me')); } catch (e) {}
+if (me) { form.name.value = (me.name || '').slice(0, 30); form.phone.value = me.phone || ''; }
 if (DEMO) { $('mine').href = 'my.html?demo'; $('home').href = './?demo'; }
 if (COUNTER) { $('wrap').classList.add('counter'); $('mine').hidden = true; $('home').removeAttribute('href'); form.autocomplete = 'off'; form.querySelectorAll('input, textarea').forEach((i) => { i.autocomplete = 'off'; }); }
 
@@ -182,16 +177,14 @@ showTail();
 const say = (name, text) => { const el = form.querySelector(`[data-err="${name}"]`); el.textContent = text; el.hidden = false; };
 
 async function send(data) {
-  if (DEMO) { (await import('./demo.js?v=11')).demoIntake({ id, ...data }); return; }
+  if (DEMO) { (await import('./demo.js?v=12')).demoIntake({ id, ...data }); return; }
   const root = `projects/${FIREBASE.projectId}/databases/(default)/documents`;
-  const signed = me && me.until > Date.now() ? me : null;
-  const body = signed ? Object.assign({ uid: signed.uid, email: signed.email }, data) : data;
-  const fields = Object.fromEntries(Object.entries(body).map(([k, v]) => [k, { stringValue: v }]));
+  const fields = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, { stringValue: v }]));
   const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 20000);
   let res;
   try {
     res = await fetch(`https://firestore.googleapis.com/v1/${root}:commit?key=${FIREBASE.apiKey}`, {
-      method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, signed ? { Authorization: 'Bearer ' + signed.token } : {}), signal: stop.signal,
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: stop.signal,
       body: JSON.stringify({ writes: [{ update: { name: `${root}/intakes/${id}`, fields }, updateTransforms: [{ fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } }] }),
     });
   } catch (e) { unsure = true; throw e; } finally { clearTimeout(timer); }
@@ -237,7 +230,7 @@ function finish(data) {
     for (const [k, v] of [['姓名', data.name], ['手機', [data.model.toLowerCase().startsWith(data.brand.toLowerCase()) || data.brand === '其他' ? '' : data.brand, data.model].filter(Boolean).join(' ') || data.brand], ['狀況', data.issues || data.desc]]) {
       const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = k; dd.textContent = v; dl.append(dt, dd);
     }
-    const p = document.createElement('p'); p.textContent = '有寫錯的話，直接跟店員說就能改。' + (COUNTER ? '這一頁 30 秒後會自動清空。' : me ? '' : '用 Google 登入「我的紀錄」，之後可以查進度、花費和保固。');
+    const p = document.createElement('p'); p.textContent = '有寫錯的話，直接跟店員說就能改。' + (COUNTER ? '這一頁 30 秒後會自動清空。' : me ? '' : '收件後店員會給你查詢碼，可以在「我的紀錄」看進度、花費和保固。');
     const again = document.createElement('button'); again.type = 'button'; again.textContent = COUNTER ? '給下一位填' : '再填一張';
     again.onclick = () => location.reload();
     if (COUNTER) setTimeout(() => location.reload(), 30000);

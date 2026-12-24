@@ -1,7 +1,7 @@
 // core.js：後台各頁共用的工具、資料狀態、動作和小元件。
-import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=11';
-import { SHOP_NAME, BRANDS, ISSUES, MODELS, FIREBASE, OWNED } from './config.js?v=11';
-import { sees } from './pass.js?v=11';
+import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=12';
+import { SHOP_NAME, BRANDS, ISSUES, MODELS, FIREBASE, OWNED } from './config.js?v=12';
+import { sees } from './pass.js?v=12';
 export { html, render, useState, useEffect, useMemo, useRef, SHOP_NAME, BRANDS, ISSUES, MODELS, FIREBASE, OWNED };
 
 export const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO;
@@ -97,7 +97,7 @@ export const MOVE = { first: '建檔', in: '進貨', use: '維修用掉', sale: 
 export const S = {
   step: '', me: null, role: '', door: {}, tickets: null, parts: null, phones: null, customers: null,
   vendors: null, purchases: null, returns: null, moves: null, sales: null, drawer: null, closes: null, cash: null, expenses: [],
-  intakes: [], links: [], staff: [], shop: {}, toast: null, ask: null, dirty: null, waiting: 0, stuck: false, error: '', off: 0, slow: 0, cold: false,
+  intakes: [], staff: [], shop: {}, paper: null, toast: null, ask: null, dirty: null, waiting: 0, stuck: false, error: '', off: 0, slow: 0, cold: false,
   route: readRoute(), ui: document.documentElement.dataset.ui || 'slip', byCustomer: new Map(), byPart: new Map(), byVendor: new Map(),
   whole: {}, // 連刪掉的都在裡面
 };
@@ -208,8 +208,9 @@ export function moveOp(t, to, { note, at = nowT(), ...extra } = {}) {
 export const partsOf = (t) => [...(t.parts || []).reduce((m, p) => m.set(p.id, m.has(p.id) ? { ...m.get(p.id), qty: m.get(p.id).qty + p.qty } : { ...p }), new Map()).values()].filter((p) => p.qty > 0);
 const partLine = (p, qty) => ({ id: p.id, name: p.name, cost: p.cost ?? null, qty, k: backend.newId().slice(0, 6) });
 export const lessPart = (t, p, n) => up('tickets', t.id, { parts: push(partLine(p, -n)) });
-export function takePartOps(t, part, qty) {
-  return [up('tickets', t.id, { parts: push(partLine(part, qty)) }), up('parts', part.id, { qty: inc(-qty) }), partMove(part.id, { kind: 'use', delta: -qty, ticketId: t.id, ticketNo: t.no })];
+// listed：單子上本來就寫了，只扣庫存（倒回備份時拿掉的單又救回來）
+export function takePartOps(t, part, qty, listed) {
+  return [...(listed ? [] : [up('tickets', t.id, { parts: push(partLine(part, qty)) })]), up('parts', part.id, { qty: inc(-qty) }), partMove(part.id, { kind: 'use', delta: -qty, ticketId: t.id, ticketNo: t.no })];
 }
 export function returnPartOps(t, items) {
   if (!items.length) return [];
@@ -258,14 +259,23 @@ export function matchPart(name) {
 
 // 找客戶：電話一樣就是同一個人
 export const findByPhone = (phone) => (phone ? (S.customers || []).find((c) => c.phone === phone) : null);
+// 這位客人不用這支電話了（換電話、合併、刪客人）：紀錄和密碼一起拿掉。還有另一份資料用同一支，就把帳號交給那一份，紀錄重新整理
+export function dropPhone(phone, but) {
+  if (!okPhone(phone)) return [];
+  const left = S.customers.filter((x) => x.id !== but && x.phone === phone), me = S.customers.find((x) => x.id === but);
+  if (!left.length) return ['cards', 'keys', 'knocks'].map((col) => ({ op: 'delete', path: [col, phone] }));
+  return left.some((x) => x.code || x.set) || !(me?.code || me?.set) ? [] : [up('customers', left[0].id, { code: me.code || '', codeAt: me.codeAt || null, set: !!me.set, cardSig: '' })];
+}
+// 帳號重來：下次印單子、傳訊息的時候會有新的查詢碼
+export const NO_LOGIN = { code: '', codeAt: null, set: false, cardSig: '' };
 export function customerOps(f) {
   const old = f.customerId ? S.byCustomer.get(f.customerId) : findByPhone(f.phone);
   if (old) {
     const patch = {};
-    if (f.name && f.name !== old.name) { patch.name = f.name; if (old.name && old.accounts?.length) Object.assign(patch, { accounts: old.accounts.map((a) => ({ ...a, ok: false })), cardSig: '' }); }
+    if (f.name && f.name !== old.name) patch.name = f.name;
     if (f.line && f.line !== old.line) patch.line = f.line;
-    if (f.phone && f.phone !== old.phone) patch.phone = f.phone;
-    return { id: old.id, ops: Object.keys(patch).length ? [up('customers', old.id, patch)] : [] };
+    if (f.phone && f.phone !== old.phone) Object.assign(patch, { phone: f.phone, ...NO_LOGIN });
+    return { id: old.id, ops: [...(patch.phone ? dropPhone(old.phone, old.id) : []), ...(Object.keys(patch).length ? [up('customers', old.id, patch)] : [])] };
   }
   const id = backend.newId(); // 編號不能用電話：客人要求刪除資料時，編號是留著的
   return { id, ops: [put('customers', id, { name: f.name || '', phone: f.phone || '', line: f.line || '', note: '', createdAt: now() })] };
@@ -365,11 +375,11 @@ export function StockTabs({ on }) {
   return html`<nav class="subs" ref=${ref} aria-label="料件分頁">${[['p', '庫存'], ['k', '銷售'], can('cost') && ['i', '進貨單'], ['n', 'NG 待退', wait], ['v', '廠商'], ['l', '進出紀錄']].filter(Boolean).map(([k, name, n]) => html`<a key=${k} href=${'#/' + k} aria-current=${on === k ? 'page' : null}>${name}${n > 0 && html`<span class="n">${n}</span>`}</a>`)}</nav>`;
 }
 
-export function Head({ title, action, kw, setKw, hint, tabs, tab, setTab, sub }) {
+export function Head({ title, action, kw, setKw, hint, tabs, tab, setTab, sub, scan }) {
   return html`<div class="head">
     <div class="head-top"><h1>${title}</h1>${action}</div>${sub && html`<${StockTabs} on=${sub} />`}
-    ${setKw && html`<div class="find"><input type="search" enterkeyhint="search" autocomplete="off" aria-label=${'搜尋' + title} placeholder=${hint} value=${kw} onInput=${(e) => setKw(e.target.value)} />
-      ${kw && html`<button aria-label="清除搜尋" onClick=${() => setKw('')}>✕</button>`}</div>`}
+    ${setKw && html`<div class=${cx('find', scan && 'withscan')}><input type="search" enterkeyhint="search" autocomplete="off" aria-label=${'搜尋' + title} placeholder=${hint} value=${kw} onInput=${(e) => setKw(e.target.value)} />
+      ${kw ? html`<button aria-label="清除搜尋" onClick=${() => setKw('')}>✕</button>` : scan}</div>`}
     ${tabs && !kw && html`<div class="tabs">${tabs.filter(Boolean).map(([k, name, count]) => html`<button key=${k} aria-pressed=${tab === k ? 'true' : 'false'} onClick=${() => setTab(k)}>${name}${count != null && html`<span class="n">${count}</span>`}</button>`)}</div>`}
   </div>`;
 }
@@ -419,7 +429,7 @@ export const PayBy = ({ value, onPick, out }) => html`<div class="payby"><${Chip
 export function Modal({ title, onClose, children, end, wide }) {
   const ref = useRef(), down = useRef(null);
   useEffect(() => { const d = ref.current; d.showModal(); return () => d.open && d.close(); }, []);
-  return html`<dialog ref=${ref} class=${wide ? 'wide' : ''} aria-label=${title} onCancel=${(e) => { e.preventDefault(); onClose(); }}
+  return html`<dialog ref=${ref} class=${wide ? 'broad' : ''} aria-label=${title} onCancel=${(e) => { e.preventDefault(); onClose(); }}
     onPointerDown=${(e) => { down.current = e.target; }} onClick=${(e) => { if (e.target === ref.current && down.current === ref.current) onClose(); }}>
     <div class="dlg"><header><h2>${title}</h2><button class="x" aria-label="關閉" onClick=${onClose}>✕</button></header><div class="body">${children}</div>${end && html`<div class="end">${end}</div>`}</div></dialog>`;
 }
@@ -458,7 +468,7 @@ export function Who({ f, change, line = true }) {
   }, [ph, f.name, picked, S.customers]);
   const past = picked ? S.tickets.filter((t) => t.customerId === picked.id).length : 0;
   return html`<div>
-    <${Row} label="電話" hint=${picked ? `老客戶，修過 ${past} 次${(picked.accounts || []).filter((a) => a.ok).map((a) => `，${a.email} 登入看得到這筆`).join('')}` : ph && !okPhone(ph) ? '還沒打完' : ''}>
+    <${Row} label="電話" hint=${picked ? `老客戶，修過 ${past} 次` : ph && !okPhone(ph) ? '還沒打完' : ''}>
       <input class="n" type="tel" inputmode="numeric" autocomplete="off" placeholder="打末三碼可以找老客戶" value=${showPhone(ph)} onInput=${(e) => { const phone = cleanPhone(e.target.value); const same = findByPhone(phone); change(same ? { phone, customerId: same.id, name: same.name || f.name, line: same.line || f.line } : { phone, customerId: '' }); }} /></${Row}>
     ${hits.length > 0 && html`<div class="hits">${hits.map((c) => html`<button type="button" key=${c.id} onClick=${() => change({ customerId: c.id, phone: c.phone, name: c.name, line: c.line || '' })}><span>${c.name || '沒留姓名'}</span><small class="n">${showPhone(c.phone)}</small></button>`)}</div>`}
     <${Row} label="姓名"><input autocomplete="off" placeholder="怎麼稱呼" maxlength="30" value=${f.name} onInput=${(e) => change({ name: e.target.value })} /></${Row}>

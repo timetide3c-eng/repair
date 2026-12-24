@@ -1,9 +1,10 @@
 // customers.js：客戶與紀錄
-import { Auto, BackBar, HOME_URL, Head, Missing, Modal, OPEN, Pane, Row, S, SHOP_NAME, STATUS, Slip, ask, can, cleanPhone, cx, device, findByPhone, finder, go, html, money, norm, okPhone, replace, save, showDate, showPhone, tail, toast, up, useMemo, useState, warrantyText } from './core.js?v=11';
-import { copy } from './tickets.js?v=11';
-import { saleName } from './sales.js?v=11';
-import { phoneName } from './phones.js?v=11';
-import { unlinkOps } from './cards.js?v=11';
+import { Auto, BackBar, Head, Missing, Modal, NO_LOGIN, OPEN, Pane, Row, S, SHOP_NAME, STATUS, Slip, ask, backend, can, cleanPhone, cx, device, dropPhone, findByPhone, finder, go, html, money, norm, okPhone, replace, save, showDate, showPhone, tail, toast, up, useEffect, useMemo, useState, warrantyText } from './core.js?v=12';
+import { signsOf } from './check.js?v=12';
+import { copy } from './tickets.js?v=12';
+import { saleName } from './sales.js?v=12';
+import { phoneName } from './phones.js?v=12';
+import { codeOf, joined, linkOf, markSet, resetOps } from './cards.js?v=12';
 
 // ═════════ 客戶與維修紀錄 ═════════
 
@@ -41,8 +42,11 @@ export function Customers({ id }) {
 }
 
 // 這位客人的每一筆紀錄，連刪掉的也算（刪掉的 60 天內還救得回來，救回來不能又看到他的名字）
-const ownOps = (id, patch) => ['tickets', 'sales', 'phones'].flatMap((col) => (S.whole[col] || S[col]).filter((x) => x.customerId === id).map((x) => up(col, x.id, patch(col))));
+const ownOps = (id, patch) => ['tickets', 'sales', 'phones'].flatMap((col) => (S.whole[col] || S[col]).filter((x) => x.customerId === id).map((x) => up(col, x.id, patch(col, x))));
 const inTurn = (ops, text) => { for (let i = 0; i < ops.length; i += 300) save(ops.slice(i, i + 300), i ? '' : text); };
+
+// 客人要求刪除個資：他的單留著，名字、電話、收件照片和簽名拿掉
+export const forgotten = (col, x) => (col === 'tickets' ? { customerId: '', name: '已刪除的客人', phone: '', passcode: '', ...(x.shots?.length && { shots: [] }), ...(signsOf(x).length && { check: { ...x.check, sign: '', was: [] } }) } : { customerId: '' });
 
 // 同一個人有兩份資料：把這一位的紀錄全部搬到另一位名下
 function Merge({ c, onClose }) {
@@ -53,7 +57,7 @@ function Merge({ c, onClose }) {
     if (!(await ask({ title: `合併到 ${who(to)}？`, body: `${who(c)} 的 ${past.length} 筆紀錄會搬過去，這一份資料會拿掉。合併後分不回來。`, ok: '合併', red: true }))) return;
     const ops = ownOps(c.id, () => ({ customerId: to.id }));
     const more = [c.note, c.phone && to.phone && c.phone !== to.phone && `另一支電話 ${showPhone(c.phone)}`, c.name && to.name && c.name !== to.name && `另一個名字 ${c.name}`, c.line && to.line && c.line !== to.line && `另一個 LINE ${c.line}`].filter(Boolean);
-    const both = [...ops, up('customers', to.id, { name: to.name || c.name, phone: to.phone || c.phone, line: to.line || c.line || '', note: [to.note, ...more].filter(Boolean).join('\n').slice(0, 500), accounts: [...(to.accounts || []), ...(c.accounts || []).map((a) => ({ ...a, ok: false }))], cardSig: '' }), up('customers', c.id, { deleted: true, name: '', phone: '', line: '', note: '', accounts: [], cardSig: '' })];
+    const both = [...ops, up('customers', to.id, { name: to.name || c.name, phone: to.phone || c.phone, line: to.line || c.line || '', note: [to.note, ...more].filter(Boolean).join('\n').slice(0, 500), cardSig: '', ...((!to.phone || to.phone === c.phone) && { code: to.code || c.code || '', codeAt: to.codeAt || c.codeAt || null, set: !!(to.set || c.set) }) }), up('customers', c.id, { deleted: true, into: to.id, name: '', phone: '', line: '', note: '', ...NO_LOGIN }), ...(to.phone && to.phone !== c.phone ? dropPhone(c.phone, c.id) : [])];
     onClose();
     inTurn(both, '已合併');
     replace('c/' + to.id);
@@ -63,6 +67,17 @@ function Merge({ c, onClose }) {
     ${!rows.length && html`<div class="empty"><p>${k ? '找不到這位客人。' : '打電話或姓名找另一位。'}</p></div>`}</${Modal}>`;
 }
 
+// 客人自己查紀錄：帳號是電話，第一次用查詢碼設密碼
+function Login({ c }) {
+  const [seen, setSeen] = useState(undefined);
+  useEffect(() => { let on = true; joined(c).then((t) => { if (on) { setSeen(t); if (t) markSet(c); } }, () => on && setSeen(null)); return () => { on = false; }; }, [c.phone, c.code, c.codeAt]);
+  const set = seen || c.set, none = !set && !c.code;
+  const reset = async () => { if (none || await ask({ title: '重設這位客人的密碼？', body: '他原本的密碼就不能用了，已經登入的手機也會登出。會產生一組新的查詢碼，請他用新的再設一次密碼。', ok: '重設' })) { setSeen(null); save(resetOps(c), none ? '查詢碼好了' : '已重設，把新的查詢碼給客人'); } };
+  const text = () => `${c.name ? `${c.name}您好，` : '您好，'}您在${SHOP_NAME}的維修進度、花費和保固，在這裡看。${codeOf(c) ? '第一次打開，設一個密碼就可以' : '用您的電話和密碼登入'}：\n${linkOf(c)}`;
+  return html`<${Row} group label="查紀錄" hint=${set ? '帳號是他的電話。忘記密碼就按重設。' : '客人第一次登入，用這組號碼設密碼，設好就作廢。'}><p class="static">${set ? `設好密碼了${seen ? `，${showDate(seen)} 登入過` : ''}` : c.code ? html`查詢碼 <b class="n">${c.code}</b>` : '還沒有查詢碼'}</p>
+    <div class="acts" style="padding:0 8px 8px"><button class="btn small line" onClick=${() => copy(text(), '文字已複製，貼到 LINE 就可以')}>複製給客人的訊息</button><button class="btn small line" onClick=${reset}>${none ? '產生查詢碼' : '重設密碼'}</button></div></${Row}>`;
+}
+
 export function Customer({ c }) {
   const past = historyOf(c.id), [dlg, setDlg] = useState(false);
   const edit = (patch) => save([up('customers', c.id, patch)], '已儲存');
@@ -70,9 +85,12 @@ export function Customer({ c }) {
   const remove = async () => {
     if (!(await ask({ title: `刪除 ${c.name || '這位客人'} 的資料？`, body: past.length ? `這位客人有 ${past.length} 筆紀錄。維修單會留著，但姓名電話會一起從維修單上清掉。` : '姓名和電話會刪掉，找不回來。', ok: '刪除客戶資料', red: true }))) return;
     // 客人要求刪除個資時，維修單上的姓名電話也要一起清掉
-    const ops = ownOps(c.id, (col) => (col === 'tickets' ? { customerId: '', name: '已刪除的客人', phone: '', passcode: '' } : { customerId: '' }));
-    for (const a of c.accounts || []) ops.push({ op: 'delete', path: ['cards', a.uid] });
-    inTurn([up('customers', c.id, { deleted: true, name: '', phone: '', line: '', note: '', accounts: [], cardSig: '' }), ...ops], '客戶資料已刪除');
+    // 收件的照片和簽名也是他的個資，一起刪
+    const ops = ownOps(c.id, forgotten);
+    const files = (S.whole.tickets || S.tickets).filter((t) => t.customerId === c.id).flatMap((t) => [...(t.shots || []).map((x) => ({ op: 'delete', path: ['shots', x.id] })), ...signsOf(t).map((x) => ({ op: 'delete', path: ['signs', x] }))]);
+    // 登入過的手機，裡面也有他的電話
+    const drop = dropPhone(c.phone, c.id), seen = drop.some((x) => x.op === 'delete') ? await backend.visitors(c.phone).catch(() => []) : [];
+    inTurn([up('customers', c.id, { deleted: true, purged: true, name: '', phone: '', line: '', note: '', ...NO_LOGIN }), ...drop, ...seen.flatMap((id) => ['guests', 'asks'].map((t) => ({ op: 'delete', path: [t, id] }))), ...ops, ...files], '客戶資料已刪除');
     go('c');
   };
   const twin = c.phone && S.customers.find((x) => x.id !== c.id && x.phone === c.phone);
@@ -82,11 +100,10 @@ export function Customer({ c }) {
       <div class="top" data-tint="blue"><div class="top-row"><span class=${cx('big', !c.phone && 'zh')}>${tail(c.phone) || '沒留電話'}</span><div class="who"><h2>${c.name || '沒留姓名'}</h2><p>${c.phone && html`<a class="n" href=${'tel:' + c.phone}>${showPhone(c.phone)}</a>`}</p></div></div></div>
       <div class="sec"><div class="acts" style="padding-bottom:12px"><a class="btn" href=${'#/t/new?c=' + c.id}>幫他開維修單</a><a class="btn line" href=${'#/k/new?c=' + c.id}>賣配件</a>${c.phone && html`<a class="btn line" href=${'tel:' + c.phone}>打電話</a>`}</div>
         <${Row} label="姓名"><${Auto} value=${c.name} maxlength="30" onSave=${(name) => edit({ name })} /></${Row}>
-        <${Row} label="電話"><${Auto} class="n" type="tel" inputmode="numeric" clean=${cleanPhone} value=${c.phone} maxlength="16" onSave=${(phone) => { const same = findByPhone(phone), wrong = phone && !okPhone(phone); if (wrong || (same && same.id !== c.id)) { toast(wrong ? '電話好像不對，沒有存' : `這支電話已經是「${same.name || '另一位客人'}」的了`, { bad: true }); return false; } edit({ phone }); }} /></${Row}>
+        <${Row} label="電話"><${Auto} class="n" type="tel" inputmode="numeric" clean=${cleanPhone} value=${c.phone} maxlength="16" onSave=${(phone) => { const same = findByPhone(phone), wrong = phone && !okPhone(phone); if (wrong || (same && same.id !== c.id)) { toast(wrong ? '電話好像不對，沒有存' : `這支電話已經是「${same.name || '另一位客人'}」的了`, { bad: true }); return false; } save([...dropPhone(c.phone, c.id), up('customers', c.id, { phone, ...NO_LOGIN })], '已儲存'); }} /></${Row}>
         <${Row} label="LINE"><${Auto} value=${c.line} maxlength="40" placeholder="選填" onSave=${(line) => edit({ line })} /></${Row}>
         <${Row} label="備註"><${Auto} area value=${c.note} maxlength="500" placeholder="例：習慣用 LINE 聯絡" onSave=${(note) => edit({ note })} /></${Row}>
-        <${Row} group label="登入帳號">${(c.accounts || []).map((a) => html`<div class="who-row flat" key=${a.uid}><p>${a.email}${!a.ok && html`<small class="muted">　還沒確認是本人</small>`}</p><button class="plain" onClick=${async () => { if (await ask({ title: '解除連結？', body: `${a.email} 會看不到這位客人的紀錄。`, ok: '解除', red: true })) save(unlinkOps(c, a.uid), '已解除連結'); }}>解除</button></div>`)}${!(c.accounts || []).length && html`<p class="static muted">還沒連結。<button class="plain" style="padding:0" onClick=${() => copy(`${c.name || ''}您好，用 Google 登入就能看您在${SHOP_NAME}的維修和購買紀錄：
-${HOME_URL}my.html?openExternalBrowser=1`, '邀請文字已複製，貼到 LINE 就可以')}>複製邀請文字</button></p>`}</${Row}></div>
+        ${okPhone(c.phone) && html`<${Login} c=${c} />`}</div>
     </div>
     <h2 class="group">維修與購買紀錄<span class="n">${past.length}</span></h2>
     ${spent > 0 && html`<p class="sum" style="margin-top:0">累計消費 <b>${money(spent)}</b></p>`}

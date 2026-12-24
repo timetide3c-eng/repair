@@ -100,3 +100,4 @@
 [data-ui="meter"] #app .slip[data-k="buy"] .stub::before, [data-ui="meter"] #app .slip[data-k="phone"] .stub::before { border-radius: 1px; }
 [data-ui="meter"] #app .slip .in { padding: 11px 6px 11px 8px; }
 [data-ui="meter"] #app + .slip + .btn, [data-ui="meter"] #app .btn.white { margin-top: 22px; }
+[data-ui="meter"] .btn.grey { background: none; color: var(--ink); box-shadow: inset 0 0 0 1px #A79E92; }

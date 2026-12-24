@@ -1,8 +1,9 @@
 // report.js：財務報表（日報、週報、月報）。有「看財務報表」權限的人才看得到，數字都從 money.js 來。
-import { Head, S, csv, cx, html, midnight, money, nowT, payName, showDate, tw, useMemo, useState, wall, ymd } from './core.js?v=11';
-import { GROUPS, allMoney, bizDay, closeOf, counts, drawerNow, gapText, splitText, tally } from './money.js?v=11';
-import { CloseList, DrawerBox, DrawerDialogs, MoneyRow, crew } from './drawer.js?v=11';
-import { backupDue, exportAll } from './settings.js?v=11';
+import { Head, S, csv, cx, html, midnight, money, nowT, payName, showDate, tw, useMemo, useState, wall, ymd } from './core.js?v=12';
+import { GROUPS, allMoney, bizDay, closeOf, counts, drawerNow, gapText, splitText, tally } from './money.js?v=12';
+import { CloseList, DrawerBox, DrawerDialogs, MoneyRow, crew } from './drawer.js?v=12';
+import { exportAll } from './restore.js?v=12';
+import { backupDue } from './settings.js?v=12';
 
 export function periodOf(kind, day) {
   const d = wall(day), y = d.getUTCFullYear(), m = d.getUTCMonth(), n = d.getUTCDate(), w = (d.getUTCDay() + 6) % 7;

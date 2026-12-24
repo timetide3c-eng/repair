@@ -1,19 +1,22 @@
 // admin.js：版面、進門、開始同步資料
-import { HIDDEN, JOINED, dropCosts, joinCosts, leaked } from './costs.js?v=11';
-import { AskBox, DEMO, ModelLists, Nav, READY, S, ToastBox, backend, can, cx, hooks, html, render, set, setBackend, toast, useStore } from './core.js?v=11';
-import { mirrorOps } from './money.js?v=11';
-import { Tickets } from './tickets.js?v=11';
-import { Parts } from './stock.js?v=11';
-import { Purchases, Vendors } from './purchases.js?v=11';
-import { Ledger, Returns } from './ng.js?v=11';
-import { Sales } from './sales.js?v=11';
-import { Phones } from './phones.js?v=11';
-import { Customers } from './customers.js?v=11';
-import { autoLink, refreshCards } from './cards.js?v=11';
-import { Daily } from './drawer.js?v=11';
-import { Report } from './report.js?v=11';
-import { Door, dozed, watchIdle } from './door.js?v=11';
-import { PrintCard, Settings } from './settings.js?v=11';
+import { HIDDEN, JOINED, dropCosts, joinCosts, leaked } from './costs.js?v=12';
+import { AskBox, DEMO, ModelLists, Nav, READY, S, ToastBox, backend, can, cx, hooks, html, render, set, setBackend, toast, useStore } from './core.js?v=12';
+import { mirrorOps } from './money.js?v=12';
+import { PrintRoom } from './paper.js?v=12';
+import { oldShotOps } from './check.js?v=12';
+import { oldSellerOps } from './seller.js?v=12';
+import { Tickets } from './tickets.js?v=12';
+import { Parts } from './stock.js?v=12';
+import { Purchases, Vendors } from './purchases.js?v=12';
+import { Ledger, Returns } from './ng.js?v=12';
+import { Sales } from './sales.js?v=12';
+import { Phones } from './phones.js?v=12';
+import { Customers } from './customers.js?v=12';
+import { refreshCards, sweepOld } from './cards.js?v=12';
+import { Daily } from './drawer.js?v=12';
+import { Report } from './report.js?v=12';
+import { Door, dozed, watchIdle } from './door.js?v=12';
+import { Settings } from './settings.js?v=12';
 
 const spell = (ms) => (ms < 72e5 ? `${Math.round(ms / 6e4)} 分鐘` : ms < 1728e5 ? `${Math.round(ms / 36e5)} 小時` : `${Math.round(ms / 864e5)} 天`);
 function App() {
@@ -67,7 +70,7 @@ const ready = () => S.step === 'in' && names.every((n) => live.has(n));
 function markNow() {
   if (!can('cost') || !ready()) return;
   const ops = mirrorOps();
-  if (ops.length) backend.commit(ops).catch((e) => console.error('記號', e));
+  if (ops.length) backend.commit(ops, true).catch((e) => console.error('記號', e));
 }
 function tidyUp() {
   clearTimeout(chore);
@@ -78,8 +81,11 @@ function tidyUp() {
     set({ dirty: HIDDEN.reduce((n, t) => n + old(t).length, 0) });
     try {
       const ops = mirrorOps();
-      for (let i = 0; i < ops.length; i += 300) await backend.commit(ops.slice(i, i + 300));
+      for (let i = 0; i < ops.length; i += 300) await backend.commit(ops.slice(i, i + 300), true);
       if (S.role === 'owner') for (const t of HIDDEN) { const ids = old(t); if (ids.length) await backend.tidy(t, ids); }
+      if (S.role === 'owner') for (const ops of oldShotOps()) await backend.commit(ops, true); // 取件很久的照片
+      if (S.role === 'owner' && oldSellerOps().length) await backend.commit(oldSellerOps(), true); // 滿 5 年的賣家資料
+      if (S.role === 'owner') await sweepOld();
     } catch (e) { failed++; console.error('整理', e); }
   }, 1500);
 }
@@ -106,14 +112,13 @@ function startWatching() {
       if (name === 'tickets') heat(more.cold);
       S.whole[name] = more.all;
       show(name);
-      if (['tickets', 'sales', 'phones', 'customers'].includes(name)) { autoLink(); refreshCards(3000); }
+      if (['tickets', 'sales', 'phones', 'customers'].includes(name)) refreshCards(3000);
       tidyUp();
     }, fail(name), name === 'moves' ? { days: 400 } : {});
   }
   // 開著後台時有新的進來才跳提醒，剛打開時不跳
-  const notice = (key, text) => { let first = true; return (list) => { well(key); const fresh = !first && list.some((x) => !S[key].find((y) => y.id === x.id)); first = false; set({ [key]: list }); if (fresh) toast(text, { go: 't' }); if (key === 'links') autoLink(); else document.title = `${list.length ? `（${list.length}）` : ''}拾機後台`; }; };
+  const notice = (key, text) => { let first = true; return (list) => { well(key); const fresh = !first && list.some((x) => !S[key].find((y) => y.id === x.id)); first = false; set({ [key]: list }); if (fresh) toast(text, { go: 't' }); document.title = `${list.length ? `（${list.length}）` : ''}拾機後台`; }; };
   backend.watchIntakes(notice('intakes', '有客人送出新的維修單'), fail('intakes'));
-  backend.watchLinks(notice('links', '有客人要連結紀錄'), fail('links'));
   // 沒有自己選過介面的裝置，下次打開就跟著店家選的
   backend.watchShop((shop) => { try { localStorage.setItem('shiji-shop-ui', shop.ui || 'slip'); } catch {} well('shop'); set({ shop }); }, fail('shop'));
   backend.watchList('staff', (staff) => { well('staff'); set({ staff }); }, fail('staff')); // 交班要選人
@@ -124,7 +129,7 @@ if (!DEMO && /Line\//.test(navigator.userAgent) && !location.search.includes('op
 
 hooks.saved = () => { refreshCards(); markNow(); };
 
-const { createBackend } = await (DEMO ? import('./demo.js?v=11') : import('./data.js?v=11'));
+const { createBackend } = await (DEMO ? import('./demo.js?v=12') : import('./data.js?v=12'));
 if (READY) {
   setBackend(createBackend());
   watchIdle();
@@ -178,5 +183,5 @@ root.textContent = '';
 render(html`<${App} />`, root);
 const card = document.createElement('div');
 document.body.append(card);
-render(html`<${PrintCard} />`, card);
+render(html`<${PrintRoom} />`, card);
 setInterval(() => !document.hidden && set({}), 6e4); // 讓「幾分鐘前」跟著時間走

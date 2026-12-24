@@ -1,6 +1,7 @@
 // sales.js：賣配件
-import { BackBar, Head, Missing, Pane, PayBy, Row, S, Slip, Who, ask, backend, can, customerOf, customerOps, daysAgo, digits, finder, gone, html, inc, isCash, logged, money, myName, now, nowT, okPhone, partMove, payName, put, replace, save, showDate, showPhone, showTime, toNum, up, useState } from './core.js?v=11';
-import { cashOp, counted } from './money.js?v=11';
+import { BackBar, Head, Missing, Pane, PayBy, Row, S, Slip, Who, ask, backend, can, customerOf, customerOps, daysAgo, digits, finder, gone, html, inc, isCash, logged, money, myName, now, nowT, okPhone, partMove, payName, put, replace, save, showDate, showPhone, showTime, toNum, up, useState } from './core.js?v=12';
+import { cashOp, counted } from './money.js?v=12';
+import { PrintButton, saleSlip } from './paper.js?v=12';
 
 export function saleOps(f) {
   const id = backend.newId();
@@ -77,5 +78,5 @@ function Sale({ x }) {
     <div class="sheet"><div class="top" data-tint=${x.voided ? 'grey' : 'green'}><div class="top-row"><span class="big mid">${money(x.total)}</span><div class="who"><h2>${x.voided ? '已作廢' : '賣配件'}</h2><p>${showTime(x.createdAt)}</p></div></div></div>
       <div class="sec"><h3>品項</h3>${x.items.map((i, n) => html`<div class="used" key=${n}><div><p>${S.byPart.has(i.partId) ? html`<a href=${'#/p/' + i.partId}>${i.name}</a>` : i.name}</p><p class="n">${money(i.price)} × ${i.qty}</p></div><span></span><b class="n">${money(i.price * i.qty)}</b></div>`)}${full !== x.total && html`<div class="due"><span>原價 ${money(full)}</span><span class="n">${money(x.total)}</span></div>`}${can('cost') && html`<p class="fine" style="padding-top:8px">成本 <span class="n">${money(cost)}</span>，毛利 <span class="n">${money(x.total - cost)}</span></p>`}</div>
       <div class="sec"><${Row} group label="客人"><p class="static">${x.customerId && S.byCustomer.has(x.customerId) ? html`<a href=${'#/c/' + x.customerId}>${c.name || showPhone(c.phone)}</a>` : '沒留資料'}</p></${Row}>${!x.voided && html`<${Row} group label="怎麼收的"><${PayBy} value=${x.payBy} onPick=${(payBy) => save([up('sales', x.id, { payBy, log: logged('edit', `收法從${payName(x.payBy)}改成${payName(payBy)}`) })], '已儲存')} /></${Row}>`}<${Row} group label="經手"><p class="static">${x.by}</p></${Row}></div></div>
-    ${!x.voided && can('void') && html`<div class="foot"><span></span><button class="plain red" onClick=${cancel}>作廢這筆</button></div>`}`;
+    ${!x.voided && html`<div class="foot"><${PrintButton} label="印收據" kind="slip" job=${(s) => saleSlip(s, x)} />${can('void') && html`<button class="plain red" onClick=${cancel}>作廢這筆</button>`}</div>`}`;
 }

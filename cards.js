@@ -1,9 +1,10 @@
-// cards.js：客人用 Google 登入後看得到的那一張紀錄。
-import { OPEN, S, STATUS, backend, device, dueOf, findByPhone, now, put, save, up, warrantyEnd } from './core.js?v=11';
-import { saleName } from './sales.js?v=11';
-import { phoneName } from './phones.js?v=11';
+// cards.js：客人登入後看得到的那一張紀錄，還有他的帳號。
+import { HOME_URL, OPEN, S, STATUS, backend, device, dueOf, myName, now, nowT, okPhone, put, up, warrantyEnd } from './core.js?v=12';
+import { saleName } from './sales.js?v=12';
+import { phoneName } from './phones.js?v=12';
 
-// 客人不能直接讀維修單，後台把他自己的部分整理成一份放進 cards/{他的帳號}，成本和店內備註都不會放進去。
+// 客人不能直接讀維修單。後台把他自己的部分整理成一份放進 cards/{電話}，成本和店內備註都不會放進去。
+// 帳號就是電話。第一次用查詢碼設密碼（keys/{電話}），設好查詢碼就作廢；密碼只有客人自己知道，店家只能重設。
 
 export function cardOf(c, rowsOf) {
   const rows = [];
@@ -18,7 +19,42 @@ export function cardOf(c, rowsOf) {
 }
 const signature = (v) => { let h = 5381; const t = JSON.stringify(v); for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return `${t.length}.${h}`; };
 
-// 資料有變動時，把有連結帳號的客人重新整理一次；內容一樣就不寫。
+// ── 查詢碼 ──
+const newCode = () => String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, '0');
+const twinsOf = (phone) => S.customers.filter((x) => x.phone === phone);
+const fresh = new Map(), stuck = new Set(); // fresh：剛產生、資料庫還沒回覆的。stuck：這支電話已經有密碼、產生不了的，不要一直試
+// 這位客人的查詢碼。還沒有的當場產生一組，馬上就能印、能傳。設好密碼的就不用了
+export function codeOf(c) {
+  if (!c?.id || !okPhone(c.phone)) return '';
+  const all = [c, ...twinsOf(c.phone)], had = all.find((x) => x.code)?.code || fresh.get(c.phone) || '';
+  if (all.some((x) => x.set)) return '';
+  if (had || stuck.has(c.phone)) return had;
+  const code = newCode();
+  fresh.set(c.phone, code);
+  backend.commit([put('keys', c.phone, { code, hash: '', at: now() }), up('customers', c.id, { code, codeAt: now() })]).then(() => refreshCards(200), (e) => { console.warn('查詢碼', e); stuck.add(c.phone); }).finally(() => fresh.delete(c.phone));
+  return code;
+}
+// 點了直接到「設密碼」，電話和查詢碼都填好；設過密碼的就到登入，電話填好。放在 # 後面，不會送到任何伺服器
+export const linkOf = (c) => { if (!c?.id || !okPhone(c.phone)) return ''; const code = codeOf(c); return `${HOME_URL}my.html#${c.phone}${code && `-${code}`}`; };
+export const resetOps = (c) => { const code = newCode(); stuck.delete(c.phone); return [put('keys', c.phone, { code, hash: '', at: now(), by: myName() }), { op: 'delete', path: ['knocks', c.phone] }, ...twinsOf(c.phone).map((x) => up('customers', x.id, { code: x.id === c.id ? code : '', codeAt: now(), set: false }))]; };
+
+// 客人登入過沒有，最近一次是什麼時候。重設以前的不算
+export const joined = async (c) => { const t = await backend.joined(c.phone); return t && t > (c.codeAt || 0) ? t : null; };
+// 設好密碼的客人，單子和連結就不用再帶查詢碼。知道了就記在客戶資料（set），以後不用再問
+const looked = new Map();
+export async function checkSet(c) {
+  const all = c?.id && okPhone(c.phone) ? twinsOf(c.phone) : [], main = all.find((x) => x.code);
+  if (!main || all.some((x) => x.set) || nowT() - (looked.get(c.phone) || 0) < 6e4) return;
+  looked.set(c.phone, nowT());
+  if (await joined(main).catch(() => null)) await markSet(c);
+}
+export async function markSet(c) {
+  const all = twinsOf(c.phone);
+  if (!all.some((x) => x.set)) await backend.commit(all.map((x) => up('customers', x.id, { set: true })), true).catch((e) => console.warn('查詢碼', e));
+}
+
+// ── 整理紀錄 ──
+// 有查詢碼或設過密碼的客人，資料有變動就重新整理一次；內容一樣就不寫。
 // 同一份內容這台只寫一次：兩台算出來不一樣的話（版本不同），才不會一直互相蓋掉，把一天的額度用完
 let timer;
 const wrote = new Map();
@@ -26,63 +62,30 @@ export function refreshCards(wait = 1500) {
   clearTimeout(timer);
   timer = setTimeout(() => {
     if (!S.tickets || !S.sales || !S.phones || !S.customers) return;
-    const linked = S.customers.filter((c) => c.accounts?.length);
-    for (const id of [...wrote.keys()]) if (!linked.some((c) => c.id === id)) wrote.delete(id); // 解除過連結的，再連回來要重寫
-    if (!linked.length) return;
+    const people = new Map();
+    for (const c of S.customers) if (okPhone(c.phone)) people.set(c.phone, [...(people.get(c.phone) || []), c]);
     const group = (list) => list.reduce((m, x) => { if (x.customerId) { if (!m.has(x.customerId)) m.set(x.customerId, []); m.get(x.customerId).push(x); } return m; }, new Map());
-    const tickets = group(S.tickets), sales = group(S.sales), phones = group(S.phones), ops = [];
-    for (const c of linked) {
-      const card = cardOf(c, { tickets: tickets.get(c.id) || [], sales: sales.get(c.id) || [], phones: phones.get(c.id) || [] });
-      const sig = signature([card, c.accounts.map((a) => [a.uid, a.ok])]);
-      if (sig === c.cardSig || (c.cardSig && wrote.get(c.id) === sig)) continue;
-      wrote.set(c.id, sig);
-      // 店家還沒確認是本人的帳號，只給一張空的，不放任何紀錄
-      for (const a of c.accounts) ops.push(put('cards', a.uid, { ...(a.ok ? card : { name: a.name, phone: a.phone || '', spent: 0, rows: [], wait: card.rows.length > 0 }), updatedAt: now() }));
-      ops.push(up('customers', c.id, { cardSig: sig }));
+    let made;
+    const ops = [];
+    for (const [phone, list] of people) {
+      const main = list.find((c) => c.code || c.set);
+      if (!main) continue;
+      made ||= { tickets: group(S.tickets), sales: group(S.sales), phones: group(S.phones) };
+      const card = cardOf(main, Object.fromEntries(Object.entries(made).map(([k, m]) => [k, list.flatMap((c) => m.get(c.id) || [])]))), sig = signature(card);
+      if (sig === main.cardSig || (main.cardSig && wrote.get(phone) === sig)) continue;
+      wrote.set(phone, sig);
+      ops.push(put('cards', phone, { ...card, updatedAt: now() }), up('customers', main.id, { cardSig: sig }));
     }
-    for (let i = 0; i < ops.length; i += 300) backend.commit(ops.slice(i, i + 300)).catch((e) => console.error('cards', e));
+    for (let i = 0; i < ops.length; i += 300) backend.commit(ops.slice(i, i + 300), true).catch((e) => console.error('cards', e));
   }, wait);
 }
 
-// 把 Google 帳號連到客人，一個帳號只會連到一位。ok：店家確認過是本人（收件或按「是本人」）
-export function linkOps(req, customerId, ok = true) {
-  const ops = [];
-  for (const c of S.customers) if (c.id !== customerId && c.accounts?.some((a) => a.uid === req.uid)) ops.push(up('customers', c.id, { accounts: c.accounts.filter((a) => a.uid !== req.uid), cardSig: '' }));
-  const mine = S.byCustomer.get(customerId)?.accounts || [];
-  ops.push(up('customers', customerId, { accounts: [...mine.filter((a) => a.uid !== req.uid), { uid: req.uid, email: req.email || '', name: req.name || '', phone: req.phone || '', ok }], cardSig: '' }));
-  ops.push({ op: 'delete', path: ['links', req.uid] });
-  return ops;
-}
-export const hasPast = (cid) => S.tickets.some((t) => t.customerId === cid) || S.sales.some((x) => x.customerId === cid) || S.phones.some((h) => h.customerId === cid);
-
-// 電話還沒有任何紀錄的，直接連起來，但先記成「沒確認過」：
-// 之後這支電話一有紀錄，就會請店家點一次「是本人」。不然有人先拿別人的電話登記，等本人來修手機就會被看光
-const handled = new Set();
-export function autoLink() {
-  if (!S.tickets || !S.sales || !S.phones || !S.customers) return;
-  for (const r of S.links) {
-    if (handled.has(r.id)) continue;
-    const old = findByPhone(r.phone);
-    // 已經連好的帳號又送一次同一支電話，不用再問
-    if (old?.accounts?.some((a) => a.uid === r.id && a.ok)) { handled.add(r.id); save([{ op: 'delete', path: ['links', r.id] }]); continue; }
-    if (old && (hasPast(old.id) || old.accounts?.length)) continue;
-    handled.add(r.id);
-    const req = { uid: r.id, email: r.email, name: r.name, phone: r.phone };
-    if (old) { save(linkOps(req, old.id, false)); continue; }
-    // 用這次登入的編號，兩台後台同時開著也只會建一位
-    const own = 'g' + r.id, id = (S.whole.customers || S.customers).some((c) => c.id === own) ? backend.newId() : own;
-    const move = linkOps(req, id, false).filter((o) => o.path[1] !== id); // 這位是新客人，下面直接建好
-    save([put('customers', id, { name: '', phone: r.phone, line: '', note: r.name ? `網路上自己填的名字：${r.name}` : '', accounts: [{ ...req, ok: false }], cardSig: '', createdAt: now() }), ...move]);
-  }
-}
-// 要請店家確認的：有紀錄的電話來申請、或沒確認過的連結開始有紀錄
-export function toConfirm() {
-  const out = S.links.map((r) => ({ key: r.id, req: { uid: r.id, email: r.email, name: r.name, phone: r.phone }, c: findByPhone(r.phone), phone: r.phone, link: true })).filter((x) => x.c);
-  for (const c of S.customers) for (const a of c.accounts || []) if (!a.ok && hasPast(c.id)) out.push({ key: a.uid, req: a, c, phone: c.phone, link: false });
-  return out;
-}
-export const refuseOps = (x) => (x.link ? [up('links', x.req.uid, { status: 'no' })] : [...unlinkOps(x.c, x.req.uid), put('links', x.req.uid, { name: x.req.name || '', phone: x.phone, email: x.req.email || '', status: 'no', createdAt: now() })]);
-
-export function unlinkOps(c, uid) {
-  return [up('customers', c.id, { accounts: c.accounts.filter((a) => a.uid !== uid), cardSig: '' }), { op: 'delete', path: ['cards', uid] }];
+// 第 11 版是用 Google 連結的，留下來的信箱和舊紀錄用不到了，老闆打開時清掉。每台只查一次
+export async function sweepOld() {
+  const KEY = 'shiji-swept', done = () => { try { return localStorage.getItem(KEY); } catch { return '1'; } };
+  if (done()) return;
+  const [links, cards] = await Promise.all(['links', 'cards'].map((t) => backend.whole(t))), drop = (t, rows) => rows.map((r) => ({ op: 'delete', path: [t, r.id] }));
+  const ops = [...drop('links', links), ...drop('cards', cards.filter((r) => !okPhone(r.id))), ...S.customers.filter((x) => x.accounts).map((x) => up('customers', x.id, { accounts: { $del: true } }))];
+  for (let i = 0; i < ops.length; i += 300) await backend.commit(ops.slice(i, i + 300), true);
+  try { localStorage.setItem(KEY, '12'); } catch {}
 }

@@ -51,8 +51,8 @@ footer { padding: 20px 6px 0; color: #D5E5EB; font-size: 15px; line-height: 1.8;
 footer p { margin: 0; } footer a { color: #fff; } .own { font-size: 13px; line-height: 1.7; }
 .strip { margin: 0 -12px; padding: 8px 14px; background: var(--amber); font-size: 14px; font-weight: 600; text-align: center; }
 </style>
-<link rel="stylesheet" href="look-board.css?v=11">
-<link rel="stylesheet" href="look-meter.css?v=11">
+<link rel="stylesheet" href="look-board.css?v=12">
+<link rel="stylesheet" href="look-meter.css?v=12">
 </head>
 <body>
 <p class="strip" id="strip" hidden>示範版，都是假資料</p>
@@ -60,14 +60,14 @@ footer p { margin: 0; } footer a { color: #fff; } .own { font-size: 13px; line-h
   <header><img src="logo.svg" alt="拾機" width="168" height="95"><h1>拾機手機現場快速維修</h1></header>
   <nav aria-label="首頁">
     <a class="slip form" href="form.html"><span class="stub"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5 3h14v18l-2.3-1.6L14.3 21 12 19.4 9.7 21l-2.4-1.6L5 21z"/><path d="M9 8h6M9 12h6"/></svg></span><span class="in"><strong>填維修單</strong><span>不用登入，要送修先填這張</span></span></a>
-    <a class="slip" href="my.html"><span class="stub"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="M15.7 15.7 21 21M7.8 9.2h5.4M7.8 12.2h3.4"/></svg></span><span class="in"><strong>查我的紀錄</strong><span>用 Google 登入，看進度、花費和保固</span></span></a>
+    <a class="slip" href="my.html"><span class="stub"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="M15.7 15.7 21 21M7.8 9.2h5.4M7.8 12.2h3.4"/></svg></span><span class="in"><strong>查我的紀錄</strong><span>用電話看進度、花費、保固</span></span></a>
     <a class="slip admin" href="admin.html"><span class="stub"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M14.9 6.1a4.6 4.6 0 0 0-6 5.9l-6 6a2.1 2.1 0 0 0 3 3l6-6a4.6 4.6 0 0 0 5.9-6l-2.8 2.8-2.7-.6-.6-2.7z"/></svg></span><span class="in"><strong>店家後台</strong><span>店裡的人登入</span></span></a>
   </nav>
   <footer id="shop" hidden></footer>
   <footer class="own">系統由拾機提供 © 2026 拾機手機現場快速維修，未經同意不得複製、轉售</footer>
 </div>
 <script type="module">
-import { shopInfo } from './shop.js?v=11';
+import { shopInfo } from './shop.js?v=12';
 const demo = new URLSearchParams(location.search).has('demo');
 if (demo) { document.getElementById('strip').hidden = false; document.querySelectorAll('nav a').forEach((a) => { a.href += '?demo'; }); }
 shopInfo(document.getElementById('shop'), demo).catch(() => {});
