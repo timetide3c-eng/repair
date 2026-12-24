@@ -10,15 +10,23 @@
   ZXing-C++                 Apache-2.0   https://github.com/zxing-cpp/zxing-cpp
   Firebase JS SDK 13.5.1    Apache-2.0   https://github.com/firebase/firebase-js-sdk
   B612 字型                 OFL-1.1      https://github.com/polarsys/b612
+  jf open 粉圓（部分字形）  OFL-1.1      https://github.com/justfont/Huninn
+  niimbluelib 0.50.1        MIT          https://github.com/MultiMote/niimbluelib
+  async-mutex 0.5.0         MIT          https://github.com/DirtyHairy/async-mutex
+  eventemitter3 5.0.4       MIT          https://github.com/primus/eventemitter3
+  crc-32 1.2.2              Apache-2.0   https://github.com/SheetJS/js-crc32
 
 
 ================================================================
-Preact, qrcode-generator, zxing-wasm: The MIT License
+Preact, qrcode-generator, zxing-wasm, niimbluelib, async-mutex, eventemitter3: The MIT License
 ================================================================
 
 Preact: Copyright (c) 2015-present Jason Miller
 qrcode-generator: Copyright (c) 2009 Kazuhiko Arase
 zxing-wasm: Copyright (c) 2023 Ze-Zheng Wu
+niimbluelib: Copyright (c) 2024 MultiMote
+async-mutex: Copyright (c) 2016 Christian Speckner <cnspeckn@googlemail.com>
+eventemitter3: Copyright (c) 2014 Arnout Kazemier
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -40,12 +48,13 @@ SOFTWARE.
 
 
 ================================================================
-htm, ZXing-C++, Firebase JS SDK: Apache License 2.0
+htm, ZXing-C++, Firebase JS SDK, crc-32: Apache License 2.0
 ================================================================
 
 htm: Copyright 2018 Google Inc.
 ZXing-C++: Copyright The ZXing-C++ authors and contributors
 Firebase JS SDK: Copyright Google LLC
+crc-32: Copyright (C) 2014-present SheetJS LLC
 
 Apache License
                            Version 2.0, January 2004
@@ -251,10 +260,11 @@ Apache License
 
 
 ================================================================
-B612: SIL Open Font License 1.1
+B612, jf open 粉圓 (Huninn): SIL Open Font License 1.1
 ================================================================
 
 Copyright 2012 The B612 Project Authors (https://github.com/polarsys/b612) B612-Italic.ttf: Copyright 2012 The B612 Project Authors (https://github.com/polarsys/b612) B612-Bold.ttf: Copyright 2012 The B612 Project Authors (https://github.com/polarsys/b612) B612-BoldItalic.ttf: Copyright 2012 The B612 Project Authors (https://github.com/polarsys/b612)
+Copyright 2025 The Huninn Project Authors (https://github.com/justfont/Huninn)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
