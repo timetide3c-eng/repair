@@ -91,7 +91,7 @@ service cloud.firestore {
       return d[key] is string && d[key].size() <= max;
     }
     function validIntake(d) {
-      return d.keys().hasOnly(['name', 'phone', 'line', 'brand', 'model', 'issues', 'desc', 'imei', 'passcode', 'createdAt'])
+      return d.keys().hasOnly(['name', 'phone', 'line', 'brand', 'model', 'issues', 'desc', 'imei', 'passcode', 'store', 'createdAt'])
         && d.keys().hasAll(['name', 'phone', 'line', 'brand', 'model', 'issues', 'desc', 'createdAt'])
         && text(d, 'name', 30) && d.name.size() > 0
         && text(d, 'phone', 10) && d.phone.matches('^(09[0-9]{8}|0[1-8][0-9]{7,8})$')
@@ -102,6 +102,7 @@ service cloud.firestore {
         && text(d, 'desc', 500)
         && (!('imei' in d) || (text(d, 'imei', 16) && d.imei.matches('^[0-9]*$')))
         && (!('passcode' in d) || text(d, 'passcode', 30))
+        && (!('store' in d) || text(d, 'store', 12)) // 要送到哪一家分店
         && d.createdAt == request.time;
     }
 
@@ -438,7 +439,7 @@ service cloud.firestore {
     match /cash/{id} {
       allow read: if staff();
       allow create, update: if can('cost')
-        && request.resource.data.keys().hasOnly(['at', 'deleted', 'updatedAt', 'restored', 'gone']);
+        && request.resource.data.keys().hasOnly(['at', 'store', 'deleted', 'updatedAt', 'restored', 'gone']);
       allow delete: if boss();
     }
     // 錢櫃裡的現金進出：現金雜支、放零錢、收走。別人記的，沒有「作廢和刪除」的權限不能改
