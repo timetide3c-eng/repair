@@ -1,6 +1,6 @@
 // demo.js：示範模式（admin.html?demo）。全部是假資料，只存在這個瀏覽器，不會連到真的資料庫。
-import { HIDDEN, cut, hideCosts } from './costs.js?v=10';
-import { PERMS, accountOf, sees } from './pass.js?v=10';
+import { HIDDEN, cut, hideCosts } from './costs.js?v=11';
+import { PERMS, accountOf, sees } from './pass.js?v=11';
 
 const KEY = 'shiji-demo-6', INTAKE_KEY = 'shiji-demo-intakes', WHO = 'shiji-demo-who';
 // ?demo&staff：看員工登入後的樣子，?demo&staff=cost,void 可以指定權限。?demo&door=google、first、login：看進門的畫面
@@ -113,7 +113,7 @@ function seed() {
     closes.push({ id: `z${d}${h}`, kind: 'close', shift, date: ymd(t), at: t, start: keep, cashIn, cashOut, added: 0, taken: 0, bankIn: add(bank.filter((x) => x[0] > from && x[0] <= t)), due, count, off, take, keep: count - take, who, by: '店長', mail: 'demo@example.com', note: off === -100 ? '找錯錢' : '', createdAt: t, updatedAt: t });
     keep = count - take; from = t;
   }
-  const db = { customers, parts, tickets, phones, vendors, purchases, sales, returns, moves, expenses, drawer, closes, cards: [], staff: [{ id: '店長', name: '店長', role: 'owner', addedAt: at(300) }, { id: '小幫手', name: '小幫手', role: 'staff', cost: false, report: false, stock: true, void: false, off: false, addedAt: at(90) }, { id: 'n-demo', name: '阿華' }], shop: { tel: '', line: '', ig: 'timetide_3c', addr: '', hours: '' } };
+  const db = { customers, parts, tickets, phones, vendors, purchases, sales, returns, moves, expenses, drawer, closes, cards: [], staff: [{ id: '店長', name: '店長', role: 'owner', addedAt: at(300), savedAt: at(6) }, { id: '小幫手', name: '小幫手', role: 'staff', cost: false, report: false, stock: true, void: false, off: false, addedAt: at(90) }, { id: 'n-demo', name: '阿華' }], shop: { tel: '', line: '', ig: 'timetide_3c', addr: '', hours: '' } };
   // 跟正式版一樣，成本拆出來另外放
   db.costs = [];
   for (const t of HIDDEN) db[t] = db[t].map((r) => { const { open, secret } = cut(t, r); if (t !== 'moves' && Object.values(secret).some((v) => v != null)) db.costs.push({ id: `${t}_${r.id}`, ...secret, updatedAt: r.updatedAt }); return open; });
@@ -180,6 +180,8 @@ export function createBackend() {
       if (!s || db.secrets.find((x) => x.id === id)?.hash !== password) throw Object.assign(new Error('wrong'), { code: 'shiji/wrong', n: 1 });
       come(id);
     },
+    unsent: async () => 0,
+    reach: async () => true,
     async leave(all, why) { keep.set(''); try { if (why) sessionStorage.setItem('shiji-why', why); } catch {} location.reload(); },
     reset() { try { for (const k of [KEY, INTAKE_KEY]) localStorage.removeItem(k); sessionStorage.clear(); } catch {} location.reload(); },
     async hire(id, data, password) {
@@ -196,6 +198,7 @@ export function createBackend() {
     watchShop: (cb) => on('shop', () => cb({ ...db.shop })),
     watchLinks: (cb) => on('links', () => cb(links.filter((l) => l.status === 'wait'))),
     photo: async (id) => photos[id] || '',
+    whole: async (name) => db[name].map((r) => ({ ...r })),
     // 示範版不會把照片送出去，固定回這一張
     readSlip: () => new Promise((ok) => setTimeout(() => ok({ vendor: '示範電子零件行', no: 'DM43518', date: ymd(Date.now() - 3 * 864e5), total: 1450, items: [
       { name: '三星 A55 5G 總成', spec: 'OLED 帶框 黑色', qty: 1, price: 1150 }, { name: '三星 S22 Ultra 開機音量側鍵', spec: '紅色', qty: 1, price: 50 }, { name: 'iPhone 13 電池', spec: null, qty: 1, price: 200 }, { name: '三星 T380 開機音量側鍵', spec: '黑色', qty: 1, price: 50 }] }), 1300)),
@@ -206,7 +209,7 @@ export function createBackend() {
         for (const [k, v] of Object.entries(data)) {
           if (v && typeof v === 'object' && '$inc' in v) row[k] = (row[k] || 0) + v.$inc;
           else if (v && typeof v === 'object' && '$now' in v) row[k] = Date.now();
-          else if (v && typeof v === 'object' && '$push' in v) row[k] = [...(row[k] || []), v.$push];
+          else if (v && typeof v === 'object' && '$push' in v) row[k] = [...(row[k] || []), ...v.$push];
           else if (v && typeof v === 'object' && '$del' in v) delete row[k];
           else row[k] = v;
         }
@@ -224,7 +227,7 @@ export function createBackend() {
           if (i >= 0) list[i] = row; else list.push(row);
         } else if (op === 'merge') {
           const old = i >= 0 ? list[i] : { id }, row = { ...old, updatedAt: Date.now() };
-          for (const [k, v] of Object.entries(data)) row[k] = v && typeof v === 'object' && !Array.isArray(v) ? { ...old[k], ...v } : v;
+          for (const [k, v] of Object.entries(data)) { const o = v && typeof v === 'object' && !Array.isArray(v); if (o && Object.keys(v)[0]?.startsWith('$')) apply(row, { [k]: v }); else row[k] = o ? { ...old[k], ...v } : v; }
           if (i >= 0) list[i] = row; else list.push(row);
         } else if (i >= 0) list[i] = apply({ ...list[i], updatedAt: Date.now() }, data);
         else throw new Error('找不到這筆資料');

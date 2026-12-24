@@ -1,7 +1,7 @@
 // cards.js：客人用 Google 登入後看得到的那一張紀錄。
-import { OPEN, S, STATUS, backend, device, dueOf, findByPhone, now, put, save, up, warrantyEnd } from './core.js?v=10';
-import { saleName } from './sales.js?v=10';
-import { phoneName } from './phones.js?v=10';
+import { OPEN, S, STATUS, backend, device, dueOf, findByPhone, now, put, save, up, warrantyEnd } from './core.js?v=11';
+import { saleName } from './sales.js?v=11';
+import { phoneName } from './phones.js?v=11';
 
 // 客人不能直接讀維修單，後台把他自己的部分整理成一份放進 cards/{他的帳號}，成本和店內備註都不會放進去。
 
@@ -9,7 +9,7 @@ export function cardOf(c, rowsOf) {
   const rows = [];
   for (const t of rowsOf.tickets) {
     const open = OPEN.includes(t.status);
-    rows.push({ k: 'fix', at: t.createdAt || 0, no: t.no || '', title: device(t), text: (t.issues || []).join('、') || t.desc || '', st: STATUS[t.status]?.name || '', open, amount: t.price ?? null, due: open && t.price ? dueOf(t) : null, until: warrantyEnd(t) || null });
+    rows.push({ k: 'fix', at: t.createdAt || 0, no: t.no || '', title: device(t), text: (t.issues || []).join('、') || t.desc || '', st: STATUS[t.status]?.name || '', open, amount: t.price ?? null, due: open && t.price ? dueOf(t) : t.owe || null, until: warrantyEnd(t) || null });
   }
   for (const x of rowsOf.sales) if (!x.voided) rows.push({ k: 'buy', at: x.createdAt || 0, title: saleName(x), text: '', st: '', open: false, amount: x.total, until: null });
   for (const h of rowsOf.phones) if (h.status === 'sold') rows.push({ k: 'phone', at: h.soldAt || 0, title: phoneName(h), text: [h.color, h.kind].filter(Boolean).join('，'), st: '', open: false, amount: h.soldPrice ?? null, until: warrantyEnd(h) || null });
@@ -18,20 +18,24 @@ export function cardOf(c, rowsOf) {
 }
 const signature = (v) => { let h = 5381; const t = JSON.stringify(v); for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return `${t.length}.${h}`; };
 
-// 資料有變動時，把有連結帳號的客人重新整理一次；內容一樣就不寫
+// 資料有變動時，把有連結帳號的客人重新整理一次；內容一樣就不寫。
+// 同一份內容這台只寫一次：兩台算出來不一樣的話（版本不同），才不會一直互相蓋掉，把一天的額度用完
 let timer;
+const wrote = new Map();
 export function refreshCards(wait = 1500) {
   clearTimeout(timer);
   timer = setTimeout(() => {
     if (!S.tickets || !S.sales || !S.phones || !S.customers) return;
     const linked = S.customers.filter((c) => c.accounts?.length);
+    for (const id of [...wrote.keys()]) if (!linked.some((c) => c.id === id)) wrote.delete(id); // 解除過連結的，再連回來要重寫
     if (!linked.length) return;
     const group = (list) => list.reduce((m, x) => { if (x.customerId) { if (!m.has(x.customerId)) m.set(x.customerId, []); m.get(x.customerId).push(x); } return m; }, new Map());
     const tickets = group(S.tickets), sales = group(S.sales), phones = group(S.phones), ops = [];
     for (const c of linked) {
       const card = cardOf(c, { tickets: tickets.get(c.id) || [], sales: sales.get(c.id) || [], phones: phones.get(c.id) || [] });
       const sig = signature([card, c.accounts.map((a) => [a.uid, a.ok])]);
-      if (sig === c.cardSig) continue;
+      if (sig === c.cardSig || (c.cardSig && wrote.get(c.id) === sig)) continue;
+      wrote.set(c.id, sig);
       // 店家還沒確認是本人的帳號，只給一張空的，不放任何紀錄
       for (const a of c.accounts) ops.push(put('cards', a.uid, { ...(a.ok ? card : { name: a.name, phone: a.phone || '', spent: 0, rows: [], wait: card.rows.length > 0 }), updatedAt: now() }));
       ops.push(up('customers', c.id, { cardSig: sig }));
@@ -65,8 +69,8 @@ export function autoLink() {
     handled.add(r.id);
     const req = { uid: r.id, email: r.email, name: r.name, phone: r.phone };
     if (old) { save(linkOps(req, old.id, false)); continue; }
-    // 用電話當編號，兩台後台同時開著也只會建一位
-    const id = S.byCustomer.has('p' + r.phone) ? backend.newId() : 'p' + r.phone;
+    // 用這次登入的編號，兩台後台同時開著也只會建一位
+    const own = 'g' + r.id, id = (S.whole.customers || S.customers).some((c) => c.id === own) ? backend.newId() : own;
     const move = linkOps(req, id, false).filter((o) => o.path[1] !== id); // 這位是新客人，下面直接建好
     save([put('customers', id, { name: '', phone: r.phone, line: '', note: r.name ? `網路上自己填的名字：${r.name}` : '', accounts: [{ ...req, ok: false }], cardSig: '', createdAt: now() }), ...move]);
   }

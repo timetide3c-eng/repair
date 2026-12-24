@@ -1,5 +1,5 @@
 // shop.js：店家資訊（電話、LINE、IG、地址、營業時間），老闆在後台「設定」填了才會出現。首頁和填單頁共用
-import { FIREBASE } from './config.js?v=10';
+import { FIREBASE } from './config.js?v=11';
 
 function look(ui) {
   const d = document.documentElement, u = ['board', 'meter'].includes(ui) ? ui : 'slip';

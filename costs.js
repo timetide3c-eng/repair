@@ -2,11 +2,12 @@
 // 料件、手機、維修單、銷售、NG 都是大家讀得到的資料，所以裡面不寫成本；
 // 成本另外寫到 costs/{表}_{編號}，資料庫規則只讓有「看成本」權限的人讀。
 
-const FIELDS = { parts: ['cost'], phones: ['cost', 'costBy'], returns: ['cost', 'refund'], tickets: ['extraCost', 'extraBy', 'extraAt'], moves: ['cost'] };
+const FIELDS = { parts: ['cost'], phones: ['cost', 'costBy'], returns: ['cost', 'refund'], tickets: ['extraCost', 'extraBy', 'extraAt', 'extraMore'], moves: ['cost'] };
 const LISTS = { tickets: ['parts', 'id'], sales: ['items', 'partId'] };
+const pushed = (v) => (v && typeof v === 'object' && '$push' in v ? v.$push : null); // 往清單加幾筆（用料、退料）
 export const HIDDEN = [...new Set([...Object.keys(FIELDS), ...Object.keys(LISTS)])];
 // 從錢櫃付過貨款的那一班，交班紀錄裡的這幾個數字會洩漏付了多少，也放在 costs
-const LATER = { closes: ['cashOut', 'added', 'due', 'off'] };
+const LATER = { closes: ['cashIn', 'cashOut', 'added', 'due', 'off', 'bankIn', 'bankBy'] };
 export const JOINED = [...HIDDEN, ...Object.keys(LATER)];
 const known = (v) => v != null && v !== '';
 
@@ -14,9 +15,10 @@ const known = (v) => v != null && v !== '';
 export function cut(col, data) {
   const open = { ...data }, secret = {}, list = LISTS[col];
   for (const k of FIELDS[col] || []) if (k in open) { secret[k] = open[k]; delete open[k]; }
-  if (list && Array.isArray(open[list[0]])) {
-    const costs = {};
-    open[list[0]] = open[list[0]].map(({ cost, ...x }) => { if (known(cost) && x[list[1]]) costs[x[list[1]]] = cost; return x; });
+  const one = list && pushed(open[list[0]]);
+  if (list && (one || Array.isArray(open[list[0]]))) {
+    const costs = {}, bare = ({ cost, ...x }) => { if (known(cost) && x[list[1]]) costs[x[list[1]]] = cost; return x; };
+    open[list[0]] = one ? { $push: one.map(bare) } : open[list[0]].map(bare);
     if (Object.keys(costs).length) secret[list[0]] = costs;
   }
   return { open, secret };

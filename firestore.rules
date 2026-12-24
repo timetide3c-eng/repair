@@ -66,9 +66,23 @@ service cloud.firestore {
         || (request.resource.data.get('deleted', false) == resource.data.get('deleted', false)
           && request.resource.data.get('voided', false) == resource.data.get('voided', false));
     }
+    // 兩台同時按作廢或刪除，只能成功一次，不然庫存會加回兩遍、錢會退兩次。救回來（gone 清掉）不受影響
+    function once() {
+      return (resource.data.get('voided', false) != true && resource.data.get('deleted', false) != true)
+        || !changed().hasAny(['voided', 'gone'])
+        || (resource.data.get('voided', false) != true && request.resource.data.get('gone', null) == null);
+    }
+    // 清單沒動，或是原本的都在、後面多一筆
+    function grown(was, now) {
+      return now == was || (now.size() == was.size() + 1 && now == was.concat([now[was.size()]]));
+    }
+    // 只是刪掉（或救回來），別的都沒動。有「作廢和刪除」的權限就可以，不用另外有「改庫存」
+    function dropped() {
+      return can('void') && changed().hasOnly(['deleted', 'gone', 'updatedAt']);
+    }
     // 成本不能寫進大家都看得到的資料裡
     function noCost(keys) {
-      return boss() || !keys.hasAny(['cost', 'costBy', 'extraCost', 'extraBy', 'refund']);
+      return boss() || !keys.hasAny(['cost', 'costBy', 'extraCost', 'extraBy', 'extraMore', 'refund']);
     }
 
     // ── 客人 ──
@@ -206,14 +220,63 @@ service cloud.firestore {
     // 後台的「刪除」只是標記起來；真的把資料整筆抹掉只有老闆可以
     match /tickets/{id} {
       allow read: if staff();
-      allow create: if staff() && noCost(request.resource.data.keys());
-      allow update: if staff() && keeps() && noCost(changed());
+      // 新單一定是還沒結案的，不能一建立就是「已經退錢給客人」
+      allow create: if staff() && noCost(request.resource.data.keys())
+        && (can('void') || (blank(request.resource.data, 'closedAt') && blank(request.resource.data, 'paid') && !('pays' in request.resource.data)));
+      allow update: if staff() && keeps() && once() && noCost(changed()) && sameTicket()
+        && (blank(resource.data, 'closedAt') || reopened() || stillClosed());
       allow delete: if boss();
+      function blank(d, key) {
+        return d.get(key, null) == null;
+      }
+      function amount(d, key) {
+        return blank(d, key) ? 0 : d[key];
+      }
+      // 收過的每一筆錢（pays）只能往後加，一次加一筆；拿掉打錯的也是補一筆相反的，誰做的都留著。
+      // 進度紀錄（log）也只能往後加，老闆才查得到誰改過什麼。
+      // 收件時間不能變：兩台同時收同一張客人填的單，後到的那台不能把前一台已經開始修的蓋掉
+      function sameTicket() {
+        return grown(resource.data.get('pays', []), request.resource.data.get('pays', []))
+          && grown(resource.data.get('log', []), request.resource.data.get('log', []))
+          && request.resource.data.get('createdAt', null) == resource.data.get('createdAt', null);
+      }
+      function newest() {
+        return request.resource.data.pays[request.resource.data.pays.size() - 1];
+      }
+      // 重開：誰都可以，但結案時收的錢要原封不動搬進 pays。不管是誰，錢不見了就不給存
+      // （例如斷網的手機重開一張別人已經又收過錢的單）
+      function reopened() {
+        let paid = blank(resource.data, 'paid') ? amount(resource.data, 'price') - amount(resource.data, 'deposit') : resource.data.paid;
+        return blank(request.resource.data, 'closedAt')
+          && blank(request.resource.data, 'paid')
+          && amount(request.resource.data, 'deposit') == amount(resource.data, 'deposit')
+          && (paid == 0
+            ? !changed().hasAny(['pays'])
+            : (changed().hasAny(['pays']) && newest().amount == paid && newest().t == resource.data.closedAt
+              && newest().by == (blank(resource.data, 'payBy') ? 'cash' : resource.data.payBy)));
+      }
+      // 還是結案的：訂金和狀態不能再動。改金額（mended）、退款要有「作廢和刪除」的權限，沒有的人只能收客人欠的尾款。
+      // 結案前在斷網的裝置上改的報價，晚到了也不算，不然總價和收到的錢會對不起來
+      function stillClosed() {
+        return request.resource.data.get('closedAt', null) == resource.data.closedAt
+          && !changed().hasAny(['status', 'deposit', 'depositAt', 'depositBy'])
+          && (!changed().hasAny(['price']) || changed().hasAny(['mended', 'pays']))
+          && (can('void')
+            || (!changed().hasAny(['paid', 'price'])
+              && (!changed().hasAny(['payBy']) || changed().hasAny(['log']))
+              && (!changed().hasAny(['pays']) || newest().amount > 0)
+              && (!changed().hasAny(['owe']) || (changed().hasAny(['pays']) && newest().amount == amount(resource.data, 'owe') - amount(request.resource.data, 'owe')))));
+      }
+    }
+    // 現金改成轉帳，錢櫃該有的就變少了，所以一定要留紀錄（log），紀錄只能往後加
+    function noted() {
+      return grown(resource.data.get('log', []), request.resource.data.get('log', []))
+        && (!changed().hasAny(['payBy']) || boss() || changed().hasAny(['log']));
     }
     // 賣出去的東西，沒有「作廢和刪除」的權限只能改「怎麼收的」
     match /sales/{id} {
       allow read, create: if staff();
-      allow update: if staff() && (can('void') || changed().hasOnly(['payBy', 'updatedAt']));
+      allow update: if staff() && once() && noted() && (can('void') || changed().hasOnly(['payBy', 'log', 'updatedAt']));
       allow delete: if boss();
     }
     match /customers/{id} {
@@ -225,17 +288,19 @@ service cloud.firestore {
     match /parts/{id} {
       allow read: if staff();
       allow create: if (can('stock') || can('cost')) && noCost(request.resource.data.keys());
-      allow update: if staff() && keeps() && noCost(changed())
-        && (can('stock') || can('cost') || changed().hasOnly(['qty', 'updatedAt']));
+      allow update: if staff() && keeps() && once() && noCost(changed())
+        && (can('stock') || can('cost') || changed().hasOnly(['qty', 'updatedAt']) || dropped());
       allow delete: if boss();
     }
     // 沒有「改庫存」權限的人只能賣；賣掉的要取消，得有「作廢和刪除」的權限
     match /phones/{id} {
       allow read: if staff();
       allow create: if (can('stock') || can('cost')) && noCost(request.resource.data.keys());
-      allow update: if staff() && keeps() && noCost(changed())
-        && (can('stock') || can('cost') || changed().hasOnly(['status', 'soldAt', 'soldPrice', 'payBy', 'customerId', 'warrantyDays', 'updatedAt']))
-        && (resource.data.get('status', '') != 'sold' || can('void') || !changed().hasAny(['status', 'soldAt', 'soldPrice']));
+      // back：取消售出的記號。已經取消過的不能再取消一次，不然錢會退兩次
+      allow update: if staff() && keeps() && once() && noCost(changed())
+        && (can('stock') || can('cost') || changed().hasOnly(['status', 'soldAt', 'soldPrice', 'payBy', 'customerId', 'warrantyDays', 'back', 'log', 'updatedAt']) || dropped())
+        && (resource.data.get('status', '') != 'sold' || can('void') || !changed().hasAny(['status', 'soldAt', 'soldPrice']))
+        && (resource.data.get('status', '') == 'sold' ? noted() : !changed().hasAny(['back']));
       allow delete: if boss();
     }
     match /vendors/{id} {
@@ -247,7 +312,10 @@ service cloud.firestore {
     match /returns/{id} {
       allow read: if staff();
       allow create: if (can('stock') || can('cost')) && noCost(request.resource.data.keys());
-      allow update: if (can('stock') || can('cost')) && noCost(changed());
+      // 處理過的（換新、退錢、報廢）要先改回待退，才能再處理一次
+      allow update: if (can('stock') || can('cost')) && noCost(changed()) && once()
+        && (!changed().hasAny(['status']) || resource.data.status == 'wait' || request.resource.data.status == 'wait')
+        && (resource.data.status != 'wait' || !changed().hasAny(['back']));
       allow delete: if boss();
     }
     // 進銷存紀錄只能新增，不能改、不能刪（老闆只能把舊紀錄裡的成本拿掉）
@@ -268,7 +336,7 @@ service cloud.firestore {
     }
     match /purchases/{id} {
       allow read, create: if can('cost');
-      allow update: if can('cost') && keeps();
+      allow update: if can('cost') && keeps() && once();
       allow delete: if boss();
     }
     match /photos/{id} {
@@ -288,17 +356,19 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['at', 'deleted', 'updatedAt']);
       allow delete: if boss();
     }
-    // 錢櫃裡的現金進出：現金雜支、放零錢、收走
+    // 錢櫃裡的現金進出：現金雜支、放零錢、收走。別人記的，沒有「作廢和刪除」的權限不能改
     match /drawer/{id} {
       allow read, create: if staff();
-      allow update: if staff() && keeps();
+      allow update: if staff() && keeps() && once() && (can('void') || resource.data.get('by', '') == me().name);
       allow delete: if boss();
     }
-    // 交班：只能用自己的帳號和名字；存了只有老闆能作廢
+    // 交班：只能用自己的帳號和名字；存了只有老闆能作廢。
+    // 開店時錢櫃有多少（open）會把「該有多少」整個重算，所以要有「作廢和刪除」的權限
     match /closes/{id} {
       allow read: if staff();
       allow create: if boss()
         || (inside()
+          && (request.resource.data.kind == 'close' || can('void'))
           && request.resource.data.acct == who()
           && request.resource.data.who == me().name);
       allow update, delete: if boss();

@@ -1,14 +1,13 @@
 // ng.js：NG 待退、進出紀錄（進銷存）
-import { Auto, BackBar, Chips, Head, MOVE, Missing, Modal, NumberDialog, Pane, PayBy, Row, S, SHOP_NAME, Slip, ago, ask, backend, can, canStock, cx, daysAgo, digits, go, html, inc, money, myName, norm, now, partMove, put, save, showDate, showTime, toNum, up, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=10';
-import { copy } from './tickets.js?v=10';
+import { Auto, BackBar, Chips, Head, MOVE, Missing, Modal, NumberDialog, Pane, PayBy, Row, S, SHOP_NAME, Slip, ago, ask, backend, can, canStock, cx, daysAgo, digits, finder, go, gone, html, inc, lessPart, money, myName, norm, now, nowT, partMove, put, save, showDate, showTime, toNum, up, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=11';
+import { copy } from './tickets.js?v=11';
 
 // 標 NG：從庫存移出來，進「待退」；從維修單標的，料已經領走了，所以庫存不再扣
 export function ngOps(p, { qty, vendor, reason, ticket }) {
   const id = backend.newId(), v = vendorOps(vendor), ops = [...v.ops];
   ops.push(put('returns', id, { partId: p.id, name: p.name, qty, cost: p.cost ?? S.byPart.get(p.id)?.cost ?? null, vendorId: v.id, vendor: v.name, reason: reason || '', status: 'wait', ticketId: ticket?.id || '', ticketNo: ticket?.no || '', by: myName(), createdAt: now() }));
   if (ticket) {
-    const parts = (ticket.parts || []).map((x) => (x.id === p.id ? { ...x, qty: x.qty - qty } : x)).filter((x) => x.qty > 0);
-    ops.push(up('tickets', ticket.id, { parts }), partMove(p.id, { name: p.name, kind: 'ng', delta: 0, qty, vendor: v.name, reason, returnId: id, ticketId: ticket.id, ticketNo: ticket.no }));
+    ops.push(lessPart(ticket, p, qty), partMove(p.id, { name: p.name, kind: 'ng', delta: 0, qty, vendor: v.name, reason, returnId: id, ticketId: ticket.id, ticketNo: ticket.no }));
   } else ops.push(up('parts', p.id, { qty: inc(-qty) }), partMove(p.id, { name: p.name, kind: 'ng', delta: -qty, vendor: v.name, reason, returnId: id }));
   return ops;
 }
@@ -31,8 +30,8 @@ const TINT = { wait: 'pink', swap: 'green', refund: 'green', scrap: 'grey' };
 
 export function Returns({ id, q }) {
   const [tab, setTab] = useState('wait'), [kw, setKw] = useState(''), only = q.get('v');
-  const wait = S.returns.filter((r) => r.status === 'wait'), k = norm(kw);
-  const rows = S.returns.filter((r) => (k ? norm([r.name, vendorName(r), r.reason, r.ticketNo].join('|')).includes(k) : (tab === 'wait') === (r.status === 'wait')) && (!only || r.vendorId === only))
+  const wait = S.returns.filter((r) => r.status === 'wait'), k = finder(kw);
+  const rows = S.returns.filter((r) => (k ? k(r.name, vendorName(r), r.reason, r.ticketNo) : (tab === 'wait') === (r.status === 'wait')) && (!only || r.vendorId === only))
     .sort((a, b) => (tab === 'wait' ? a.createdAt - b.createdAt : (b.doneAt || 0) - (a.doneAt || 0)));
   const groups = [...rows.reduce((m, r) => { const v = vendorName(r) || '沒填廠商'; m.set(v, [...(m.get(v) || []), r]); return m; }, new Map())];
   const current = S.returns.find((r) => r.id === id), cost = can('cost');
@@ -52,11 +51,17 @@ function Return({ r }) {
   const [dlg, setDlg] = useState(''), [payBy, setPayBy] = useState('cash'), cost = can('cost'), stock = canStock();
   const edit = (patch) => save([up('returns', r.id, patch)], '已儲存');
   const has = S.byPart.has(r.partId);
-  const swap = () => save([up('returns', r.id, { status: 'swap', doneAt: Date.now() }), ...(has ? [up('parts', r.partId, { qty: inc(r.qty) }), partMove(r.partId, { kind: 'swap', delta: r.qty, vendor: vendorName(r), returnId: r.id })] : [])], `換新的 ${r.qty} 個已加回庫存`);
-  const scrap = async () => { if (await ask({ title: '廠商不收，直接報廢？', body: `${cost ? `這 ${money(r.qty * r.cost)}` : `這 ${r.qty} 個`} 拿不回來，會移到「處理完的」。`, ok: '報廢', red: true })) save([up('returns', r.id, { status: 'scrap', doneAt: Date.now() })], '已報廢'); };
+  const still = () => S.returns.find((x) => x.id === r.id)?.status === r.status; // 別台可能剛處理完
+  const swap = () => still() && save([up('returns', r.id, { status: 'swap', doneAt: nowT() }), ...(has ? [up('parts', r.partId, { qty: inc(r.qty) }), partMove(r.partId, { kind: 'swap', delta: r.qty, vendor: vendorName(r), returnId: r.id })] : [])], `換新的 ${r.qty} 個已加回庫存`);
+  // 記錯了：改回待退，換新加的庫存、記下的退款一起拿掉
+  const again = async () => {
+    if (!(await ask({ still, title: '改回待退？', body: r.status === 'swap' ? `剛剛加回庫存的 ${r.qty} 個會扣掉。` : r.status === 'refund' ? `記下的退款 ${money(r.refund)} 會從帳上拿掉。` : '會回到「待退」。', ok: '改回待退' }))) return;
+    save([up('returns', r.id, { status: 'wait', doneAt: null, back: gone(), ...(r.status === 'refund' && { refund: null }) }), ...(r.status === 'swap' && has ? [up('parts', r.partId, { qty: inc(-r.qty) }), partMove(r.partId, { kind: 'void', delta: -r.qty, returnId: r.id })] : [])], '已改回待退');
+  };
+  const scrap = async () => { if (await ask({ still, title: '廠商不收，直接報廢？', body: `${cost ? `這 ${money(r.qty * r.cost)}` : `這 ${r.qty} 個`} 拿不回來，會移到「處理完的」。`, ok: '報廢', red: true })) save([up('returns', r.id, { status: 'scrap', doneAt: nowT() })], '已報廢'); };
   const mistake = async () => {
-    if (!(await ask({ title: '標錯了，其實沒壞？', body: r.ticketId ? '這筆會拿掉，料件加回庫存。' : '這筆會拿掉，料件放回庫存。', ok: '放回庫存' }))) return;
-    save([up('returns', r.id, { deleted: true }), ...(has ? [up('parts', r.partId, { qty: inc(r.qty) }), partMove(r.partId, { kind: 'back', delta: r.qty, returnId: r.id })] : [])], '已放回庫存');
+    if (!(await ask({ still, title: '標錯了，其實沒壞？', body: r.ticketId ? '這筆會拿掉，料件加回庫存。' : '這筆會拿掉，料件放回庫存。', ok: '放回庫存' }))) return;
+    save([up('returns', r.id, { deleted: true, gone: gone() }), ...(has ? [up('parts', r.partId, { qty: inc(r.qty) }), partMove(r.partId, { kind: 'back', delta: r.qty, returnId: r.id })] : [])], '已放回庫存');
     go('n');
   };
   return html`<${BackBar} to="NG 待退" />
@@ -69,7 +74,8 @@ function Return({ r }) {
         ${cost && r.status === 'refund' && html`<${Row} group label="退了"><p class="static n">${money(r.refund)}</p><${PayBy} out value=${r.payBy} onPick=${(by) => edit({ payBy: by })} /></${Row}>`}
         <${Row} group label="來源"><p class="static">${showDate(r.createdAt)} ${r.by}${r.ticketId ? html`，維修單 <a href=${'#/t/' + r.ticketId}>${r.ticketNo}</a>` : ''}${has ? html`，<a href=${'#/p/' + r.partId}>看料件</a>` : ''}</p></${Row}></fieldset></div></div>
     ${r.status === 'wait' && stock && html`<div class="foot"><span></span><button class="plain" onClick=${mistake}>標錯了，放回庫存</button></div>`}
-    ${dlg === 'refund' && html`<${NumberDialog} title="廠商退錢" label="退了多少" start=${r.qty * r.cost} ok="記下退款" onClose=${() => setDlg('')} extra=${() => html`<${PayBy} out value=${payBy} onPick=${setPayBy} />`} onDone=${(n) => { setDlg(''); save([up('returns', r.id, { status: 'refund', refund: n, payBy, doneAt: Date.now() })], `已記下退款 ${money(n)}`); }} />`}`;
+    ${r.status !== 'wait' && stock && (cost || r.status !== 'refund') && html`<div class="foot"><span></span><button class="plain" onClick=${again}>記錯了，改回待退</button></div>`}
+    ${dlg === 'refund' && html`<${NumberDialog} title="廠商退錢" label="退了多少" start=${r.qty * r.cost} ok="記下退款" onClose=${() => setDlg('')} extra=${() => html`<${PayBy} out value=${payBy} onPick=${setPayBy} />`} onDone=${(n) => { setDlg(''); if (still()) save([up('returns', r.id, { status: 'refund', refund: n, payBy, doneAt: nowT() })], `已記下退款 ${money(n)}`); }} />`}`;
 }
 
 // ═════════ 進出紀錄（進銷存） ═════════
@@ -82,7 +88,7 @@ const KINDS_OF = { all: null, in: ['in', 'first', 'swap'], out: ['use', 'sale'],
 export function Ledger() {
   const [tab, setTab] = useState('all'), [kw, setKw] = useState(''), [max, setMax] = useState(120);
   const k = norm(kw);
-  const rows = useMemo(() => S.moves.filter((m) => (!KINDS_OF[tab] || KINDS_OF[tab].includes(m.kind)) && (!k || norm([m.name, m.vendor, m.ticketNo, m.by].join('|')).includes(k))).sort((a, b) => b.at - a.at), [S.moves, tab, k]);
+  const rows = useMemo(() => { const hit = finder(kw); return S.moves.filter((m) => (!KINDS_OF[tab] || KINDS_OF[tab].includes(m.kind)) && (!hit || hit(m.name, m.vendor, m.ticketNo, m.by))).sort((a, b) => b.at - a.at); }, [S.moves, tab, kw]);
   const days = [...rows.slice(0, max).reduce((m, x) => { const d = ymd(x.at); m.set(d, [...(m.get(d) || []), x]); return m; }, new Map())];
   return html`<section class="list wide-page"><${Head} title="料件" sub="l" kw=${kw} setKw=${(v) => { setKw(v); setMax(120); }} hint="料件、廠商、維修單號、經手人" tab=${tab} setTab=${(t) => { setTab(t); setMax(120); }} tabs=${[['all', '全部'], ['in', '進來的'], ['out', '用掉和賣出'], ['ng', 'NG'], ['fix', '退回、盤點、作廢']]} />
     <div class="narrow">${days.map(([d, list]) => html`<div key=${d}><h2 class="group">${showDate(d)}<span class="n">${list.length}</span></h2><div class="sheet ledger">${list.map((m) => html`<div class="move" key=${m.id}><b class=${cx('n', m.delta > 0 && 'plus')}>${m.delta > 0 ? '+' : ''}${m.delta || '－'}</b><div><p>${S.byPart.has(m.partId) ? html`<a href=${'#/p/' + m.partId}>${m.name}</a>` : m.name}</p><p class="l2"><span class="n">${showTime(m.at).split(' ')[1]}</span> <${MoveText} m=${m} /></p></div></div>`)}</div></div>`)}

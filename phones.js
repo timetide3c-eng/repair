@@ -1,7 +1,7 @@
 // phones.js：手機庫存
-import { Auto, BRANDS, BackBar, Chips, Head, KINDS, MODELS, Missing, Modal, ModelInput, Pane, PayBy, Row, S, STORAGE, Slip, WARRANTY, Who, ask, backend, can, canStock, customerOf, customerOps, cx, daysAgo, device, digits, go, html, imeiLooksWrong, money, norm, now, okPhone, put, replace, save, showDate, showPhone, toNum, toast, up, useState, warrantyText, ymd } from './core.js?v=10';
-import { cashOp, counted } from './money.js?v=10';
-import { ScanButton } from './camera.js?v=10';
+import { Auto, BRANDS, BackBar, Chips, Head, KINDS, MODELS, Missing, Modal, ModelInput, Pane, PayBy, Row, S, STORAGE, Slip, WARRANTY, Who, ask, backend, can, canStock, customerOf, customerOps, cx, daysAgo, device, digits, finder, go, gone, html, imeiLooksWrong, isCash, logged, money, notLater, now, nowT, okPhone, payName, put, replace, save, showDate, showPhone, toNum, toast, up, useState, warrantyText, ymd } from './core.js?v=11';
+import { cashOp, counted, redate } from './money.js?v=11';
+import { ScanButton } from './camera.js?v=11';
 
 // ═════════ 手機庫存 ═════════
 
@@ -14,8 +14,8 @@ export function Phones({ id, q }) {
   const [max, setMax] = useState(60);
   const all = S.phones || [];
   const num = (s) => all.filter((h) => h.status === s).length;
-  const k = norm(kw);
-  const rows = all.filter((h) => (k ? norm([phoneName(h), h.color, h.kind, h.imei, h.note, h.source, customerOf(h).name, customerOf(h).phone].join('|')).includes(k) : h.status === tab))
+  const k = finder(kw);
+  const rows = all.filter((h) => (k ? k(phoneName(h), h.color, h.kind, h.imei, h.note, h.source, customerOf(h).name, customerOf(h).phone) : h.status === tab))
     .sort((a, b) => (tab === 'sold' && !k ? (b.soldAt || 0) - (a.soldAt || 0) : b.createdAt - a.createdAt));
   const instock = rows.filter((h) => h.status !== 'sold');
   const current = all.find((h) => h.id === id), cost = can('cost');
@@ -46,7 +46,7 @@ export function NewPhone({ like }) {
     const dup = twin(imei);
     if (dup) return setErr(`這個 IMEI 已經在庫存裡了（${phoneName(dup)}）`);
     const id = backend.newId();
-    save([put('phones', id, { ...f, model: f.model.trim(), color: f.color.trim(), source: f.source.trim(), note: f.note.trim(), imei, battery: f.battery === '' ? null : Math.min(100, +f.battery), cost: toNum(f.cost), price: toNum(f.price), status: 'stock', madeAt: Date.now(), createdAt: now() })], '手機已加入庫存');
+    save([put('phones', id, { ...f, model: f.model.trim(), color: f.color.trim(), source: f.source.trim(), note: f.note.trim(), imei, battery: f.battery === '' ? null : Math.min(100, +f.battery), cost: toNum(f.cost), price: toNum(f.price), status: 'stock', madeAt: nowT(), createdAt: now() })], '手機已加入庫存');
     replace('h/' + id);
   };
   return html`<${BackBar} to="手機庫存" />
@@ -60,7 +60,7 @@ export function NewPhone({ like }) {
       <${Row} group label="IMEI" bad=${true} hint=${imeiLooksWrong(f.imei) ? '檢查碼對不起來，可能打錯一碼' : ''}><span class="withbtn"><input class="n" aria-label="IMEI" inputmode="numeric" maxlength="24" placeholder="撥 *#06# 可以查" value=${f.imei} onInput=${(e) => change({ imei: e.target.value })} /><${ScanButton} onCode=${(imei) => { change({ imei }); const dup = twin(imei); if (dup) setErr(`這個 IMEI 已經在庫存裡了（${phoneName(dup)}）`); }} /></span></${Row}>
       ${can('cost') && html`<${Row} group label="進價"><input class="n" aria-label="進價" inputmode="numeric" value=${f.cost} onInput=${(e) => change({ cost: digits(e.target.value) })} />${toNum(f.cost) > 0 && html`<${PayBy} out value=${f.costBy} onPick=${(costBy) => change({ costBy })} />`}</${Row}>`}
       <${Row} label="標價"><input class="n" inputmode="numeric" value=${f.price} onInput=${(e) => change({ price: digits(e.target.value) })} /></${Row}>
-      <${Row} label="進貨日" hint=${toNum(f.cost) ? `支出 ${money(toNum(f.cost))} 會記在${f.inAt && f.inAt !== ymd() ? ` ${showDate(f.inAt)}` : '今天'}` : ''}><input type="date" value=${f.inAt} onInput=${(e) => change({ inAt: e.target.value })} /></${Row}>
+      <${Row} label="進貨日" hint=${toNum(f.cost) ? `支出 ${money(toNum(f.cost))} 會記在${f.inAt && f.inAt !== ymd() ? ` ${showDate(f.inAt)}` : '今天'}` : ''}><input type="date" max=${ymd()} value=${f.inAt} onInput=${(e) => change({ inAt: notLater(e.target.value) })} /></${Row}>
       <${Row} label="來源"><input maxlength="40" placeholder="例：廠商名、客人換購" value=${f.source} onInput=${(e) => change({ source: e.target.value })} /></${Row}>
       <${Row} label="備註"><textarea maxlength="500" placeholder="例：右下角小碰傷，附盒裝" value=${f.note} onInput=${(e) => change({ note: e.target.value })}></textarea></${Row}>
     </div></div>
@@ -72,13 +72,13 @@ export function Phone({ h }) {
   const edit = (patch, msg = '已儲存') => save([up('phones', h.id, patch)], msg);
   const buyer = customerOf(h);
   const undoSale = async () => {
-    const old = h.payBy !== 'bank' && h.soldPrice > 0 && counted(h.soldAt);
-    const r = await ask({ title: '取消這筆售出？', body: '手機會回到在庫，買家的購買紀錄也會拿掉。', ok: '取消售出', check: old ? `從錢櫃退 ${money(h.soldPrice)} 現金給客人` : '' });
-    if (r) save([up('phones', h.id, { status: 'stock', soldAt: null, soldPrice: null, customerId: '', warrantyDays: 0 }), ...(old && r.tick ? [cashOp('take', h.soldPrice, `退客人：${phoneName(h)}`.slice(0, 60))] : [])], '已回到在庫');
+    const old = isCash(h.payBy) && h.soldPrice > 0 && counted(h.soldAt);
+    const r = await ask({ still: () => S.phones.find((x) => x.id === h.id)?.status === 'sold', title: '取消這筆售出？', body: '手機會回到在庫，買家的購買紀錄也會拿掉。', ok: '取消售出', check: old ? `從錢櫃退 ${money(h.soldPrice)} 現金給客人` : '' });
+    if (r) save([up('phones', h.id, { status: 'stock', soldAt: null, soldPrice: null, customerId: '', warrantyDays: 0, back: gone() }), ...(old && r.tick ? [cashOp('take', h.soldPrice, `退客人：${phoneName(h)}`.slice(0, 60))] : [])], '已回到在庫');
   };
   const remove = async () => {
-    if (!(await ask({ title: `刪除 ${phoneName(h)}？`, body: '刪了就找不回來。賣掉的手機請用「賣出」，紀錄才會留著。', ok: '刪除', red: true }))) return;
-    edit({ deleted: true }, '已刪除');
+    if (!(await ask({ still: () => S.phones.some((x) => x.id === h.id), title: `刪除 ${phoneName(h)}？`, body: '刪了就找不回來。賣掉的手機請用「賣出」，紀錄才會留著。', ok: '刪除', red: true }))) return;
+    edit({ deleted: true, gone: gone() }, '已刪除');
     go('h');
   };
   return html`<${BackBar} to="手機庫存" />
@@ -87,7 +87,7 @@ export function Phone({ h }) {
       ${h.status === 'sold' ? html`<div class="sec"><h3>售出紀錄</h3><div class="rows">
           <${Row} group label="賣給"><p class="static">${h.customerId && S.byCustomer.has(h.customerId) ? html`<a href=${'#/c/' + h.customerId}>${buyer.name || showPhone(buyer.phone)}</a>` : '沒留資料'}</p></${Row}>
           <${Row} group label="保固"><p class="static">${warrantyText(h) || '不保固'}</p></${Row}>
-          <${Row} group label="怎麼收的"><${PayBy} value=${h.payBy} onPick=${(payBy) => edit({ payBy })} /></${Row}></div>
+          <${Row} group label="怎麼收的"><${PayBy} value=${h.payBy} onPick=${(payBy) => edit({ payBy, log: logged('edit', `收法從${payName(h.payBy)}改成${payName(payBy)}`) })} /></${Row}></div>
           <div class="due"><span>售價</span><span class="n">${money(h.soldPrice)}</span></div>${cost && html`<p class="fine">毛利 <span class="n">${money((h.soldPrice || 0) - (h.cost || 0))}</span></p>`}</div>`
         : html`<div class="sec"><div class="acts" style="padding-bottom:12px"><button class="btn" onClick=${() => setSell(true)}>賣出</button><button class="btn line" onClick=${() => edit({ status: h.status === 'hold' ? 'stock' : 'hold' }, h.status === 'hold' ? '取消保留' : '已保留')}>${h.status === 'hold' ? '取消保留' : '保留給客人'}</button>${stock && html`<a class="btn line" href=${'#/h/new?like=' + h.id}>再加一支同款</a>`}</div></div>`}
       <div class="sec"><h3>手機資料</h3><fieldset disabled=${!stock}>
@@ -100,7 +100,7 @@ export function Phone({ h }) {
         <${Row} group label="IMEI" bad=${true} hint=${imeiLooksWrong(h.imei) ? '檢查碼對不起來，可能打錯一碼' : ''}><span class="withbtn"><${Auto} class="n" aria-label="IMEI" value=${h.imei} maxlength="24" inputmode="numeric" placeholder="撥 *#06# 可以查" onSave=${(imei) => edit({ imei })} /><${ScanButton} onCode=${(imei) => { const dup = twin(imei, h.id); if (dup) toast(`這個 IMEI 已經在庫存裡了（${phoneName(dup)}），沒有存`, { bad: true }); else edit({ imei }, `IMEI 已填入 ${imei}`); }} /></span></${Row}>
         ${cost && html`<${Row} group label="進價"><${Auto} number aria-label="進價" value=${h.cost} onSave=${(v) => edit({ cost: v })} />${h.cost > 0 && html`<${PayBy} out value=${h.costBy} onPick=${(costBy) => edit({ costBy })} />`}</${Row}>`}
         <${Row} label="標價"><${Auto} number value=${h.price} onSave=${(price) => edit({ price })} /></${Row}>
-        <${Row} label="進貨日" hint=${h.cost ? '報表的支出算在這一天' : ''}><input type="date" value=${h.inAt || ''} onChange=${(e) => edit({ inAt: e.target.value })} /></${Row}>
+        <${Row} label="進貨日" hint=${h.cost ? '報表的支出算在這一天' : ''}><input type="date" max=${ymd()} value=${h.inAt || ''} onChange=${(e) => { const inAt = notLater(e.target.value); edit({ inAt, ...redate(inAt, h.madeAt || h.createdAt) }); }} /></${Row}>
         <${Row} label="來源"><${Auto} value=${h.source} maxlength="40" onSave=${(source) => edit({ source })} /></${Row}>
         <${Row} label="備註"><${Auto} area value=${h.note} maxlength="500" onSave=${(note) => edit({ note })} /></${Row}></fieldset></div>
     </div>
@@ -116,7 +116,7 @@ export function SellPhone({ h, onClose }) {
   const done = () => {
     onClose();
     const who = f.phone || f.name.trim() ? customerOps({ ...f, name: f.name.trim() }) : { id: '', ops: [] };
-    save([...who.ops, up('phones', h.id, { status: 'sold', soldAt: Date.now(), soldPrice: n, payBy, customerId: who.id, warrantyDays: days })], can('cost') && h.cost != null ? `已賣出，毛利 ${money(n - h.cost)}` : `已賣出 ${money(n)}`);
+    save([...who.ops, up('phones', h.id, { status: 'sold', soldAt: nowT(), soldPrice: n, payBy, customerId: who.id, warrantyDays: days })], `已賣出 ${money(n)}`);
   };
   return html`<${Modal} title=${`賣出 ${phoneName(h)}`} onClose=${onClose} end=${html`<button class="btn full" disabled=${n == null || badPhone} onClick=${done}>確認賣出</button>`}>
     <label><p style="margin-bottom:8px">實際賣多少</p><input class="big-in" inputmode="numeric" value=${price} onInput=${(e) => setPrice(digits(e.target.value))} /></label>

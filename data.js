@@ -6,10 +6,10 @@
 //
 // 省流量的做法：每台裝置會把看過的資料存一份在自己身上，下次打開只跟資料庫要
 // 「上次之後有變動的」。這樣資料累積到幾千筆，還是在免費額度內，搜尋也不用等網路。
-import { FIREBASE, RECAPTCHA_KEY, AI_MODELS } from './config.js?v=10';
-import * as fb from './lib-firebase.js?v=10';
-import { cut, hideCosts } from './costs.js?v=10';
-import { accountOf, deviceName, hashOf, sees } from './pass.js?v=10';
+import { FIREBASE, RECAPTCHA_KEY, AI_MODELS } from './config.js?v=11';
+import * as fb from './lib-firebase.js?v=11';
+import { cut, hideCosts } from './costs.js?v=11';
+import { accountOf, deviceName, hashOf, sees } from './pass.js?v=11';
 
 // ── 存在這台裝置上的快取（IndexedDB） ─────────────────────────────
 const local = (() => {
@@ -33,6 +33,13 @@ const local = (() => {
     get: (k) => run('readonly', (s) => s.get(k)).catch(() => undefined),
     set: (k, v) => run('readwrite', (s) => s.put(v, k)).catch(() => {}),
     drop: (keys) => run('readwrite', (s) => { keys.forEach((k) => s.delete(k)); }).catch(() => {}),
+    // 這個開頭的全部拿出來
+    async all(head) {
+      const range = IDBKeyRange.bound(head, head + '\uffff');
+      let keys;
+      const rows = await run('readonly', (s) => { keys = s.getAllKeys(range); return s.getAll(range); }).catch(() => []);
+      return (rows || []).map((x, i) => ({ key: keys.result[i], ...x })).filter((x) => Array.isArray(x.ops));
+    },
     // 只留這個開頭的，其他的（舊版留下來的）都清掉
     only: (head) => run('readwrite', (s) => { const r = s.getAllKeys(); r.onsuccess = () => r.result.forEach((k) => { if (!String(k).startsWith(head)) s.delete(k); }); }).catch(() => {}),
     clear: () => run('readwrite', (s) => s.clear()).catch(() => {}),
@@ -65,7 +72,7 @@ const encode = (data) => {
   for (const [k, v] of Object.entries(data)) {
     if (v && typeof v === 'object' && '$inc' in v) out[k] = fb.increment(v.$inc);
     else if (v && typeof v === 'object' && '$now' in v) out[k] = fb.serverTimestamp();
-    else if (v && typeof v === 'object' && '$push' in v) out[k] = fb.arrayUnion(v.$push);
+    else if (v && typeof v === 'object' && '$push' in v) out[k] = fb.arrayUnion(...v.$push);
     else if (v && typeof v === 'object' && '$del' in v) out[k] = fb.deleteField();
     else out[k] = v;
   }
@@ -79,7 +86,7 @@ const guess = (row, { op, data }) => {
     const o = v && typeof v === 'object' && !Array.isArray(v) ? v : null;
     if (o && '$inc' in o) out[k] = (out[k] || 0) + o.$inc;
     else if (o && '$now' in o) out[k] = Date.now();
-    else if (o && '$push' in o) out[k] = [...(out[k] || []), o.$push];
+    else if (o && '$push' in o) out[k] = [...(out[k] || []), ...o.$push];
     else if (o && '$del' in o) delete out[k];
     else if (o && op === 'merge') out[k] = { ...out[k], ...o };
     else if (v !== undefined) out[k] = v;
@@ -87,6 +94,7 @@ const guess = (row, { op, data }) => {
   return out;
 };
 
+const WAITS = [6e4, 3e5, 9e5]; // 資料庫斷掉後，隔 1、5、15 分鐘再接接看
 const TRACKED = new Set(['tickets', 'parts', 'phones', 'customers', 'vendors', 'purchases', 'returns', 'moves', 'expenses', 'sales', 'drawer', 'closes', 'costs', 'cash']);
 const OVERLAP = 2 * 60 * 1000;
 
@@ -126,12 +134,37 @@ export function createBackend() {
     ignoreUndefinedProperties: true,
     localCache: fb.persistentLocalCache({ tabManager: fb.persistentMultipleTabManager() }),
   });
-  const store = ROOT ? { get: async () => undefined, set() {}, drop: async () => {}, only: async () => {}, clear: async () => {} } : local;
+  const store = ROOT ? { get: async () => undefined, set() {}, drop: async () => {}, all: async () => [], only: async () => {}, clear: async () => {} } : local;
   const stops = new Set();
   const keep = (stop) => { stops.add(stop); return () => { stops.delete(stop); stop(); }; };
   const at = (...path) => fb.doc(db, ...path);
   const views = new Map(); // 正在盯著的資料表，送出修改時先把畫面改好
   let appCheck, tell = () => {}, mine = null, guest = null, leaving = false;
+  // 還沒上傳的修改。資料庫套件自己會留著、連上網路就補送，但重新整理後畫面看不到、換人時也不會提醒，
+  // 所以這裡另外記一份：重開時先畫上去，也才知道還有幾筆沒送完
+  let left = [], seq = 0;
+  const outbox = () => `${mine.dev}:out:${mine.uid}:`;
+  // 一組修改打包成一次送出
+  const pack = (ops) => {
+    const batch = fb.writeBatch(db);
+    for (const { op, path: [col, id], data } of ops) {
+      const ref = at(col, id);
+      if (op === 'delete') { batch.delete(ref); continue; }
+      const body = encode(data);
+      if (TRACKED.has(col)) body.updatedAt = fb.serverTimestamp();
+      if (op === 'set') batch.set(ref, body);
+      else if (op === 'merge') batch.set(ref, body, { merge: true });
+      else batch.update(ref, body);
+    }
+    return batch;
+  };
+  // 盯著一份資料。出錯會停掉，隔一陣子再接回來，不然畫面會一直停在舊的
+  const hold = (open, onError) => {
+    let stop = () => {}, fails = 0, timer, dead = false;
+    const go = () => { stop(); stop = open(() => { fails = 0; }, (e) => { onError(e); if (!dead) timer = setTimeout(go, WAITS[Math.min(fails++, WAITS.length - 1)]); }); };
+    go();
+    return keep(() => { dead = true; clearTimeout(timer); stop(); });
+  };
 
   // ── 進門 ──
 
@@ -192,28 +225,52 @@ export function createBackend() {
     // 換成看不到成本的人：上一個人留在這台裝置上的成本先清掉
     const gone = [...(sees(me, 'cost') ? [] : ['costs', 'purchases']), ...(sees(me, 'report') ? [] : ['expenses'])];
     if (gone.length) await store.drop(gone.map((t) => `${me.dev}:${t}`));
-    tell({ step: 'in', me });
+    const kept = await store.all(`${me.dev}:out:`);
+    left = kept.filter((x) => x.key.startsWith(outbox()));
+    await store.drop(kept.filter((x) => !left.includes(x)).map((x) => x.key));
+    const old = left, wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    const flushed = old.length ? fb.waitForPendingWrites(db).catch(() => {}).then(() => { left = []; store.drop(old.map((x) => x.key)); }) : null;
+    // 送完以後對一次：資料庫那份跟當時改的不一樣，就是被退回來了（通常是別台先改過），要講出來。慢的網路多等一下再對一次
+    const count = () => [...views.values()].reduce((n, v) => n + v.forget(old), 0);
+    const lost = flushed?.then(resend(old)).then(() => wait(3000)).then(() => count() && wait(8000).then(count));
+    tell({ step: 'in', me, left: old.length, flushed, lost });
     if (!ROOT) guard(me);
+  };
+  // 資料庫套件那邊的排隊有可能不見（清快取、瀏覽器不給存），這裡留的那份還在。新建的那筆資料庫裡沒有，就照原樣再送一次；
+  // 其實有送到的話，再送會被規則擋下來，不會記兩遍
+  const resend = (old) => async () => {
+    for (const { ops } of old) {
+      const made = ops.find((o) => o.op === 'set' && o.path[1].length === 20);
+      if (made && !(await fb.getDocFromServer(at(...made.path)).then((d) => d.exists(), () => true))) await pack(ops).commit().catch((e) => console.error('再送一次', e));
+    }
   };
   // 開著的時候一直盯著：被老闆登出、停用、改了權限，馬上生效
   const guard = (me) => {
-    keep(fb.onSnapshot(at('sessions', me.uid), (s) => { if (!s.metadata.fromCache && s.data()?.who !== me.id) out('kick'); }, (e) => { if (e.code === 'permission-denied') out('kick'); }));
-    keep(fb.onSnapshot(at('staff', me.id), (s) => {
-      if (s.metadata.fromCache) return;
+    const kicked = (e) => { if (e.code === 'permission-denied') out('kick'); };
+    hold((ok, bad) => fb.onSnapshot(at('sessions', me.uid), (s) => { ok(); if (!s.metadata.fromCache && s.data()?.who !== me.id) out('kick'); }, bad), kicked);
+    let turning = false;
+    hold((ok, bad) => fb.onSnapshot(at('staff', me.id), async (s) => {
+      ok();
+      if (s.metadata.fromCache || turning) return;
       const now = profile(me.id, s.data());
       if (!now) return out('kick');
-      if (JSON.stringify(now) !== JSON.stringify(me)) { mark.set(ME, JSON.stringify(now)); out('', true); }
-    }, (e) => { if (e.code === 'permission-denied') out('kick'); }));
+      if (JSON.stringify(now) === JSON.stringify(me)) return;
+      turning = true;
+      // 權限改了要重開。還沒送完的先等它送完，不然等一下清快取會一起清掉
+      await Promise.race([fb.waitForPendingWrites(db).catch(() => {}), new Promise((done) => setTimeout(done, 3e4))]);
+      mark.set(ME, JSON.stringify(now));
+      out('', now);
+    }, bad), kicked);
   };
-  // 離開這個畫面：該清的清掉再重新整理。same：還是同一個人，只是權限變了
+  // 離開這個畫面：該清的清掉再重新整理。same：還是同一個人，只是權限變成這樣
   const out = async (why, same, all, told = true) => {
     if (leaving) return;
     leaving = true;
     stops.forEach((s) => s());
-    const saw = sees(mine, 'cost') || all;
+    const saw = (sees(mine, 'cost') && !(same && sees(same, 'cost'))) || all;
     if (!same) mark.drop(ME);
     try { sessionStorage.clear(); if (why) sessionStorage.setItem('shiji-why', why); } catch {}
-    if (all) await store.clear(); else await store.drop(['costs', 'purchases', 'expenses'].map((t) => `${mine?.dev}:${t}`));
+    if (all) await store.clear(); else if (!same) await store.drop([...['costs', 'purchases', 'expenses'].map((t) => `${mine?.dev}:${t}`), ...(await store.all(`${mine?.dev}:out:`)).map((x) => x.key)]); // 同一個人的，重開時會照新的權限清
     // 通行證丟掉，下一個人登入會拿到新的。told：還沒跟資料庫說已經離開的話先留著，下次打開再補
     if (!same && told) await fb.signOut(auth).catch(() => {});
     if (saw && !ROOT) {
@@ -299,6 +356,17 @@ export function createBackend() {
       return come(me);
     },
 
+    // 現在連不連得到資料庫。交班前問一次，斷線的橫條有時候要等一兩分鐘才會出來
+    reach: () => Promise.race([fb.getDocFromServer(at('config', 'shop')).then(() => true, () => false), new Promise((ok) => setTimeout(ok, 5000, false))]),
+    // 還有幾筆沒送完，連同一台別的分頁的也算。真的送完了沒，資料庫套件自己最清楚
+    async unsent() {
+      const rows = mine ? await store.all(outbox()) : [];
+      if (!rows.length) return 0;
+      const done = await Promise.race([fb.waitForPendingWrites(db).then(() => true, () => false), new Promise((ok) => setTimeout(ok, 1500, false))]);
+      if (!done) return rows.length;
+      await store.drop(rows.map((x) => x.key));
+      return 0;
+    },
     // 換人或登出。all：連這台裝置的登記和客戶資料一起清掉，下次要重新用 Google 驗證
     async leave(all, why = '') {
       if (ROOT) return location.reload();
@@ -319,11 +387,11 @@ export function createBackend() {
       const hash = await hashOf(id, password);
       await send(auth.currentUser, [write(['secrets', id], { hash }, ['at']), drop(['tries', id]), ...uids.map((u) => drop(['sessions', u]))]);
     },
-    watchList: (name, onData, onError) => keep(fb.onSnapshot(fb.collection(db, name), (s) => onData(s.docs.map(rowOf)), onError)),
+    watchList: (name, onData, onError) => hold((ok, bad) => fb.onSnapshot(fb.collection(db, name), (s) => { ok(); onData(s.docs.map(rowOf)); }, bad), onError),
 
     // ── 資料 ──
 
-    // 盯著一整個資料表；onData(清單, { all, live })：all 連刪掉的都有，live 代表已經跟資料庫對過
+    // 盯著一整個資料表；onData(清單, { all, live, cold })：all 連刪掉的都有，live 代表已經跟資料庫對過，cold 代表現在沒連著
     // days：只要最近幾天的（進銷存紀錄會越積越多）
     watchAll(name, onData, onError, { days } = {}) {
       const col = fb.collection(db, name);
@@ -333,36 +401,56 @@ export function createBackend() {
       const wet = new Map();   // 自己剛送出、資料庫還沒回覆的修改
       const floor = days ? Date.now() - days * 864e5 : 0;
       const whole = floor ? fb.query(col, fb.where('updatedAt', '>', fb.Timestamp.fromMillis(floor))) : col;
-      let since = 0, checked = false, dead = false, live = false, saving, again, stop = () => {};
+      let since = 0, checked = false, dead = false, live = false, known = false, cold = true, saving, again, retry, fails = 0, stop = () => {};
 
-      const emit = () => { const all = [...rows.values()]; onData(all.filter((r) => !r.deleted), { all, live }); };
+      // known：這台存過、或資料庫回過，才拿給畫面。不然第一次還在下載（或被擋）的時候，看起來會像店裡什麼都沒有
+      const emit = () => { if (!known) return; const all = [...rows.values()]; onData(all.filter((r) => !r.deleted), { all, live, cold }); };
       const newest = () => { let m = 0; for (const r of solid.values()) if (r.updatedAt > m) m = r.updatedAt; return m; };
       const keepIt = () => {
         clearTimeout(saving);
         saving = setTimeout(() => store.set(key, { since, rows: [...solid.values()] }), 600);
       };
-      const redraw = (id) => { const list = wet.get(id) || [], row = list.reduce(guess, solid.get(id) || { id }); if (list.length || solid.has(id)) rows.set(id, row); else rows.delete(id); };
+      const redraw = (id) => { const list = wet.get(id) || [], base = solid.get(id); if (base || (list.length && list[0].op !== 'update')) rows.set(id, list.reduce(guess, base || { id })); else rows.delete(id); };
+      const touch = (o) => ({ ...o, old: true, data: { ...o.data, updatedAt: { $now: true } } });
+      for (const { ops } of left) for (const o of ops) if (o.path[0] === name && o.op !== 'delete') wet.set(o.path[1], [...(wet.get(o.path[1]) || []), touch(o)]); // 上次沒送完的先畫上去
       // 送出修改的當下畫面就先變；失敗的話 undo 會變回來
       views.set(name, { emit,
         put(id, op) {
           if (op.op === 'update' && !rows.has(id)) return () => {};
           wet.set(id, [...(wet.get(id) || []), op]);
           rows.set(id, guess(rows.get(id) || { id }, op));
-          return () => { const left = (wet.get(id) || []).filter((x) => x !== op); if (left.length) wet.set(id, left); else wet.delete(id); redraw(id); };
+          return () => { const rest = (wet.get(id) || []).filter((x) => x !== op); if (rest.length) wet.set(id, rest); else wet.delete(id); redraw(id); };
+        },
+        // 上次留下來的都送完了：畫面上先畫的拿掉，回傳有幾筆跟資料庫對不上。同一筆這次又改過的先不動，等那次也送完，資料庫會給一份新的
+        forget(old) {
+          const want = new Map();
+          let odd = 0;
+          for (const { ops } of old) for (const o of ops) if (o.path[0] === name && o.op !== 'delete') want.set(o.path[1], { ...want.get(o.path[1]), ...o.data });
+          for (const [id, data] of want) {
+            const list = wet.get(id) || [], got = solid.get(id);
+            if (list.some((o) => !o.old)) continue;
+            if (!got || Object.entries(data).some(([k, v]) => (v === null || typeof v !== 'object') && (got[k] ?? null) !== (v ?? null))) odd++;
+            if (wet.delete(id)) redraw(id);
+          }
+          if (want.size) emit();
+          return odd;
         } });
+      const failed = (e) => { onError(e); clearTimeout(retry); if (!dead) retry = setTimeout(() => dead || listen(!known), WAITS[Math.min(fails++, WAITS.length - 1)]); };
 
       const listen = (full) => {
         stop();
-        let waitingFull = full;
+        let waitingFull = full, narrow = false;
         const part = !full || !!floor;
         const q = full ? whole : fb.query(col, fb.where('updatedAt', '>', fb.Timestamp.fromMillis(since - OVERLAP)));
         stop = fb.onSnapshot(q, { includeMetadataChanges: true }, (snap) => {
+          cold = snap.metadata.fromCache; // 斷線超過幾秒，資料庫套件會改說「這是快取的」
           const put = (d) => {
             // 資料庫確認過的才算數；還在上傳的，自己送的上面已經先畫好了，別的分頁送的先照它的
             if (!d.metadata.hasPendingWrites) { solid.set(d.id, rowOf(d)); wet.delete(d.id); rows.set(d.id, solid.get(d.id)); } else if (!wet.has(d.id)) rows.set(d.id, rowOf(d));
           };
           if (waitingFull && !snap.metadata.fromCache) {
             waitingFull = false;
+            narrow = known = true; // 整份拿到了，之後只聽有變動的，不然每次斷線再連都會整份重算一次
             solid.clear();
             for (const id of [...rows.keys()]) if (!wet.has(id)) rows.delete(id);
             snap.docs.forEach(put);
@@ -374,9 +462,9 @@ export function createBackend() {
               else if (!wet.has(ch.doc.id)) { clearTimeout(again); again = setTimeout(() => { checked = false; verify(); }, 5000); }
             }
           }
-          if (!snap.metadata.fromCache) { live = true; since = Math.max(since, newest()); keepIt(); verify(); }
+          if (!snap.metadata.fromCache) { live = true; fails = 0; since = Math.max(since, newest()); keepIt(); verify(); if (narrow) { narrow = false; setTimeout(() => dead || listen(false), 0); } }
           emit();
-        }, onError);
+        }, failed);
       };
 
       // 每次打開對一次總筆數（只花 1 次讀取），對不上就整份重抓
@@ -391,37 +479,43 @@ export function createBackend() {
 
       store.get(key).then((saved) => {
         if (dead) return;
-        if (saved?.since && saved.rows?.length) {
-          since = saved.since;
-          for (const r of saved.rows) if (r.updatedAt > floor) { solid.set(r.id, r); redraw(r.id); }
-          emit();
-          listen(false);
-        } else {
-          checked = true;
-          listen(true);
-        }
+        known = !!saved?.rows; // 上次對過是空的也算知道
+        since = saved?.since || 0;
+        for (const r of saved?.rows || []) if (r.updatedAt > floor) solid.set(r.id, r);
+        for (const id of new Set([...solid.keys(), ...wet.keys()])) redraw(id);
+        emit();
+        const some = since > 0 && solid.size > 0;
+        if (!some) checked = true;
+        listen(!some);
       });
-      return keep(() => { dead = true; clearTimeout(saving); clearTimeout(again); views.delete(name); stop(); });
+      return keep(() => { dead = true; clearTimeout(saving); clearTimeout(again); clearTimeout(retry); views.delete(name); stop(); });
     },
 
     // 客人剛送出、還沒收的單
     watchIntakes(onData, onError) {
       const q = fb.query(fb.collection(db, 'intakes'), fb.orderBy('createdAt', 'desc'), fb.limit(50));
-      return keep(fb.onSnapshot(q, (s) => onData(s.docs.map(rowOf)), onError));
+      return hold((ok, bad) => fb.onSnapshot(q, (s) => { ok(); onData(s.docs.map(rowOf)); }, bad), onError);
     },
     // 客人申請連結帳號，還沒確認的
     watchLinks(onData, onError) {
       const q = fb.query(fb.collection(db, 'links'), fb.where('status', '==', 'wait'), fb.limit(50));
-      return keep(fb.onSnapshot(q, (s) => onData(s.docs.map(rowOf)), onError));
+      return hold((ok, bad) => fb.onSnapshot(q, (s) => { ok(); onData(s.docs.map(rowOf)); }, bad), onError);
     },
     watchShop(onData, onError) {
-      return keep(fb.onSnapshot(at('config', 'shop'), (s) => onData(s.data() || {}), onError));
+      return hold((ok, bad) => fb.onSnapshot(at('config', 'shop'), (s) => { ok(); onData(s.data() || {}); }, bad), onError);
     },
 
     // 進貨單照片，點開才讀
     async photo(id) {
       const s = await fb.getDoc(at('photos', id));
       return s.exists() ? s.data().img : '';
+    },
+    // 整個資料表，備份用（畫面上的進出紀錄只有最近 400 天）
+    // 備份用，整份都要。沒連上網路時只拿得到這台存的一部分，那不能算備份
+    async whole(name) {
+      const s = await fb.getDocs(fb.collection(db, name));
+      if (s.metadata.fromCache) throw fault('offline');
+      return s.docs.map(rowOf);
     },
 
     // 讀進貨單照片。只有按「拍照進貨」時才會呼叫，把那一張照片送給 Google Gemini
@@ -455,21 +549,25 @@ export function createBackend() {
 
     // 一次送出一組修改：全部成功或全部不動。成本會自動拆到 costs
     commit(ops) {
-      const batch = fb.writeBatch(db), undo = [], touched = new Set();
-      for (const o of hideCosts(ops, sees(mine, 'cost'))) {
-        const { op, path: [col, id], data } = o, ref = at(col, id);
-        if (op === 'delete') { batch.delete(ref); continue; }
-        const body = encode(data);
-        if (TRACKED.has(col)) body.updatedAt = fb.serverTimestamp();
-        if (op === 'set') batch.set(ref, body);
-        else if (op === 'merge') batch.set(ref, body, { merge: true });
-        else batch.update(ref, body);
-        const v = views.get(col);
+      const undo = [], touched = new Set(), all = hideCosts(ops, sees(mine, 'cost')), key = `${outbox()}${Date.now()}-${++seq}`;
+      store.set(key, { ops: all });
+      for (const o of all) {
+        const { op, path: [col, id], data } = o, v = op !== 'delete' && views.get(col);
         if (v) { undo.push(v.put(id, { ...o, data: { ...data, updatedAt: { $now: true } } })); touched.add(v); }
       }
-      const sent = batch.commit();
+      const sent = pack(all).commit();
       touched.forEach((v) => v.emit());
-      return sent.catch((e) => { undo.reverse().forEach((f) => f()); touched.forEach((v) => v.emit()); throw e; });
+      const done = () => store.drop([key]);
+      sent.then(done, done);
+      // 存好了但回覆在半路掉了的話，資料庫套件會自己再送一次，那次會被規則擋下來。剛剛新建的那筆已經在了，就是有存進去
+      const made = all.find((o) => o.op === 'set' && o.path[1].length === 20);
+      const stored = async () => !!made && (await fb.getDocFromServer(at(...made.path))).exists();
+      return sent.catch(async (e) => {
+        const fine = e.code === 'permission-denied' && (await stored().catch(() => false));
+        undo.reverse().forEach((f) => f());
+        touched.forEach((v) => v.emit());
+        if (!fine) throw e;
+      });
     },
 
     // 舊版把成本寫在大家看得到的資料裡，搬到 costs。一次一小批，現讀現搬，中途有人改也不會蓋掉。

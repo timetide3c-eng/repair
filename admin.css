@@ -490,3 +490,21 @@ fieldset:disabled textarea { resize: none; }
 .who-row .note { margin: 0; }
 .who-row.device input { width: 100%; height: 34px; padding: 0; border: 0; border-bottom: 1px dashed var(--ink-3); background: none; font-weight: 600; }
 .sec > .note { margin: 4px 0 10px; }
+
+/* 收款、保固、通知（v11） */
+.life { margin: 10px 0 0; font-size: 15px; font-weight: 600; }
+.paybar { padding: 4px 12px 10px; }
+.note .fine2 { margin: -4px 0 10px; padding: 0; }
+.note .acts + .fine2 { margin: 10px 0 0; }
+.after { padding: 0 12px 12px; }
+.asks { padding: 12px 4px 0; }
+.asks .plain { padding: 6px 0; text-align: left; }
+.gapbox { margin-top: 14px; padding: 12px 14px 4px; border-radius: 6px; background: var(--grey-p); }
+.gapbox.ask { background: var(--amber-l); color: var(--amber-ink); }
+.gapbox p { margin-bottom: 8px; font-weight: 600; }
+.gapbox .chips button[aria-pressed="false"] { background: var(--paper); color: var(--ink); }
+.gapbox .chips + .chips { padding-top: 8px; border-top: 1px solid var(--rule); }
+.wide span { flex: 1 0 100%; font-size: 16px; }
+.item .free { width: 100%; min-height: 44px; margin-bottom: 6px; padding: 8px 10px; border: 0; border-radius: 5px; background: var(--grey-p); }
+.static .plain { padding: 2px 6px; }
+.entry > .btn { align-self: center; }
