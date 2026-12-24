@@ -1,13 +1,13 @@
 // paper.js：列印。收據（感熱紙或一般紙）、讓渡書、櫃檯立牌。標籤在 label.js
-import { Logo, Modal, OPEN, Row, S, backend, customerOf, device, dueOf, gotOf, html, keyOf, money, pad, payName, paysOf, set, shopAt, showDate, showPhone, tail, toast, useEffect, useState, useStore, wall, warrantyEnd } from './core.js?v=15';
-import { LabelButton, LabelSettings, ticketTag } from './label.js?v=15';
-import { Ink, agreeText, checkRows } from './check.js?v=15';
-import { batteryText, phoneName } from './phones.js?v=15';
-import { checkSet, codeOf, linkOf } from './cards.js?v=15';
+import { Logo, Modal, OPEN, Row, S, backend, customerOf, device, dueOf, gotOf, html, money, pad, payName, paysOf, set, shopAt, shopKey, showDate, showPhone, tail, toast, useEffect, useState, useStore, wall, warrantyEnd } from './core.js?v=16';
+import { LabelButton, LabelSettings, ticketTag } from './label.js?v=16';
+import { Ink, agreeText, checkRows } from './check.js?v=16';
+import { batteryText, phoneName } from './phones.js?v=16';
+import { checkSet, codeOf, linkOf } from './cards.js?v=16';
 
 // 用的是瀏覽器自己的列印，電腦裝得起來的印表機都能用。用什麼紙每台裝置自己記，因為每台接的印表機不一樣。
 
-const KEY = keyOf('shiji-print');
+const KEY = shopKey('shiji-print'); // 印表機是這台裝置的事，示範版也用同一份
 export const prefs = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
 export const keep = (patch) => { try { localStorage.setItem(KEY, JSON.stringify({ ...prefs(), ...patch })); } catch {} set({}); };
 const PAPERS = { 80: '感熱紙 80mm', 58: '感熱紙 58mm', a4: '一般紙 A4' };
@@ -38,10 +38,10 @@ export function PrintRoom() {
 
 export function useQr(text) {
   const [svg, setSvg] = useState(null);
-  useEffect(() => { let on = true; import('./lib-qr.js?v=15').then((m) => on && setSvg(m.qrSvg(text))); return () => { on = false; }; }, [text]);
+  useEffect(() => { let on = true; import('./lib-qr.js?v=16').then((m) => on && setSvg(m.qrSvg(text))); return () => { on = false; }; }, [text]);
   return svg && html`<svg viewBox=${`0 0 ${svg.size} ${svg.size}`} role="img" aria-label="客人填單 QR 碼" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff" /><path d=${svg.path} fill="#000" /></svg>`;
 }
-const qrOf = async (text) => { const { qrSvg } = await import('./lib-qr.js?v=15'), q = qrSvg(text); return html`<svg class="qrcode" viewBox=${`3 3 ${q.size - 6} ${q.size - 6}`} shape-rendering="crispEdges" aria-hidden="true"><path d=${q.path} /></svg>`; };
+const qrOf = async (text) => { const { qrSvg } = await import('./lib-qr.js?v=16'), q = qrSvg(text); return html`<svg class="qrcode" viewBox=${`3 3 ${q.size - 6} ${q.size - 6}`} shape-rendering="crispEdges" aria-hidden="true"><path d=${q.path} /></svg>`; };
 
 // ═════════ 收據 ═════════
 

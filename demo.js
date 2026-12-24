@@ -1,11 +1,11 @@
 // demo.js：示範模式（admin.html?demo）。全部是假資料，只存在這個瀏覽器，不會連到真的資料庫。
-import { TENANT, keyOf } from './config.js?v=15';
-import { DEMO_NAME, DEMO_STORES } from './shop.js?v=15';
-import { HIDDEN, cut, hideCosts } from './costs.js?v=15';
-import { PERMS, accountOf, sees } from './pass.js?v=15';
+import { TENANT, keyOf, shopKey } from './config.js?v=16';
+import { DEMO_NAME, DEMO_STORES } from './shop.js?v=16';
+import { HIDDEN, cut, hideCosts } from './costs.js?v=16';
+import { PERMS, accountOf, sees } from './pass.js?v=16';
 
 const TWO = /[?&]stores/.test(location.search); // ?demo&stores：兩家店的樣子
-const KEY = keyOf(TWO ? 'shiji-demo-7-two' : 'shiji-demo-7'), INTAKE_KEY = keyOf(TWO ? 'shiji-demo-intakes-two' : 'shiji-demo-intakes'), WHO = keyOf('shiji-demo-who');
+const KEY = shopKey(TWO ? 'shiji-demo-7-two' : 'shiji-demo-7'), INTAKE_KEY = shopKey(TWO ? 'shiji-demo-intakes-two' : 'shiji-demo-intakes'), WHO = shopKey('shiji-demo-who');
 // ?demo&staff：看員工登入後的樣子，?demo&staff=cost,void 可以指定權限。?demo&door=google、first、login：看進門的畫面
 const ASK = new URLSearchParams(location.search), STAFF = ASK.has('staff'), DAY = 864e5;
 const DEMO_PASS = 'demo1234';

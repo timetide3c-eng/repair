@@ -10,14 +10,14 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="site.webmanifest">
-<script>/* 三種介面，先決定用哪一種再畫，畫面才不會閃。網址有 ?s= 的是租用的店，不用拾機的名字和圖示 */ (function () { var l = location.search, s = /[?&]s=([^&]*)/.exec(l), k = s ? '@' + (s[1].toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16) || '-') : '', q = /[?&]ui=(\w+)/.exec(l), u = q && q[1]; try { u = u || localStorage.getItem('shiji-ui' + k) || localStorage.getItem('shiji-shop-ui' + k); } catch (e) {} document.documentElement.setAttribute('data-ui', u || 'slip'); if (s) { document.title = '後台'; document.querySelector('link[rel=icon]').href = 'data:,'; document.querySelectorAll('link[rel=manifest], link[rel=apple-touch-icon]').forEach(function (x) { x.remove(); }); } })();</script>
-<link rel="stylesheet" href="admin.css?v=15">
-<link rel="stylesheet" href="ui-board.css?v=15">
-<link rel="stylesheet" href="ui-meter.css?v=15">
+<script>/* 三種介面，先決定用哪一種再畫，畫面才不會閃。網址有 ?s= 的是租用的店，不用拾機的名字和圖示 */ (function () { var l = location.search, s = /[?&]s=([^&]*)/.exec(l), k = s ? '@' + (s[1].toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16) || '-') : '', q = /[?&]ui=(\w+)/.exec(l), u = q && q[1]; try { u = u || /[?&]demo/.test(l) && localStorage.getItem('shiji-ui' + k + '~demo') || localStorage.getItem('shiji-ui' + k) || localStorage.getItem('shiji-shop-ui' + k); } catch (e) {} document.documentElement.setAttribute('data-ui', u || 'slip'); if (s) { document.title = '後台'; document.querySelector('link[rel=icon]').href = 'data:,'; document.querySelectorAll('link[rel=manifest], link[rel=apple-touch-icon]').forEach(function (x) { x.remove(); }); } })();</script>
+<link rel="stylesheet" href="admin.css?v=16">
+<link rel="stylesheet" href="ui-board.css?v=16">
+<link rel="stylesheet" href="ui-meter.css?v=16">
 </head>
 <body>
 <div id="app"><p class="boot">開啟中…</p></div>
 <noscript>這個後台需要開啟 JavaScript 才能使用。</noscript>
-<script type="module" src="admin.js?v=15"></script>
+<script type="module" src="admin.js?v=16"></script>
 </body>
 </html>

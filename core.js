@@ -1,9 +1,9 @@
 // core.js：後台各頁共用的工具、資料狀態、動作和小元件。
-import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=15';
-import { SHOP_NAME, SHORT, BRANDS, ISSUES, MODELS, FIREBASE, OWNED, RENT, TENANT, keyOf, pageUrl } from './config.js?v=15';
-import { sees } from './pass.js?v=15';
-import { firstOf, okLogo } from './shop.js?v=15';
-export { html, render, useState, useEffect, useMemo, useRef, SHOP_NAME, SHORT, BRANDS, ISSUES, MODELS, FIREBASE, OWNED, RENT, TENANT, keyOf, pageUrl };
+import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=16';
+import { SHOP_NAME, SHORT, BRANDS, ISSUES, MODELS, FIREBASE, OWNED, RENT, TENANT, keyOf, pageUrl, shopKey } from './config.js?v=16';
+import { sees } from './pass.js?v=16';
+import { firstOf, okLogo } from './shop.js?v=16';
+export { html, render, useState, useEffect, useMemo, useRef, SHOP_NAME, SHORT, BRANDS, ISSUES, MODELS, FIREBASE, OWNED, RENT, TENANT, keyOf, pageUrl, shopKey };
 
 export const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO;
 export const READY = DEMO || !!FIREBASE.projectId;

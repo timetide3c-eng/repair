@@ -11,10 +11,10 @@ const OWN = {
 };
 // 租給同行的店，資料放在另一個 Firebase 專案，不會跟拾機的混在一起，也不會用掉拾機的免費額度
 export const RENT = {
-  apiKey: '',
-  authDomain: '',
-  projectId: '',
-  appId: '',
+  apiKey: 'AIzaSyBWT0E3M6cPXq3owCkH5K_gBzsjiDTgsis',
+  authDomain: 'shiji-rent.firebaseapp.com',
+  projectId: 'shiji-rent',
+  appId: '1:3943390824:web:fd405b91a2ef2705cc25dd',
   recaptcha: '',
 };
 
@@ -23,7 +23,10 @@ const s = new URLSearchParams(location.search).get('s');
 export const TENANT = s == null ? '' : s.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16) || '-';
 export const { recaptcha: RECAPTCHA_KEY, ...FIREBASE } = TENANT ? RENT : OWN;
 export const BASE = TENANT ? ['shops', TENANT] : []; // 這家店的資料放在資料庫的哪一層
-export const keyOf = (k) => (TENANT ? `${k}@${TENANT}` : k); // 存在瀏覽器裡的東西，每家店分開
+// 存在瀏覽器裡的東西：每家店分開，示範版也另外放，在示範版玩過不會動到真的
+const demo = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO;
+export const shopKey = (k) => (TENANT ? `${k}@${TENANT}` : k);
+export const keyOf = (k) => shopKey(k) + (demo ? '~demo' : '');
 // 站內的連結，要一直帶著是哪一家店
 export const pageUrl = (file = '', q = '') => { const all = [TENANT && `s=${TENANT}`, q].filter(Boolean).join('&'); return (file || './') + (all && `?${all}`); };
 

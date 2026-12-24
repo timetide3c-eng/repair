@@ -1,7 +1,7 @@
 // purchases.js：拍照進貨、進貨單、廠商
-import { Auto, BackBar, Chips, Head, Missing, Modal, Pane, PayBy, Row, S, Slip, ask, backend, can, canStock, cx, dayAt, digits, findVendor, finder, go, gone, guessCat, html, inc, logged, matchPart, money, myName, norm, notLater, now, nowT, partMove, payName, push, put, replace, save, showDate, showPhone, tagOf, toNum, up, useEffect, useMemo, useRef, useState, vendorName, vendorOps, ymd } from './core.js?v=15';
-import { counted } from './money.js?v=15';
-import { Lens, shrink } from './camera.js?v=15';
+import { Auto, BackBar, Chips, Head, Missing, Modal, Pane, PayBy, Row, S, Slip, ask, backend, can, canStock, cx, dayAt, digits, findVendor, finder, go, gone, guessCat, html, inc, logged, matchPart, money, myName, norm, notLater, now, nowT, partMove, payName, push, put, replace, save, showDate, showPhone, tagOf, toNum, up, useEffect, useMemo, useRef, useState, vendorName, vendorOps, ymd } from './core.js?v=16';
+import { counted } from './money.js?v=16';
+import { Lens, shrink } from './camera.js?v=16';
 
 // 進貨單 → 一次完成：廠商建檔、料件建檔或加庫存、更新進價、寫進出紀錄、存照片
 export function purchaseOps(f) {
