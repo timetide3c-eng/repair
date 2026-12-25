@@ -1,7 +1,7 @@
 // cards.js：客人登入後看得到的那一張紀錄，還有他的帳號。
-import { OPEN, S, STATUS, TENANT, backend, device, dueOf, keyOf, multi, myName, now, nowT, okPhone, put, siteUrl, storeName, up, warrantyEnd } from './core.js?v=16';
-import { saleName } from './sales.js?v=16';
-import { phoneName } from './phones.js?v=16';
+import { OPEN, S, STATUS, TENANT, backend, device, dueOf, keyOf, multi, myName, now, nowT, okPhone, put, set, siteUrl, storeName, up, warrantyEnd } from './core.js?v=17';
+import { saleName } from './sales.js?v=17';
+import { phoneName } from './phones.js?v=17';
 
 // 客人不能直接讀維修單。後台把他自己的部分整理成一份放進 cards/{電話}，成本和店內備註都不會放進去。
 // 帳號就是電話。第一次用查詢碼設密碼（keys/{電話}），設好查詢碼就作廢；密碼只有客人自己知道，店家只能重設。
@@ -31,9 +31,11 @@ export function codeOf(c) {
   if (had || stuck.has(c.phone)) return had;
   const code = newCode();
   fresh.set(c.phone, code);
-  backend.commit([put('keys', c.phone, { code, hash: '', at: now() }), up('customers', c.id, { code, codeAt: now() })]).then(() => refreshCards(200), (e) => { console.warn('查詢碼', e); stuck.add(c.phone); }).finally(() => fresh.delete(c.phone));
+  backend.commit([put('keys', c.phone, { code, hash: '', at: now() }), up('customers', c.id, { code, codeAt: now() })]).then(() => refreshCards(200), (e) => { console.warn('查詢碼', e); stuck.add(c.phone); fresh.delete(c.phone); set({}); }).finally(() => fresh.delete(c.phone)); // 沒存成的不能用，畫面上的要收掉
   return code;
 }
+// 設過密碼了沒。設過就不會再有查詢碼
+export const isSet = (c) => !!c?.id && okPhone(c.phone) && twinsOf(c.phone).some((x) => x.set);
 // 點了直接到「設密碼」，電話和查詢碼都填好；設過密碼的就到登入，電話填好。放在 # 後面，不會送到任何伺服器
 export const linkOf = (c) => { if (!c?.id || !okPhone(c.phone)) return ''; const code = codeOf(c); return `${siteUrl('my.html')}#${c.phone}${code && `-${code}`}`; };
 export const resetOps = (c) => { const code = newCode(); stuck.delete(c.phone); return [put('keys', c.phone, { code, hash: '', at: now(), by: myName() }), { op: 'delete', path: ['knocks', c.phone] }, ...twinsOf(c.phone).map((x) => up('customers', x.id, { code: x.id === c.id ? code : '', codeAt: now(), set: false }))]; };

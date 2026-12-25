@@ -1,12 +1,12 @@
 // tickets.js：維修單清單、開單、內頁
-import { ALL, Auto, BRANDS, BackBar, Chips, FLOW, Head, ISSUES, MODELS, Missing, Modal, ModelInput, NumberDialog, OPEN, PAY_NAMES, Pane, PayBy, Row, S, STATUS, Slip, WARRANTY, Who, ask, backend, can, canStock, cleanPhone, copy, customerOf, customerOps, cx, daysAgo, daysLeft, device, digits, dueOf, elsewhere, extraOf, findByPhone, finder, go, gone, gotOf, html, imeiLooksWrong, inStore, inc, isCash, keyOf, lessPart, logged, money, moveOp, multi, myName, nextNo, norm, now, nowT, okPhone, partMove, partsCost, partsOf, payName, paysOf, push, put, replace, returnPartOps, sameStore, save, searchTickets, shopAt, showDate, showPhone, showTime, storeName, tagOf, tail, takePartOps, toNum, toast, up, useEffect, useMemo, useRef, useState, waited, warrantyEnd, warrantyText, ymd } from './core.js?v=16';
-import { allMoney, cashOp, counted } from './money.js?v=16';
-import { ScanButton, tagsIn } from './camera.js?v=16';
-import { TicketPrints } from './paper.js?v=16';
-import { CheckFirst, CheckSec, checkFirst } from './check.js?v=16';
-import { NgDialog } from './ng.js?v=16';
-import { checkSet, codeOf, linkOf } from './cards.js?v=16';
-import { SendTicket, mayMove } from './stores.js?v=16';
+import { ALL, Auto, BRANDS, BackBar, Chips, FLOW, Head, ISSUES, MODELS, Missing, Modal, ModelInput, NumberDialog, OPEN, PAY_NAMES, Pane, PayBy, Row, S, STATUS, Slip, WARRANTY, Who, ask, backend, can, canStock, cleanPhone, copy, customerOf, customerOps, cx, daysAgo, daysLeft, device, digits, dueOf, elsewhere, extraOf, findByPhone, finder, go, gone, gotOf, html, imeiLooksWrong, inStore, inc, isCash, keyOf, lessPart, logged, money, moveOp, multi, myName, nextNo, norm, now, nowT, okPhone, partMove, partsCost, partsOf, payName, paysOf, push, put, replace, returnPartOps, sameStore, save, searchTickets, shopAt, showDate, showPhone, showTime, storeName, tagOf, tail, takePartOps, toNum, toast, up, useEffect, useMemo, useRef, useState, waited, warrantyEnd, warrantyText, ymd } from './core.js?v=17';
+import { allMoney, cashOp, counted } from './money.js?v=17';
+import { ScanButton, tagsIn } from './camera.js?v=17';
+import { TicketPrints } from './paper.js?v=17';
+import { CheckFirst, CheckSec, checkFirst } from './check.js?v=17';
+import { NgDialog } from './ng.js?v=17';
+import { checkSet, codeOf, isSet, linkOf } from './cards.js?v=17';
+import { SendTicket, mayMove } from './stores.js?v=17';
 
 // ═════════ 維修單 ═════════
 
@@ -229,7 +229,7 @@ export function Ticket({ t }) {
   return html`<${BackBar} to="維修單">${t.no}</${BackBar}>
     <div class="sheet">
       <div class="top" data-tint=${st.tint}><div class="top-row"><span class=${cx('big', !c.phone && 'zh')}>${tail(c.phone) || '沒留電話'}</span>
-        <div class="who"><h2>${device(t)}</h2><p>${c.name || '沒留姓名'}</p>${c.phone && html`<p><a class="n" href=${'tel:' + c.phone}>${showPhone(c.phone)}</a></p>`}</div></div>
+        <div class="who"><h2>${device(t)}</h2><p>${c.name || '沒留姓名'}</p>${c.phone && html`<p><a class="n" href=${'tel:' + c.phone}>${showPhone(c.phone)}</a></p>`}${codeOf(c) ? html`<p>查詢碼 <b class="n">${codeOf(c)}</b></p>` : isSet(c) && html`<p>查紀錄的密碼設好了</p>`}</div></div>
         ${!open && t.status === 'closed' && html`<p class="life">${warrantyText(t) || '這張沒有保固'}</p>`}${t.redo && html`<p class="life">保固回修，原單 <a href=${'#/t/' + t.redo.id}>${t.redo.no}</a>${open && until ? `，${warrantyText(t)}` : ''}</p>`}</div>
       <div class="flow" role="group" aria-label="維修進度">${FLOW.map((k) => html`<button key=${k} aria-pressed=${t.status === k ? 'true' : 'false'} onClick=${() => move(k)}>${STATUS[k].name}</button>`)}</div>
       ${open && html`<div class="paybar"><button class=${cx('btn full', ['check', 'wait'].includes(t.status) && 'line')} onClick=${() => move('closed')}>收款結案${t.price != null && due > 0 ? ` ${money(due)}` : ''}</button></div>`}
