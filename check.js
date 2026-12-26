@@ -1,6 +1,6 @@
 // check.js：收件檢查、收件照片、客人簽名。
-import { Chips, Modal, OPEN, S, ask, backend, can, customerOf, cx, daysAgo, device, html, logged, money, myName, now, nowT, push, put, save, showDate, showTime, toast, up, useEffect, useMemo, useRef, useState } from './core.js?v=20';
-import { Lens, shrink } from './camera.js?v=20';
+import { Chips, Modal, OPEN, S, ask, backend, can, customerOf, cx, daysAgo, device, html, logged, money, myName, now, nowT, push, put, save, showDate, showTime, toast, up, useEffect, useMemo, useRef, useState } from './core.js?v=21';
+import { Lens, shrink } from './camera.js?v=21';
 
 // 維修單上只放重點。簽名（signs）和照片（shots）另外放，點開才讀，不然每台裝置都要把全部照片下載一次。
 

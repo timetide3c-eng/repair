@@ -1,10 +1,10 @@
 // stock.js：料件庫存
-import { Auto, BackBar, Chips, Head, Missing, Modal, NumberDialog, PART_CATS, Pane, Row, S, Slip, ask, backend, can, canStock, copy, cx, digits, elsewhere, finder, go, gone, guessCat, html, inc, money, norm, now, partMove, put, replace, save, showTime, storeName, tagOf, toNum, toast, up, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=20';
-import { PayChips, SnapButton, purchaseOps } from './purchases.js?v=20';
-import { MoveText, NgDialog } from './ng.js?v=20';
-import { SendPart, mayMove } from './stores.js?v=20';
-import { LabelButton, partTag } from './label.js?v=20';
-import { FindScan } from './tickets.js?v=20';
+import { Auto, BackBar, Chips, Head, Missing, Modal, NumberDialog, PART_CATS, Pane, Row, S, Slip, ask, backend, can, canStock, copy, cx, digits, elsewhere, finder, go, gone, guessCat, html, inc, money, norm, now, partMove, put, replace, save, showTime, storeName, tagOf, toNum, toast, up, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=21';
+import { PayChips, SnapButton, purchaseOps } from './purchases.js?v=21';
+import { MoveText, NgDialog } from './ng.js?v=21';
+import { SendPart, mayMove } from './stores.js?v=21';
+import { LabelButton, partTag } from './label.js?v=21';
+import { FindScan } from './tickets.js?v=21';
 
 // ═════════ 料件庫存 ═════════
 

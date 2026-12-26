@@ -1,7 +1,7 @@
 // cards.js：客人登入後看得到的那一張紀錄，還有他的帳號。
-import { OPEN, S, STATUS, TENANT, backend, device, dueOf, keyOf, multi, myName, now, nowT, okPhone, put, set, siteUrl, storeName, up, warrantyEnd } from './core.js?v=20';
-import { saleName } from './sales.js?v=20';
-import { phoneName } from './phones.js?v=20';
+import { OPEN, S, STATUS, TENANT, backend, device, dueOf, keyOf, multi, myName, now, nowT, okPhone, put, set, siteUrl, storeName, up, warrantyEnd, isCare } from './core.js?v=21';
+import { saleName } from './sales.js?v=21';
+import { phoneName } from './phones.js?v=21';
 
 // 客人不能直接讀維修單。後台把他自己的部分整理成一份放進 cards/{電話}，成本和店內備註都不會放進去。
 // 帳號就是電話。第一次用查詢碼設密碼（keys/{電話}），設好查詢碼就作廢；密碼只有客人自己知道，店家只能重設。
@@ -10,7 +10,7 @@ export function cardOf(c, rowsOf) {
   const rows = [], at = (x) => (multi() ? { shop: storeName(x.store) } : {}); // 有分店的時候，寫是哪一家
   for (const t of rowsOf.tickets) {
     const open = OPEN.includes(t.status);
-    rows.push({ k: 'fix', at: t.createdAt || 0, no: t.no || '', title: device(t), text: (t.issues || []).join('、') || t.desc || '', st: STATUS[t.status]?.name || '', open, amount: t.price ?? null, due: open && t.price ? dueOf(t) : t.owe || null, until: warrantyEnd(t) || null, ...at(t) });
+    rows.push({ k: 'fix', at: t.createdAt || 0, no: t.no || '', title: device(t), text: [(t.issues || []).join('、') || t.desc || '', isCare(t) && !t.price && '保固維修，不收費'].filter(Boolean).join('，'), st: STATUS[t.status]?.name || '', open, amount: isCare(t) && !t.price ? null : t.price ?? null, due: open && t.price ? dueOf(t) : t.owe || null, until: warrantyEnd(t) || null, ...at(t) });
   }
   for (const x of rowsOf.sales) if (!x.voided) rows.push({ k: 'buy', at: x.createdAt || 0, title: saleName(x), text: '', st: '', open: false, amount: x.total, until: null, ...at(x) });
   for (const h of rowsOf.phones) if (h.status === 'sold') rows.push({ k: 'phone', at: h.soldAt || 0, title: phoneName(h), text: [h.color, h.kind].filter(Boolean).join('，'), st: '', open: false, amount: h.soldPrice ?? null, until: warrantyEnd(h) || null, ...at(h) });

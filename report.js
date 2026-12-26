@@ -1,9 +1,9 @@
 // report.js：財務報表（日報、週報、月報）。有「看財務報表」權限的人才看得到，數字都從 money.js 來。
-import { ALL, Head, S, csv, cx, html, midnight, money, multi, myStores, nowT, payName, setStore, short, showDate, tw, useMemo, useState, wall, ymd } from './core.js?v=20';
-import { GROUPS, allMoney, bizDay, closeOf, counts, drawerNow, gapText, moneyOf, splitText, tally } from './money.js?v=20';
-import { CloseList, DrawerBox, DrawerDialogs, MoneyRow, crew } from './drawer.js?v=20';
-import { exportAll } from './restore.js?v=20';
-import { backupDue } from './settings.js?v=20';
+import { ALL, Head, S, csv, cx, html, midnight, money, multi, myStores, nowT, payName, setStore, short, showDate, tw, useMemo, useState, wall, ymd, can, isCare, partsCost } from './core.js?v=21';
+import { GROUPS, allMoney, bizDay, closeOf, counts, drawerNow, gapText, moneyOf, splitText, tally } from './money.js?v=21';
+import { CloseList, DrawerBox, DrawerDialogs, MoneyRow, crew } from './drawer.js?v=21';
+import { exportAll } from './restore.js?v=21';
+import { backupDue } from './settings.js?v=21';
 
 export function periodOf(kind, day) {
   const d = wall(day), y = d.getUTCFullYear(), m = d.getUTCMonth(), n = d.getUTCDate(), w = (d.getUTCDay() + 6) % 7;
@@ -28,6 +28,7 @@ export function Report() {
   const owed = S.purchases.filter((x) => !x.voided && !x.paidAt && x.at < p.to), list = r.rows.filter((e) => !e.quiet), side = all.filter((e) => e.only && e.t >= p.from && e.t < p.to);
   const seen = counts(), used = seen.length > 0 && seen[seen.length - 1].at < p.to; // 開始用錢櫃之後，才分得出現金和轉帳
   const closes = seen.filter((c) => c.kind === 'close' && midnight(c.date) >= p.from && midnight(c.date) < p.to), done = kind === 'day' && !every && (today ? closeOf(bizDay()) : closes[0]);
+  const care = kind === 'day' ? [] : S.tickets.filter((t) => isCare(t) && t.createdAt >= p.from && t.createdAt < p.to), worn = S.returns.filter((x) => x.worn && x.createdAt >= p.from && x.createdAt < p.to).reduce((a, x) => a + x.qty, 0), carePaid = care.reduce((a, t) => a + partsCost(t), 0); // 出保固
   const move = (n) => { setDay(shift(kind, day, n)); setMax(40); };
   const Line = ({ name, v, strong, n }) => (v || strong ? html`<div class=${cx('sumline', strong && 'strong')}><span>${name}${n ? html` <small class="n">${n}</small>` : ''}</span><b class="n">${money(v)}</b></div>` : null);
   const lines = (side) => GROUPS[side].map(([g, name, unit]) => html`<${Line} key=${g} name=${name} n=${r.n[g] ? `${r.n[g]} ${unit}` : ''} v=${r.v[g]} />`);
@@ -51,7 +52,8 @@ export function Report() {
         <div class="sec"><h3>收入</h3>${lines('in')}<${Line} strong name="收入合計" v=${r.in} />${split(r.by)}</div>
         <div class="sec"><h3>支出</h3>${lines('out')}<${Line} strong name="支出合計" v=${r.out} />${split({ cash: r.out - r.bankOut, bank: r.bankOut })}
           ${kind === 'day' && html`<${Line} strong name=${`${today ? '今天' : '當天'}結餘`} v=${r.left} />`}
-          <p class="fine" style="padding-top:8px">進貨付款那天就算支出，賣掉只加收入，不會再扣一次。${owed.length ? `還有 ${owed.length} 張進貨單沒付，共 ${money(owed.reduce((a, x) => a + x.total, 0))}，付款那天才算。` : ''}</p></div></div>
+          <p class="fine" style="padding-top:8px">進貨付款那天就算支出，賣掉只加收入，不會再扣一次。${owed.length ? `還有 ${owed.length} 張進貨單沒付，共 ${money(owed.reduce((a, x) => a + x.total, 0))}，付款那天才算。` : ''}</p>
+          ${care.length > 0 && html`<p class="fine">出保固 ${care.length} 件${can('cost') && carePaid ? `，換掉 ${money(carePaid)} 的料（進貨時已經算過，不會再扣）` : ''}${worn ? `，壞的 ${worn} 個記到 NG 待退` : ''}。</p>`}</div></div>
       ${kind !== 'day' && html`<div class="sheet"><div class="sec"><h3>每天收入</h3><${Bars} from=${p.from} to=${p.to} onPick=${(d) => { setKind('day'); setDay(d); scrollTo(0, 0); }} /></div></div>`}
       ${closes.length > 0 && html`<div class="sheet"><${CloseList} rows=${closes} setDlg=${setDlg} /></div>`}
       <div class="sheet"><div class="sec"><h3>明細${list.length > 0 && html`<button class="btn small line" onClick=${exportIt}>匯出</button>`}</h3>

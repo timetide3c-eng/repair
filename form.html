@@ -94,8 +94,8 @@ footer a { color: #fff; } .own { font-size: 13px; line-height: 1.7; }
 fieldset > small { clear: both; display: block; padding-top: 8px; font-size: 15px; color: var(--red); font-weight: 600; }
 .strip { margin: 0 -12px; padding: 8px 14px; background: var(--amber); font-size: 14px; font-weight: 600; text-align: center; }
 </style>
-<link rel="stylesheet" href="look-board.css?v=20">
-<link rel="stylesheet" href="look-meter.css?v=20">
+<link rel="stylesheet" href="look-board.css?v=21">
+<link rel="stylesheet" href="look-meter.css?v=21">
 </head>
 <body>
 <p class="strip idle" id="idle" role="alert" hidden>還在填嗎？點一下畫面，不然 15 秒後會清空</p>
@@ -113,7 +113,8 @@ fieldset > small { clear: both; display: block; padding-top: 8px; font-size: 15p
     </div>
     <form class="paper" id="form" novalidate>
       <label class="row"><span>姓名</span><span><input name="name" maxlength="30" autocomplete="name" placeholder="怎麼稱呼你"><small class="bad" data-err="name" hidden></small></span></label>
-      <label class="row"><span>電話</span><span><input class="num" name="phone" type="tel" inputmode="numeric" maxlength="16" autocomplete="tel-national" placeholder="0912-345-678"><small class="bad" data-err="phone" hidden></small><small>請填自己的號碼。送修時接不到的話，把家人的號碼寫在說明</small></span></label>
+      <label class="row"><span>電話</span><span><input class="num" name="phone" type="tel" inputmode="numeric" maxlength="16" autocomplete="tel-national" placeholder="0912-345-678"><small class="bad" data-err="phone" hidden></small><small>請填自己的號碼，維修紀錄會留在這支號碼下</small></span></label>
+      <label class="row"><span>聯絡電話</span><span><input class="num" name="contact" type="tel" inputmode="numeric" maxlength="16" autocomplete="off" placeholder="選填"><small class="bad" data-err="contact" hidden></small><small>手機放在店裡時打得通的號碼，家人、朋友的都可以。修好會打這支</small></span></label>
       <label class="row"><span>LINE ID</span><span><input name="line" maxlength="40" autocomplete="off" autocapitalize="off" placeholder="選填"></span></label>
       <fieldset id="where" hidden><legend>送到哪一家店</legend><div class="chips" id="stores"></div><small class="bad" data-err="store" hidden></small></fieldset>
       <fieldset><legend>手機品牌</legend><div class="chips" id="brands"></div><small class="bad" data-err="brand" hidden></small></fieldset>
@@ -122,10 +123,10 @@ fieldset > small { clear: both; display: block; padding-top: 8px; font-size: 15p
       <label class="row"><span>IMEI</span><span><input class="num" name="imei" inputmode="numeric" maxlength="24" autocomplete="off" placeholder="選填，15 碼"><small class="bad" data-err="imei" hidden></small><small>在要修的手機撥 *#06# 就會出現，查不到可以空著</small></span></label>
       <label class="row"><span>螢幕密碼</span><span><input name="passcode" maxlength="30" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="選填，修好要測試"><small>只有本店看得到，取件後會清掉。圖形鎖請直接跟店員說</small></span></label>
       <fieldset><legend>哪裡壞了 <span>可以選好幾個</span></legend><div class="chips" id="issues"></div></fieldset>
-      <label class="row"><span>說明</span><span><textarea name="desc" maxlength="500" placeholder="例：昨天摔到，右上角點了沒反應"></textarea><small class="bad" data-err="issues" hidden></small></span></label>
+      <label class="row"><span>說明</span><span><textarea name="desc" maxlength="480" placeholder="例：昨天摔到，右上角點了沒反應"></textarea><small class="bad" data-err="issues" hidden></small></span></label>
       <div class="tips"><p>還能開機的話，送修前先備份。</p><p>你填的資料只有本店看得到，用來聯絡維修進度和保固。</p>
         <details><summary>個人資料怎麼用</summary>
-          <p>收資料的是<span data-shop="name">拾機手機現場快速維修</span>。收的就是這張單上的：姓名、電話、LINE、手機型號、IMEI、螢幕密碼和故障狀況。</p>
+          <p>收資料的是<span data-shop="name">拾機手機現場快速維修</span>。收的就是這張單上的：姓名、電話、聯絡電話、LINE、手機型號、IMEI、螢幕密碼和故障狀況。</p>
           <p>用來修手機、通知取件、處理保固、讓你查自己的紀錄。只在台灣用，資料放在 Google 的雲端資料庫。<span class="rented">系統和備份由拾機手機現場快速維修代管。</span></p>
           <p>螢幕密碼取件後就清掉。其他的留到你說要刪為止。</p>
           <p>想看、想要一份、想改、想停用或刪除，跟店員說就可以。</p>
@@ -140,15 +141,15 @@ fieldset > small { clear: both; display: block; padding-top: 8px; font-size: 15p
   <footer class="own">系統由拾機提供 © 2026 拾機手機現場快速維修，未經同意不得複製、轉售</footer>
 </div>
 <script type="module">
-import { BASE, BRANDS, FIREBASE, ISSUES, MODELS, keyOf, pageUrl } from './config.js?v=20';
-import { dressed } from './shop.js?v=20';
+import { BASE, BRANDS, FIREBASE, ISSUES, MODELS, keyOf, pageUrl } from './config.js?v=21';
+import { dressed } from './shop.js?v=21';
 
 const ask = new URLSearchParams(location.search), DEMO = ask.has('demo') || !!window.SHIJI_DEMO;
 const COUNTER = ask.has('counter'); // 店裡的平板給客人填：不連到別頁、不記住上一位打過的字，填完自動清空
 const $ = (id) => document.getElementById(id);
 const form = $('form');
 const numbers = (v) => (v.normalize ? v.normalize('NFKC') : v).replace(/\D/g, '');
-const phoneOf = () => { const d = numbers(form.phone.value); return d.length >= 11 ? d.replace(/^(00)?8860?/, '0') : d; };
+const tidy = (v) => { const d = numbers(v); return d.length >= 11 ? d.replace(/^(00)?8860?/, '0') : d; }, phoneOf = () => tidy(form.phone.value), PHONE = /^(09\d{8}|0[1-8]\d{7,8})$/;
 const randomId = () => { const a = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'; return [...crypto.getRandomValues(new Uint8Array(20))].map((n) => a[n % a.length]).join(''); };
 let id = randomId(), unsure = false, places = [], at = null; // places：有分店的時候可以選的店。at：這張單就是給這一家的
 
@@ -183,7 +184,7 @@ function closed() { $('fail').textContent = '這家店暫時不能在線上填�
 const say = (name, text) => { const el = form.querySelector(`[data-err="${name}"]`); el.textContent = text; el.hidden = false; };
 
 async function send(data) {
-  if (DEMO) { (await import('./demo.js?v=20')).demoIntake({ id, ...data }); return; }
+  if (DEMO) { (await import('./demo.js?v=21')).demoIntake({ id, ...data }); return; }
   const root = ['projects', FIREBASE.projectId, 'databases/(default)/documents'].join('/');
   const fields = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, { stringValue: v }]));
   const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 20000);
@@ -210,7 +211,10 @@ form.addEventListener('submit', async (e) => {
   };
   let first = null;
   if (!data.name) { say('name', '寫一下怎麼稱呼你'); first = first || form.name; }
-  if (!/^(09\d{8}|0[1-8]\d{7,8})$/.test(data.phone)) { say('phone', data.phone ? '號碼好像不對，手機是 09 開頭共 10 碼' : '要有電話才聯絡得到你'); first = first || form.phone; }
+  let contact = tidy(form.contact.value);
+  if (!PHONE.test(data.phone)) { say('phone', data.phone ? '號碼好像不對，手機是 09 開頭共 10 碼' : '要有電話才聯絡得到你'); first = first || form.phone; }
+  if (contact && !PHONE.test(contact)) { say('contact', '號碼好像不對，手機是 09 開頭共 10 碼'); first = first || form.contact; }
+  if (contact === data.phone) contact = '';
   // IMEI 最後一碼是檢查碼，打錯一個數字就對不起來
   if (data.imei && (data.imei.length < 14 || data.imei.length > 16 || (data.imei.length === 15 && [...data.imei].reduce((a, n, i) => a + (i % 2 ? (n * 2 > 9 ? n * 2 - 9 : n * 2) : +n), 0) % 10))) { say('imei', '好像打錯了，再對一次；不確定就空著'); first = first || form.imei; }
   if (places.length && !data.store && !at) { say('store', '點一下要送到哪一家店'); first = first || form.querySelector('[name=store]'); }
@@ -218,8 +222,9 @@ form.addEventListener('submit', async (e) => {
   if (!data.brand) { say('brand', '點一下是哪個牌子，不知道就點「其他」'); first = first || form.querySelector('[name=brand]'); }
   if (!data.issues && !data.desc) { say('issues', '點選上面的故障狀況，或在這裡寫幾個字'); first = first || form.desc; }
   if (first) return first.focus();
+  if (contact) data.desc = `聯絡電話 ${contact}\n${data.desc}`; // 資料庫只收固定的幾欄，放在說明的第一行，後台收件時會拆出來
   $('send').disabled = true; $('send').textContent = '送出中…';
-  try { await send(data); finish(data); } catch (err) {
+  try { await send(data); finish(data, contact); } catch (err) {
     console.error(err);
     if (err.shut) return closed();
     $('fail').textContent = navigator.onLine ? '沒有送出去，再按一次試試。還是不行就直接跟店員說。' : '手機沒有網路，連上之後再按一次。';
@@ -228,7 +233,7 @@ form.addEventListener('submit', async (e) => {
   $('send').disabled = false; $('send').textContent = '送出維修單';
 });
 
-function finish(data) {
+function finish(data, contact) {
   form.classList.add('tear');
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   scrollTo(0, 0);
@@ -237,7 +242,7 @@ function finish(data) {
     $('wrap').classList.add('done');
     $('title').textContent = '已送出'; $('lead').textContent = '跟店員報這三碼就可以了';
     const dl = document.createElement('dl');
-    for (const [k, v] of [['姓名', data.name], ['手機', [data.model.toLowerCase().startsWith(data.brand.toLowerCase()) || data.brand === '其他' ? '' : data.brand, data.model].filter(Boolean).join(' ') || data.brand], ['狀況', data.issues || data.desc]]) {
+    for (const [k, v] of [['姓名', data.name], ...(contact ? [['聯絡電話', contact]] : []), ['手機', [data.model.toLowerCase().startsWith(data.brand.toLowerCase()) || data.brand === '其他' ? '' : data.brand, data.model].filter(Boolean).join(' ') || data.brand], ['狀況', data.issues || form.desc.value.trim()]]) {
       const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = k; dd.textContent = v; dl.append(dt, dd);
     }
     const p = document.createElement('p'); p.textContent = '有寫錯的話，直接跟店員說就能改。' + (COUNTER ? '這一頁 30 秒後會自動清空。' : me ? '' : '收件後店員會給你查詢碼，可以在「我的紀錄」看進度、花費和保固。');

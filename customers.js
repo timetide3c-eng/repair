@@ -1,9 +1,9 @@
 // customers.js：客戶與紀錄
-import { Auto, BackBar, Head, Missing, Modal, NO_LOGIN, OPEN, Pane, Row, S, STATUS, Slip, ask, backend, brand, can, cleanPhone, copy, cx, device, dropPhone, findByPhone, finder, go, html, money, norm, okPhone, replace, save, showDate, showPhone, tail, toast, up, useEffect, useMemo, useState, warrantyText } from './core.js?v=20';
-import { signsOf } from './check.js?v=20';
-import { saleName } from './sales.js?v=20';
-import { phoneName } from './phones.js?v=20';
-import { codeOf, joined, linkOf, markSet, resetOps } from './cards.js?v=20';
+import { Auto, BackBar, Head, Missing, Modal, NO_LOGIN, OPEN, Pane, Row, S, STATUS, Slip, ask, backend, brand, can, cleanPhone, copy, cx, device, dropPhone, findByPhone, finder, go, html, money, norm, okPhone, replace, save, showDate, showPhone, tail, toast, up, useEffect, useMemo, useState, warrantyText } from './core.js?v=21';
+import { signsOf } from './check.js?v=21';
+import { saleName } from './sales.js?v=21';
+import { phoneName } from './phones.js?v=21';
+import { codeOf, joined, linkOf, markSet, resetOps } from './cards.js?v=21';
 
 // ═════════ 客戶與維修紀錄 ═════════
 
@@ -45,7 +45,7 @@ const ownOps = (id, patch) => ['tickets', 'sales', 'phones'].flatMap((col) => (S
 const inTurn = (ops, text) => { for (let i = 0; i < ops.length; i += 300) save(ops.slice(i, i + 300), i ? '' : text); };
 
 // 客人要求刪除個資：他的單留著，名字、電話、收件照片和簽名拿掉
-export const forgotten = (col, x) => (col === 'tickets' ? { customerId: '', name: '已刪除的客人', phone: '', passcode: '', ...(x.shots?.length && { shots: [] }), ...(signsOf(x).length && { check: { ...x.check, sign: '', was: [] } }) } : { customerId: '' });
+export const forgotten = (col, x) => (col === 'tickets' ? { customerId: '', name: '已刪除的客人', phone: '', contact: '', passcode: '', ...(x.shots?.length && { shots: [] }), ...(signsOf(x).length && { check: { ...x.check, sign: '', was: [] } }) } : { customerId: '' });
 
 // 同一個人有兩份資料：把這一位的紀錄全部搬到另一位名下
 function Merge({ c, onClose }) {

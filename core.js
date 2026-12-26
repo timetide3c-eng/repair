@@ -1,8 +1,8 @@
 // core.js：後台各頁共用的工具、資料狀態、動作和小元件。
-import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=20';
-import { SHOP_NAME, SHORT, BRANDS, ISSUES, MODELS, FIREBASE, OWNED, RENT, TENANT, keyOf, pageUrl, shopKey } from './config.js?v=20';
-import { sees } from './pass.js?v=20';
-import { firstOf, okLogo } from './shop.js?v=20';
+import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=21';
+import { SHOP_NAME, SHORT, BRANDS, ISSUES, MODELS, FIREBASE, OWNED, RENT, TENANT, keyOf, pageUrl, shopKey } from './config.js?v=21';
+import { sees } from './pass.js?v=21';
+import { firstOf, okLogo } from './shop.js?v=21';
 export { html, render, useState, useEffect, useMemo, useRef, SHOP_NAME, SHORT, BRANDS, ISSUES, MODELS, FIREBASE, OWNED, RENT, TENANT, keyOf, pageUrl, shopKey };
 
 export const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO;
@@ -229,8 +229,11 @@ export const dueOf = (t) => (t.price || 0) - gotOf(t);
 export const isCash = (by) => !by || by === 'cash';
 export const PAY_NAMES = { cash: '現金', bank: '轉帳', card: '刷卡', app: '行動支付' };
 export const payName = (by) => PAY_NAMES[by] || '現金';
-// 保固回修的單照原本那張的到期日（until），不重新算
+// 出保固的單照原本那張的到期日（until），不重新算
 export const warrantyEnd = (t) => t.until || ((t.closedAt || t.soldAt) && t.warrantyDays ? midnight(t.closedAt || t.soldAt) + t.warrantyDays * 864e5 : 0);
+// 出保固的單連著原單（redo）。後來發現是人為的、改成收費，off 會寫原因
+export const isCare = (t) => !!t.redo && !t.redo.off;
+export const isFree = (t) => isCare(t) && !t.price && !gotOf(t);
 export const daysLeft = (end) => Math.round((end - midnight(nowT())) / 864e5);
 export function warrantyText(x) {
   const end = warrantyEnd(x);
@@ -239,8 +242,8 @@ export function warrantyText(x) {
   return left >= 0 ? `保固到 ${showDate(end)}（剩 ${left} 天）` : `保固已在 ${showDate(end)} 到期`;
 }
 
-export function nextNo() {
-  const head = (storeOf(hereStore())?.code || '') + ymd().slice(2).replace(/-/g, ''); // 分店的單號前面多一個字母，兩家店同時開單才不會同號
+export function nextNo(store = hereStore()) {
+  const head = (storeOf(store)?.code || '') + ymd().slice(2).replace(/-/g, ''); // 分店的單號前面多一個字母，兩家店同時開單才不會同號
   const used = (S.whole.tickets || S.tickets).filter((t) => (t.no || '').startsWith(head)).map((t) => +t.no.split('-')[1] || 0);
   return `${head}-${pad(Math.max(0, ...used) + 1)}`;
 }
@@ -336,6 +339,11 @@ export function customerOps(f) {
   return { id, ops: [put('customers', id, { name: f.name || '', phone: f.phone || '', line: f.line || '', note: '', createdAt: now() })] };
 }
 
+// 客人填的單沒有「聯絡電話」這一欄（資料庫只收固定的幾欄），放在說明的第一行，收件時再拆出來
+export const splitContact = (desc) => { const m = /^聯絡電話 (0\d{8,9})(?:\n|$)/.exec(desc || ''); return m ? { contact: m[1], desc: desc.slice(m[0].length) } : { contact: '', desc: desc || '' }; };
+// 手機還在店裡的時候打哪一支。沒有另外留，或手機已經拿回去了，就是空的，打本人的
+export const reach = (t) => (OPEN.includes(t.status) && t.contact && t.contact !== customerOf(t).phone ? t.contact : '');
+
 export function searchTickets(kw, from = S.tickets) {
   const k = norm(kw), num = /^\d+$/.test(k), hit = finder(kw);
   const out = [];
@@ -343,9 +351,10 @@ export function searchTickets(kw, from = S.tickets) {
     const c = customerOf(t), ph = c.phone || '';
     let s = 0;
     if (num && ph.endsWith(k)) s = 100;
+    else if (num && k.length >= 3 && (t.contact || '').endsWith(k)) s = 70;
     else if (num && ph.includes(k)) s = 60;
     if (!s && (norm(t.no).includes(k) || norm(t.imei).includes(k))) s = 50;
-    if (!s && hit?.(c.name, ph, t.no, t.brand, t.model, (t.issues || []).join(), t.desc, t.note)) s = 40;
+    if (!s && hit?.(c.name, ph, t.no, t.brand, t.model, (t.issues || []).join(), t.desc, t.note, isCare(t) && '出保固')) s = 40;
     if (s) out.push([s + (OPEN.includes(t.status) ? 5 : 0), t]);
   }
   return out.sort((a, b) => b[0] - a[0] || b[1].createdAt - a[1].createdAt).map((x) => x[1]);

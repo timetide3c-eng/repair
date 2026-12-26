@@ -1,9 +1,9 @@
 // paper.js：列印。收據（感熱紙或一般紙）、讓渡書、櫃檯立牌。標籤在 label.js
-import { Logo, Modal, OPEN, Row, S, backend, customerOf, device, dueOf, gotOf, html, money, pad, payName, paysOf, set, shopAt, shopKey, showDate, showPhone, tail, toast, useEffect, useState, useStore, wall, warrantyEnd } from './core.js?v=20';
-import { LabelButton, LabelSettings, SLIPS, Sizes, slipTag, ticketTag, useLabel } from './label.js?v=20';
-import { Ink, agreeText, checkRows } from './check.js?v=20';
-import { batteryText, phoneName } from './phones.js?v=20';
-import { checkSet, codeOf, linkOf } from './cards.js?v=20';
+import { Logo, Modal, OPEN, Row, S, backend, customerOf, device, dueOf, gotOf, html, money, pad, payName, paysOf, set, shopAt, shopKey, showDate, showPhone, tail, toast, useEffect, useState, useStore, wall, warrantyEnd, isCare, isFree } from './core.js?v=21';
+import { LabelButton, LabelSettings, SLIPS, Sizes, slipTag, ticketTag, useLabel } from './label.js?v=21';
+import { Ink, agreeText, checkRows } from './check.js?v=21';
+import { batteryText, phoneName } from './phones.js?v=21';
+import { checkSet, codeOf, linkOf } from './cards.js?v=21';
 
 // 用的是瀏覽器自己的列印，電腦裝得起來的印表機都能用。用什麼紙每台裝置自己記，因為每台接的印表機不一樣。
 
@@ -55,10 +55,10 @@ export function PrintRoom() {
 
 export function useQr(text) {
   const [svg, setSvg] = useState(null);
-  useEffect(() => { let on = true; import('./lib-qr.js?v=20').then((m) => on && setSvg(m.qrSvg(text))); return () => { on = false; }; }, [text]);
+  useEffect(() => { let on = true; import('./lib-qr.js?v=21').then((m) => on && setSvg(m.qrSvg(text))); return () => { on = false; }; }, [text]);
   return svg && html`<svg viewBox=${`0 0 ${svg.size} ${svg.size}`} role="img" aria-label="客人填單 QR 碼" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff" /><path d=${svg.path} fill="#000" /></svg>`;
 }
-const qrOf = async (text) => { const { qrSvg } = await import('./lib-qr.js?v=20'), q = qrSvg(text); return html`<svg class="qrcode" viewBox=${`3 3 ${q.size - 6} ${q.size - 6}`} shape-rendering="crispEdges" aria-hidden="true"><path d=${q.path} /></svg>`; };
+const qrOf = async (text) => { const { qrSvg } = await import('./lib-qr.js?v=21'), q = qrSvg(text); return html`<svg class="qrcode" viewBox=${`3 3 ${q.size - 6} ${q.size - 6}`} shape-rendering="crispEdges" aria-hidden="true"><path d=${q.path} /></svg>`; };
 
 // ═════════ 收據 ═════════
 
@@ -97,8 +97,8 @@ async function intakeSlip(size, t) {
   const c = customerOf(t), k = t.check, sheet = k?.sign ? await backend.signature(k.sign).catch(() => null) : null;
   return slipOut(size, {
     of: t, title: '維修單', no: t.no, name: c.name, code: await lookup(c),
-    blocks: [[['收件', `${full(t.createdAt)} ${hour(t.createdAt)}`], ...gear(t), ['故障', (t.issues || []).join('、')], ['說明', t.desc], t.redo && ['回修', `原單 ${t.redo.no}`]], k ? checkRows(k) : [],
-      [['報價', t.price == null ? '檢測後再通知' : money(t.price)], t.deposit > 0 && ['已收訂金', `${money(gotOf(t))}（${payName(t.depositBy)}）`], t.price != null && gotOf(t) > 0 && ['尾款', money(dueOf(t)), true]]],
+    blocks: [[['收件', `${full(t.createdAt)} ${hour(t.createdAt)}`], ...gear(t), t.contact && ['聯絡電話', showPhone(t.contact)], ['故障', (t.issues || []).join('、')], ['說明', t.desc], isCare(t) && ['出保固', `原單 ${t.redo.no}`]], k ? checkRows(k) : [],
+      [['報價', isFree(t) ? '保固內，不收費' : t.price == null ? '檢測後再通知' : money(t.price)], t.deposit > 0 && ['已收訂金', `${money(gotOf(t))}（${payName(t.depositBy)}）`], t.price != null && gotOf(t) > 0 && ['尾款', money(dueOf(t)), true]]],
     words: sheet?.words || agreeText(), sign: sheet || null, foot: ['取件時報手機末三碼，或帶這一張。'],
   });
 }
@@ -108,7 +108,7 @@ async function doneSlip(size, t) {
   return slipOut(size, {
     of: t, title: back ? '退件單' : '維修收據', no: t.no, code: await lookup(customerOf(t)),
     blocks: [[['取件', `${full(t.closedAt)} ${hour(t.closedAt)}`], ...gear(t), [back ? '沒有維修' : '維修', (t.issues || []).filter((x) => x !== '其他').join('、') || t.desc]],
-      [t.deposit > 0 && ['訂金', `${showDate(t.depositAt || t.createdAt)} ${payName(t.depositBy)} ${money(t.deposit)}`], ...paysOf(t).map((p) => [p.amount < 0 ? '退款' : p.kind === 'deposit' ? '加收訂金' : '收款', `${showDate(p.t)} ${payName(p.by)} ${money(p.amount)}`]), !!tailPaid && [tailPaid < 0 ? '退款' : '取件收', `${payName(t.payBy)} ${money(tailPaid)}`], ['總共', money(got), true], t.owe > 0 && ['還欠', money(t.owe)]],
+      [t.deposit > 0 && ['訂金', `${showDate(t.depositAt || t.createdAt)} ${payName(t.depositBy)} ${money(t.deposit)}`], ...paysOf(t).map((p) => [p.amount < 0 ? '退款' : p.kind === 'deposit' ? '加收訂金' : '收款', `${showDate(p.t)} ${payName(p.by)} ${money(p.amount)}`]), !!tailPaid && [tailPaid < 0 ? '退款' : '取件收', `${payName(t.payBy)} ${money(tailPaid)}`], ['總共', isFree(t) && !back ? '保固內，不收費' : money(got), true], t.owe > 0 && ['還欠', money(t.owe)]],
       back ? [] : [['保固', end ? `到 ${full(end)}` : '沒有保固'], ['說明', end ? S.shop.terms : '']]],
     foot: [end && !back && '保固期間回來，報手機末三碼就可以。', NOTE],
   });
