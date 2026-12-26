@@ -1,8 +1,8 @@
 // core.js：後台各頁共用的工具、資料狀態、動作和小元件。
-import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=18';
-import { SHOP_NAME, SHORT, BRANDS, ISSUES, MODELS, FIREBASE, OWNED, RENT, TENANT, keyOf, pageUrl, shopKey } from './config.js?v=18';
-import { sees } from './pass.js?v=18';
-import { firstOf, okLogo } from './shop.js?v=18';
+import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=19';
+import { SHOP_NAME, SHORT, BRANDS, ISSUES, MODELS, FIREBASE, OWNED, RENT, TENANT, keyOf, pageUrl, shopKey } from './config.js?v=19';
+import { sees } from './pass.js?v=19';
+import { firstOf, okLogo } from './shop.js?v=19';
 export { html, render, useState, useEffect, useMemo, useRef, SHOP_NAME, SHORT, BRANDS, ISSUES, MODELS, FIREBASE, OWNED, RENT, TENANT, keyOf, pageUrl, shopKey };
 
 export const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO;
@@ -10,6 +10,8 @@ export const READY = DEMO || !!FIREBASE.projectId;
 export const HOME_URL = new URL('./', location.href.split(/[?#]/)[0]).href;
 // 給客人的完整網址。租用的店會帶著是哪一家
 export const siteUrl = (file = '', q = '') => HOME_URL + pageUrl(file, q).replace(/^\.\//, '');
+// 印在標籤上的方塊碼：開的是首頁。店裡的裝置會直接跳到後台那一筆，客人掃到只會看到首頁
+export const tagUrl = (kind, id) => `${siteUrl('', DEMO ? 'demo' : '')}#/${kind}/${id}`;
 
 // ═════════ 小工具 ═════════
 

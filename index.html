@@ -14,7 +14,7 @@
 .plate { display: block; box-sizing: border-box; width: auto; height: var(--plate); max-width: calc(var(--plate) * 2.8); padding: calc(var(--plate) * .1); border-radius: 8px; background: #fff; object-fit: contain; }
 .plate.one { display: grid; place-items: center; width: var(--plate); padding: 0; background: var(--ink); color: var(--paper); font-size: calc(var(--plate) * .58); font-weight: 800; line-height: 1; } header a { text-decoration: none; }
 .nobody { max-width: 460px; margin: 30vh auto; padding: 24px; border-radius: 8px; background: var(--paper); color: var(--ink); text-align: center; }</style>
-<script>/* 登入過後台的裝置，把「店家後台」排到最上面 */ (function () { var s = /[?&]s=([^&]*)/.exec(location.search); try { if (localStorage.getItem('shiji-role' + (s ? '@' + s[1].toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16) : ''))) document.documentElement.className = 'staff'; } catch (e) {} })();</script>
+<script>/* 登入過後台的裝置，把「店家後台」排到最上面。掃店裡印的標籤進來的，直接打開後台那一筆 */ (function () { var s = /[?&]s=([^&]*)/.exec(location.search); try { if (localStorage.getItem('shiji-role' + (s ? '@' + s[1].toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16) : ''))) { document.documentElement.className = 'staff'; if (/^#\/[thp]\/[\w-]+$/.test(location.hash)) location.replace('admin.html' + location.search + location.hash); } } catch (e) {} })();</script>
 <style>
 :root { color-scheme: light; --plate: 84px; --mat: #17556B; --mat-d: #0E3E50; --ink: #15242D; --ink-2: #4A5D68; --paper: #fff; --amber: #F2AC1E; --blue-p: #D3E6F4; --grey-p: #E6ECEF; }
 * { box-sizing: border-box; }
@@ -54,8 +54,8 @@ footer { padding: 20px 6px 0; color: #D5E5EB; font-size: 15px; line-height: 1.8;
 footer p { margin: 0; } footer a { color: #fff; } .own { font-size: 13px; line-height: 1.7; }
 .strip { margin: 0 -12px; padding: 8px 14px; background: var(--amber); font-size: 14px; font-weight: 600; text-align: center; }
 </style>
-<link rel="stylesheet" href="look-board.css?v=18">
-<link rel="stylesheet" href="look-meter.css?v=18">
+<link rel="stylesheet" href="look-board.css?v=19">
+<link rel="stylesheet" href="look-meter.css?v=19">
 </head>
 <body>
 <p class="strip" id="strip" hidden>示範版，都是假資料</p>
@@ -70,11 +70,12 @@ footer p { margin: 0; } footer a { color: #fff; } .own { font-size: 13px; line-h
   <footer class="own">系統由拾機提供 © 2026 拾機手機現場快速維修，未經同意不得複製、轉售</footer>
 </div>
 <script type="module">
-import { pageUrl } from './config.js?v=18';
-import { dressed } from './shop.js?v=18';
+import { pageUrl } from './config.js?v=19';
+import { dressed } from './shop.js?v=19';
 const demo = new URLSearchParams(location.search).has('demo');
 if (demo) document.getElementById('strip').hidden = false;
-document.querySelectorAll('nav a').forEach((a) => { a.href = pageUrl(a.getAttribute('href'), demo ? 'demo' : ''); });
+const tag = /^#\/[thp]\/[\w-]+$/.test(location.hash) ? location.hash : ''; // 還沒登入過的裝置掃到標籤：按「店家後台」，登入後一樣打開那一筆
+document.querySelectorAll('nav a').forEach((a) => { const f = a.getAttribute('href'); a.href = pageUrl(f, demo ? 'demo' : '') + (f === 'admin.html' ? tag : ''); });
 dressed(document.getElementById('shop'), demo).catch(() => {});
 </script>
 </body>

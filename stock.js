@@ -1,8 +1,10 @@
 // stock.js：料件庫存
-import { Auto, BackBar, Chips, Head, Missing, Modal, NumberDialog, PART_CATS, Pane, Row, S, Slip, ask, backend, can, canStock, copy, cx, digits, elsewhere, finder, go, gone, guessCat, html, inc, money, norm, now, partMove, put, replace, save, showTime, storeName, tagOf, toNum, toast, up, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=18';
-import { PayChips, SnapButton, purchaseOps } from './purchases.js?v=18';
-import { MoveText, NgDialog } from './ng.js?v=18';
-import { SendPart, mayMove } from './stores.js?v=18';
+import { Auto, BackBar, Chips, Head, Missing, Modal, NumberDialog, PART_CATS, Pane, Row, S, Slip, ask, backend, can, canStock, copy, cx, digits, elsewhere, finder, go, gone, guessCat, html, inc, money, norm, now, partMove, put, replace, save, showTime, storeName, tagOf, toNum, toast, up, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=19';
+import { PayChips, SnapButton, purchaseOps } from './purchases.js?v=19';
+import { MoveText, NgDialog } from './ng.js?v=19';
+import { SendPart, mayMove } from './stores.js?v=19';
+import { LabelButton, partTag } from './label.js?v=19';
+import { FindScan } from './tickets.js?v=19';
 
 // ═════════ 料件庫存 ═════════
 
@@ -24,7 +26,7 @@ export function Parts({ id }) {
     .sort((a, b) => PART_CATS.indexOf(a.cat) - PART_CATS.indexOf(b.cat) || a.name.localeCompare(b.name, 'zh-Hant', { numeric: true }));
   const current = all.find((p) => p.id === id), cost = can('cost'), stock = canStock();
   return html`<section class="list">
-    <${Head} title="料件" sub="p" kw=${kw} setKw=${setKw} hint="料件名稱、機型、位置" tab=${tab} setTab=${(t) => { setTab(t); setMax(80); }}
+    <${Head} title="料件" sub="p" kw=${kw} setKw=${setKw} hint="料件名稱、機型、位置" scan=${html`<${FindScan} kind="p" onText=${setKw} />`} tab=${tab} setTab=${(t) => { setTab(t); setMax(80); }}
       action=${html`<div class="acts">${cost && html`<${SnapButton} />`}${stock && html`<a class="btn line" href="#/p/new">新增</a>`}</div>`}
       tabs=${all.length > 0 && [['all', '全部', all.length], low.length > 0 && ['low', '該補貨', low.length], ...cats.map(([c, n]) => [c, c, n])]} />
     ${rows.length > 0 && html`<p class="sum"><span>共 <b>${rows.reduce((a, p) => a + Math.max(0, p.qty), 0).toLocaleString()}</b> 個</span>${cost && html`<span>庫存成本 <b>${money(rows.reduce((a, p) => a + Math.max(0, p.qty) * (p.cost || 0), 0))}</b></span>`}</p>`}
@@ -101,7 +103,7 @@ export function Part({ p }) {
   return html`<${BackBar} to="料件庫存" />
     <div class="sheet">
       <div class="top" data-tint=${p.qty <= 0 ? 'pink' : isLow(p) ? 'yellow' : 'grey'}><div class="top-row"><span class="big">${p.qty}<small>個</small></span><div class="who"><h2>${p.name}</h2>${isLow(p) && html`<p>${p.qty <= 0 ? '沒貨了' : `剩 ${p.qty} 個，低於提醒量 ${p.min}`}</p>`}</div></div></div>
-      <div class="sec"><div class="acts" style="padding-bottom:12px">${cost && html`<button class="btn" onClick=${() => setDlg('in')}>進貨</button>`}<a class=${cx('btn', cost && 'line')} href=${'#/k/new?p=' + p.id}>賣出</a>${stock && html`<button class="btn line" disabled=${p.qty <= 0} onClick=${() => setDlg('ng')}>標 NG</button><button class="btn line" onClick=${() => setDlg('count')}>盤點修正</button>`}${mayMove() && stock && html`<button class="btn line" disabled=${p.qty <= 0} onClick=${() => setDlg('send')}>調到別家店</button>`}</div>
+      <div class="sec"><div class="acts" style="padding-bottom:12px">${cost && html`<button class="btn" onClick=${() => setDlg('in')}>進貨</button>`}<a class=${cx('btn', cost && 'line')} href=${'#/k/new?p=' + p.id}>賣出</a><${LabelButton} small=${false} name=${p.name} many=${Math.max(0, p.qty)} draw=${(w, h, k) => partTag(p, w, h, k)} />${stock && html`<button class="btn line" disabled=${p.qty <= 0} onClick=${() => setDlg('ng')}>標 NG</button><button class="btn line" onClick=${() => setDlg('count')}>盤點修正</button>`}${mayMove() && stock && html`<button class="btn line" disabled=${p.qty <= 0} onClick=${() => setDlg('send')}>調到別家店</button>`}</div>
         ${away.length > 0 && html`<p class="fine">別家店也有：${away.map((x) => `${storeName(x.store)} ${x.qty} 個`).join('、')}</p>`}
         ${waiting > 0 && html`<p class="fine"><a href="#/n">有 ${waiting} 個 NG 等著退廠商</a></p>`}
         <fieldset disabled=${!stock}>

@@ -1,7 +1,8 @@
 // sales.js：賣配件
-import { BackBar, Head, Missing, Pane, PayBy, Row, S, Slip, Who, ask, backend, can, customerOf, customerOps, daysAgo, digits, finder, gone, html, inc, isCash, logged, money, myName, now, nowT, okPhone, partMove, payName, put, replace, save, showDate, showPhone, showTime, tagOf, toNum, up, useState } from './core.js?v=18';
-import { cashOp, counted } from './money.js?v=18';
-import { PrintButton, saleSlip } from './paper.js?v=18';
+import { BackBar, Head, Missing, Pane, PayBy, Row, S, Slip, Who, ask, backend, can, customerOf, customerOps, daysAgo, digits, finder, gone, html, inc, isCash, logged, money, myName, norm, now, nowT, okPhone, partMove, payName, put, replace, save, showDate, showPhone, showTime, tagOf, toNum, toast, up, useState } from './core.js?v=19';
+import { cashOp, counted } from './money.js?v=19';
+import { PrintButton, saleSlip } from './paper.js?v=19';
+import { ScanButton, tagsIn } from './camera.js?v=19';
 
 export function saleOps(f) {
   const id = backend.newId();
@@ -40,6 +41,14 @@ function NewSale({ partId, customerId }) {
     .sort((a, b) => (b.cat === '配件') - (a.cat === '配件') || (b.qty > 0) - (a.qty > 0) || a.name.localeCompare(b.name, 'zh-Hant', { numeric: true })).slice(0, k ? 12 : 8);
   const line = (key, patch) => change({ items: f.items.map((x) => (x.key === key ? { ...x, ...patch } : x)), all: '' });
   const items = f.items.map(({ key: _, ...x }) => ({ ...x, name: x.name.trim(), price: toNum(x.price) })), sum = items.reduce((a, x) => a + x.qty * (x.price || 0), 0), total = toNum(f.all) ?? sum;
+  // 掃架上的標籤：沒有就加一項，已經有就多一個。別家店的標籤，找這家店同名的
+  const scanned = (x) => {
+    const tag = S.byPart.get(x.slice(2)), p = x[0] === 'p' && tag && (S.parts.find((y) => y.id === tag.id) || S.parts.find((y) => norm(y.name) === norm(tag.name)));
+    if (!p) return toast(x[0] === 'p' ? '找不到這個料件，可能刪掉了' : '這不是配件的標籤。手機要到「手機」那邊賣', { bad: true });
+    const had = f.items.find((i) => i.partId === p.id);
+    if (had) line(had.key, { qty: had.qty + 1 }); else change({ items: [...f.items, lineOf(p)], all: '' });
+    toast(`${p.name}${had ? `，${had.qty + 1} 個` : ''}`);
+  };
   const submit = () => {
     if (!items.length) return setErr('先選要賣的東西');
     if (items.some((x) => !x.name)) return setErr('有品項沒寫名稱');
@@ -53,7 +62,7 @@ function NewSale({ partId, customerId }) {
     <div class="sheet"><div class="top" data-tint="green"><div class="top-row"><h2>賣配件</h2>${total > 0 && html`<span class="big mid">${money(total)}</span>`}</div></div>
       <div class="sec"><h3>品項</h3>
         ${f.items.map((x) => html`<div class="item" key=${x.key}>${x.partId ? html`<p>${x.name}</p>` : html`<input class="free" aria-label="品名" maxlength="60" placeholder="品名，例：資料轉移、貼膜工錢" value=${x.name} onInput=${(e) => line(x.key, { name: e.target.value })} />`}<div class="item-num"><span class="step"><button aria-label="少一個" disabled=${x.qty <= 1} onClick=${() => line(x.key, { qty: x.qty - 1 })}>−</button><b class="n">${x.qty}</b><button aria-label="多一個" onClick=${() => line(x.key, { qty: x.qty + 1 })}>＋</button></span><label>單價<input class="n" inputmode="numeric" value=${x.price} onInput=${(e) => line(x.key, { price: digits(e.target.value) })} /></label><b class="n">${money(x.qty * (toNum(x.price) || 0))}</b><button class="x" aria-label=${`拿掉 ${x.name}`} onClick=${() => change({ items: f.items.filter((y) => y.key !== x.key), all: '' })}>✕</button></div>${x.qty > stock(x) && html`<p class="fine2 alert">庫存顯示${stock(x) > 0 ? `只剩 ${stock(x)} 個` : '沒貨'}，結帳後會變成負的，有空再盤點</p>`}</div>`)}
-        <div class="find" style="margin:8px 0 6px"><input type="search" placeholder="找品項：保護貼、充電線…" aria-label="找品項" value=${kw} onInput=${(e) => setKw(e.target.value)} /></div>
+        <div class="find withscan" style="margin:8px 0 6px"><input type="search" placeholder="找品項：保護貼、充電線…" aria-label="找品項" value=${kw} onInput=${(e) => setKw(e.target.value)} /><${ScanButton} title="掃配件的標籤" hint="把標籤上的方塊碼放進框裡" read=${tagsIn} onCode=${scanned} /></div>
         ${hits.map((p) => html`<button class="pick" key=${p.id} onClick=${() => { change({ items: [...f.items, lineOf(p)], all: '' }); setKw(''); }}><span><strong>${p.name}</strong><small>${p.qty > 0 ? `剩 ${p.qty} 個` : '沒庫存'}</small></span><span class="n">${p.price != null ? money(p.price) : ''}</span></button>`)}
         ${hits.length === 0 && html`<p class="fine">${k ? '找不到，換個關鍵字試試。' : '還沒有「配件」分類的料件，可以直接搜尋名稱。'}</p>`}
         <p style="padding:6px 0 12px"><button class="plain" onClick=${() => { change({ items: [...f.items, { key: 'x' + Math.random(), name: kw.trim(), qty: 1, price: '' }], all: '' }); setKw(''); }}>沒建庫存的，自己打品名</button></p></div>

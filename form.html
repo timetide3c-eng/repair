@@ -94,8 +94,8 @@ footer a { color: #fff; } .own { font-size: 13px; line-height: 1.7; }
 fieldset > small { clear: both; display: block; padding-top: 8px; font-size: 15px; color: var(--red); font-weight: 600; }
 .strip { margin: 0 -12px; padding: 8px 14px; background: var(--amber); font-size: 14px; font-weight: 600; text-align: center; }
 </style>
-<link rel="stylesheet" href="look-board.css?v=18">
-<link rel="stylesheet" href="look-meter.css?v=18">
+<link rel="stylesheet" href="look-board.css?v=19">
+<link rel="stylesheet" href="look-meter.css?v=19">
 </head>
 <body>
 <p class="strip idle" id="idle" role="alert" hidden>還在填嗎？點一下畫面，不然 15 秒後會清空</p>
@@ -140,8 +140,8 @@ fieldset > small { clear: both; display: block; padding-top: 8px; font-size: 15p
   <footer class="own">系統由拾機提供 © 2026 拾機手機現場快速維修，未經同意不得複製、轉售</footer>
 </div>
 <script type="module">
-import { BASE, BRANDS, FIREBASE, ISSUES, MODELS, keyOf, pageUrl } from './config.js?v=18';
-import { dressed } from './shop.js?v=18';
+import { BASE, BRANDS, FIREBASE, ISSUES, MODELS, keyOf, pageUrl } from './config.js?v=19';
+import { dressed } from './shop.js?v=19';
 
 const ask = new URLSearchParams(location.search), DEMO = ask.has('demo') || !!window.SHIJI_DEMO;
 const COUNTER = ask.has('counter'); // 店裡的平板給客人填：不連到別頁、不記住上一位打過的字，填完自動清空
@@ -183,7 +183,7 @@ function closed() { $('fail').textContent = '這家店暫時不能在線上填�
 const say = (name, text) => { const el = form.querySelector(`[data-err="${name}"]`); el.textContent = text; el.hidden = false; };
 
 async function send(data) {
-  if (DEMO) { (await import('./demo.js?v=18')).demoIntake({ id, ...data }); return; }
+  if (DEMO) { (await import('./demo.js?v=19')).demoIntake({ id, ...data }); return; }
   const root = ['projects', FIREBASE.projectId, 'databases/(default)/documents'].join('/');
   const fields = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, { stringValue: v }]));
   const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 20000);

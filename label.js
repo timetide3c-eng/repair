@@ -1,7 +1,7 @@
 // label.js：標籤。先畫成一張黑白圖，再看怎麼印：直接傳給精臣標籤機、存成圖片給精臣的 App，或用瀏覽器的列印視窗
-import { Chips, Modal, Row, S, TENANT, customerOf, cx, device, digits, html, showDate, siteUrl, tail, toast, useEffect, useState } from './core.js?v=18';
-import { keep, prefs, printOut } from './paper.js?v=18';
-import { batteryText } from './phones.js?v=18';
+import { Chips, Modal, Row, S, TENANT, customerOf, cx, device, digits, html, shopAt, showDate, tagUrl, tail, toast, useEffect, useState } from './core.js?v=19';
+import { keep, prefs, printOut } from './paper.js?v=19';
+import { batteryText } from './phones.js?v=19';
 
 // ═════════ 條碼 ═════════
 
@@ -74,7 +74,7 @@ const titleOf = (h) => { const t = S.shop.tag || TAG; return h.kind === '全新'
 export async function phoneTag(h, W, H, k) {
   const s = Math.min(W / 40, H / 30), ox = (W - 40 * s) / 2, oy = (H - 30 * s) / 2, p = pen(W, H, k), { c } = p, X = (v) => ox + v * s, Y = (v) => oy + v * s;
   frame(p, X(1.3), Y(0.7), 37.4 * s, 7 * s, s);
-  const title = titleOf(h), { GLYPH } = await import('./lib-title.js?v=18');
+  const title = titleOf(h), { GLYPH } = await import('./lib-title.js?v=19');
   if ([...title].every((ch) => GLYPH[ch])) {
     const size = Math.min(5, 32 / title.length), gap = size * 0.02, all = title.length * (size + gap) - gap;
     [...title].forEach((ch, i) => { c.save(); c.translate(X(20 - all / 2 + i * (size + gap)) * k, Y(4.2 - size / 2) * k); c.scale((size * s * k) / 500, (size * s * k) / 500); const path = new Path2D(GLYPH[ch]); c.fill(path); c.lineWidth = k > 12 ? 9 : 3; c.lineJoin = 'round'; c.stroke(path); c.restore(); });
@@ -86,9 +86,28 @@ export async function phoneTag(h, W, H, k) {
   return p.cv;
 }
 
+// 料件。配件印品名和價錢，掛在架上；維修用的印放哪裡、適用機型，貼在盒子或抽屜，不印報價，客人看得到。掃方塊碼：賣的時候直接帶進結帳，平常打開那一項
+export async function partTag(x, W, H, k) {
+  const { qrSvg } = await import('./lib-qr.js?v=19'), code = qrSvg(tagUrl('p', x.id)), p = pen(W, H, k), pad = W > 48 ? 2.4 : 1.6, room = W - 2 * pad, tall = H > W * 1.1, s = Math.min(W / 40, H / (tall ? 50 : 30), 1.6);
+  const sale = x.cat === '配件', price = sale && x.price > 0 ? `$${Math.round(x.price).toLocaleString('en-US')}` : '', big = price || (sale ? '' : (x.place || '').trim()), fit = (x.fit || '').trim() && !x.name.includes((x.fit || '').trim()) ? `適用 ${x.fit.trim()}` : '', shop = sale ? shopAt(x).name : '';
+  // 品名太長就縮小，縮到兩行（高的標籤三行）放得下
+  let size = 3.7 * s, name;
+  for (;; size *= 0.94) { name = p.wrap(x.name, size, room, 9); if (name.length <= (tall ? 3 : 2) || size < 2.1 * s) break; }
+  name = name.slice(0, tall ? 3 : 2);
+  const top = name.length * size * 1.28 + 0.8, left = H - 2 * pad - top, dots = (3 * (code.size - 6)) / 8 + 0.05, side = tall ? Math.min(dots, room, left * 0.6) : Math.min(dots, room * 0.45, left);
+  name.forEach((t, i) => p.text(t, tall ? W / 2 : pad, pad + (i + 0.5) * size * 1.28, size, room, { align: tall ? 'center' : 'left' }));
+  const at = tall ? { x: pad, max: room, y: pad + top, h: left - side - 0.8 } : { x: pad + side + 1.6, max: room - side - 1.6, y: pad + top, h: left };
+  p.qr(code, tall ? (W - side) / 2 : pad, tall ? H - pad - side : pad + top + (left - side) / 2, side);
+  const small = [fit, shop].filter(Boolean).slice(0, big ? 2 : 3).flatMap((t) => p.wrap(t, 2.2 * s, at.max, 2)), under = small.length * 2.2 * s * 1.32, plain = /^[\x20-\x7e]+$/.test(big), most = Math.min(9 * s, (at.h - under) * 0.8, 13), high = big ? Math.min(most, (most * at.max) / p.wide(big, most, plain)) : 0; // 價錢一定要整個放得下，不能切掉
+  let y = at.y + Math.max(0, (at.h - high * 1.15 - under) / 2);
+  if (big) { p.text(big, at.x + at.max / 2, y + high * 0.57, high, at.max, { num: plain, align: 'center' }); y += high * 1.15; }
+  for (const t of small) { p.text(t, at.x + at.max / 2, y + 1.45 * s, 2.2 * s, at.max, { align: 'center' }); y += 2.2 * s * 1.32; }
+  return p.cv;
+}
+
 // 送修的手機。左邊方塊碼掃了直接開那張單，右邊大字是末三碼。不印全名、電話、螢幕密碼，手機放在桌上別人也看得到
 export async function ticketTag(t, W, H, k) {
-  const { qrSvg } = await import('./lib-qr.js?v=18'), code = qrSvg(`${siteUrl('admin.html')}#/t/${t.id}`), p = pen(W, H, k), tall = H > W, pad = Math.min(1.5, W * 0.04);
+  const { qrSvg } = await import('./lib-qr.js?v=19'), code = qrSvg(tagUrl('t', t.id)), p = pen(W, H, k), tall = H > W, pad = Math.min(1.5, W * 0.04);
   const side = tall ? Math.min(W - 2 * pad - 2, H * 0.5) : Math.min(W * 0.42, H - 2 * pad), x = tall ? pad : pad + side + 1.4, room = W - x - pad, big = tail(customerOf(t).phone) || t.no.split('-')[1] || t.no;
   const s = Math.min(W / 40, H / (tall ? 60 : 30)) * (tall ? 1.35 : 1), lines = [[big, 8.6, 1, true], [device(t), 3.2, 2], [(t.issues || []).filter((v) => v !== '其他').join('、'), 2.7, 2], [`${t.no}　${showDate(t.createdAt)}`, 2.5, 1]].filter((v) => v[0]);
   const free = tall ? H - side - 2 * pad - 1 : H - 2 * pad;
@@ -108,7 +127,7 @@ const LATER = { 客人: 1, 訂金: 1, 已收訂金: 1, 收件: 2, 取件: 2, 日
 const BARE = ['手機', '故障', '維修', '說明', '收件', '取件', '日期', '客人']; // 小張的不用寫欄位名稱，看內容就知道
 const figure = (v) => /^-?\$[\d,]+$|^\d{6}$/.test(v); // 金額、查詢碼：靠右對齊
 export async function slipTag(d, W, H, k) {
-  const { qrSvg } = await import('./lib-qr.js?v=18'), p = pen(W, H, k), { c } = p, pad = W > 48 ? 2.4 : 1.6, room = W - 2 * pad, tall = H >= 45;
+  const { qrSvg } = await import('./lib-qr.js?v=19'), p = pen(W, H, k), { c } = p, pad = W > 48 ? 2.4 : 1.6, room = W - 2 * pad, tall = H >= 45;
   const code = d.code?.link ? qrSvg(d.code.link) : null, side = code ? Math.min((3 * (code.size - 6)) / 8 + 0.05, room * 0.46, H * 0.6) : 0; // 每一格 3 個點才好掃
   const line = (y, dash) => { if (!dash) return c.fillRect(pad * k, Math.round(y * k), room * k, Math.max(2, 0.32 * k)); for (let x = pad; x < pad + room - 0.5; x += 1.5) c.fillRect(Math.round(x * k), Math.round(y * k), Math.round(0.8 * k), Math.max(1, 0.16 * k)); };
   // 一段一段往下排。先算好每一段多高，全部放得下才畫
@@ -188,7 +207,7 @@ let printer = null, device0 = null, nap; // printer：連著的那一台。devic
 async function reach(way) {
   if (printer?.way === way && printer.at.isConnected()) return printer.at;
   await printer?.at.disconnect().catch(() => {});
-  const lib = await import('./lib-niimbot.js?v=18');
+  const lib = await import('./lib-niimbot.js?v=19');
   let at;
   if (way === 'usb') {
     at = new lib.NiimbotSerialClient();
@@ -202,14 +221,14 @@ async function reach(way) {
   printer = { way, at };
   return at;
 }
-async function sendTo(way, cv) {
+async function sendTo(way, cv, n = 1) {
   clearTimeout(nap);
-  const at = await reach(way), { ImageEncoder, PageColorType } = await import('./lib-niimbot.js?v=18');
-  const task = at.protocol.newPrintTask(at.getPrintTaskType() || 'B1', { totalPages: 1, density: at.getModelMetadata()?.densityDefault || 3, statusPollIntervalMs: 200, statusTimeoutMs: 8000 });
+  const at = await reach(way), { ImageEncoder, PageColorType } = await import('./lib-niimbot.js?v=19');
+  const task = at.protocol.newPrintTask(at.getPrintTaskType() || 'B1', { totalPages: n, density: at.getModelMetadata()?.densityDefault || 3, statusPollIntervalMs: 200, statusTimeoutMs: 8000 });
   try {
     await task.printInit();
-    await task.printPage(ImageEncoder.encodeCanvas(hard(cv), PageColorType.SingleColor, 'top'), 1);
-    await Promise.race([task.waitForFinished(), new Promise((_, no) => setTimeout(() => no(new Error('等太久')), 25e3))]);
+    await task.printPage(ImageEncoder.encodeCanvas(hard(cv), PageColorType.SingleColor, 'top'), n);
+    await Promise.race([task.waitForFinished(), new Promise((_, no) => setTimeout(() => no(new Error('等太久')), 25e3 + (n - 1) * 3e3))]);
   } finally {
     await at.protocol.printEnd().catch(() => {});
     nap = setTimeout(() => { printer?.at.disconnect().catch(() => {}); printer = null; }, 9e4); // 放著就斷線，不然手機的 App 會連不上
@@ -221,7 +240,8 @@ const reason = (e, way) => (e.name === 'NotFoundError' || e.name === 'NotAllowed
 
 // ═════════ 三種印法 ═════════
 
-async function putOut(draw, size, way, name) {
+// n：要印幾張。存成圖片、列印視窗的張數在那邊選
+async function putOut(draw, size, way, name, n = 1) {
   if (way === 'usb' || way === 'ble') {
     const [w] = mm(size), cv = await drawn(draw, size, 8);
     // B1 最寬印 48mm，50mm 的標籤兩邊各少 1mm
@@ -229,8 +249,8 @@ async function putOut(draw, size, way, name) {
     cut.width = wide; cut.height = cv.height;
     cut.getContext('2d', { willReadFrequently: true }).drawImage(cv, w > 48 ? (wide - cv.width) / 2 : 0, 0);
     toast('正在傳給標籤機…');
-    await sendTo(way, cut);
-    return toast('印好了');
+    await sendTo(way, cut, n);
+    return toast(n > 1 ? `${n} 張都印好了` : '印好了');
   }
   const cv = await drawn(draw, size, 24);
   if (way === 'dialog') { const [w, h] = mm(size); return printOut(html`<img src=${hard(cv).toDataURL()} alt="" style=${`display:block;width:${w}mm;height:${h}mm`} />`, { w, h }); }
@@ -245,22 +265,23 @@ async function putOut(draw, size, way, name) {
 const usable = (way) => way in WAYS, first = () => Object.keys(WAYS)[0];
 export const HOW = { usb: '第一次要選一下標籤機，之後直接印。精臣的電腦版要先關掉。', ble: '先把手機上精臣 App 的連線關掉，標籤機一次只能連一台。', image: '存到相簿，再到精臣 App 按「圖片」選這張。', dialog: '電腦要先裝好印表機，紙張大小選跟這裡一樣的。' };
 // 印一張標籤。上次用多大、怎麼印，這台都記得，就直接印；第一次先問。key：大小記在哪一格（手機標籤 label，維修單和收據 slipSize）
-export function useLabel(name, key = 'label') {
+// many：架上有幾個。有給的話每次都先問要印幾張
+export function useLabel(name, key = 'label', many) {
   const [ask, setAsk] = useState(null), [busy, setBusy] = useState(false), [pic, setPic] = useState(null);
-  const go = async (draw, size, way) => {
+  const go = async (draw, size, way, n) => {
     if (busy) return;
     setBusy(true);
-    try { setPic((await putOut(draw, size, way, name)) || null); } catch (e) { console.error('標籤', e); toast(way === 'usb' || way === 'ble' ? reason(e, way) : '印不出來，再試一次', { bad: true }); if (way === 'ble') device0 = null; }
+    try { setPic((await putOut(draw, size, way, name, n)) || null); } catch (e) { console.error('標籤', e); toast(way === 'usb' || way === 'ble' ? reason(e, way) : '印不出來，再試一次', { bad: true }); if (way === 'ble') device0 = null; }
     setBusy(false);
   };
   return {
     busy,
-    start(draw) { const p = prefs(); if (p[key] && usable(p.way)) go(draw, p[key], p.way); else setAsk(() => draw); },
-    box: html`${ask && html`<${LabelDialog} of=${key} draw=${ask} onClose=${() => setAsk(null)} onGo=${(size, way) => { setAsk(null); go(ask, size, way); }} />`}${pic && html`<${PicBox} file=${pic} onClose=${() => setPic(null)} />`}`,
+    start(draw) { const p = prefs(); if (many == null && p[key] && usable(p.way)) go(draw, p[key], p.way); else setAsk(() => draw); },
+    box: html`${ask && html`<${LabelDialog} of=${key} many=${many} draw=${ask} onClose=${() => setAsk(null)} onGo=${(size, way, n) => { setAsk(null); go(ask, size, way, n); }} />`}${pic && html`<${PicBox} file=${pic} onClose=${() => setPic(null)} />`}`,
   };
 }
-export function LabelButton({ draw, name, label = '印標籤', small = true, line = true }) {
-  const { start, busy, box } = useLabel(`標籤 ${name}`);
+export function LabelButton({ draw, name, label = '印標籤', small = true, line = true, many }) {
+  const { start, busy, box } = useLabel(`標籤 ${name}`, 'label', many);
   return html`<button type="button" class=${cx('btn', small && 'small', line && 'line')} disabled=${busy} onClick=${() => start(draw)}>${busy ? '印標籤中…' : label}</button>${box}`;
 }
 // 圖畫好了，等他按一下才能開分享
@@ -270,14 +291,16 @@ function PicBox({ file, onClose }) {
   return html`<${Modal} title="圖片好了" onClose=${onClose} end=${html`<button class="btn full" onClick=${() => navigator.share({ files: [file] }).then(onClose, () => {})}>存起來或傳出去</button>`}><div class="tagview"><img src=${src} alt="要印的樣子" /></div><p class="fine">也可以按住圖片，選「儲存到照片」。</p></${Modal}>`;
 }
 // 第一次印：看一下樣子，選大小和怎麼印。之後照選過的直接印
-function LabelDialog({ of, draw, onClose, onGo }) {
+function LabelDialog({ of, draw, many, onClose, onGo }) {
+  const [n, setN] = useState('1'), count = Math.min(200, Math.max(1, +n || 1)), direct = (w) => w === 'usb' || w === 'ble';
   const p = prefs(), slip = of !== 'label', [size, setSize] = useState(p[of] || p.label || '40×30'), [way, setWay] = useState(usable(p.way) ? p.way : first());
-  useEffect(() => { if (USB || BLE) import('./lib-niimbot.js?v=18').catch(() => {}); }, []);
-  return html`<${Modal} title=${slip ? '印在標籤紙上' : '印標籤'} onClose=${onClose} end=${html`<button class="btn full" onClick=${() => { keep({ [of]: size, way }); onGo(size, way); }}>${way === 'image' ? '存成圖片' : '印出來'}</button>`}>
+  useEffect(() => { if (USB || BLE) import('./lib-niimbot.js?v=19').catch(() => {}); }, []);
+  return html`<${Modal} title=${slip ? '印在標籤紙上' : '印標籤'} onClose=${onClose} end=${html`<button class="btn full" onClick=${() => { keep({ [of]: size, way }); onGo(size, way, direct(way) ? count : 1); }}>${way === 'image' ? '存成圖片' : many != null && direct(way) ? `印 ${count} 張` : '印出來'}</button>`}>
     <${Preview} draw=${draw} size=${size} />
+    ${many != null && direct(way) && html`<h3 class="askh">印幾張</h3><div class="sizein"><input class="n" inputmode="numeric" aria-label="印幾張" value=${n} onInput=${(e) => setN(digits(e.target.value).slice(0, 3))} />${many > 1 && html`<button type="button" class="btn small line" onClick=${() => setN(String(Math.min(200, many)))}>跟庫存一樣，${Math.min(200, many)} 張</button>`}</div>`}
     <h3 class="askh">標籤多大</h3><${Sizes} list=${slip ? SLIPS : SIZES} value=${size} onPick=${setSize} />
     <h3 class="askh">怎麼印</h3><${Chips} options=${Object.keys(WAYS)} names=${(k) => WAYS[k]} value=${way} onPick=${(k) => k && setWay(k)} />
-    <p class="fine" style="padding-top:8px">${HOW[way]}這台裝置會記住，之後按一下就印，要改到「設定」的「列印」。</p></${Modal}>`;
+    <p class="fine" style="padding-top:8px">${HOW[way]}${many == null ? '這台裝置會記住，之後按一下就印，要改到「設定」的「列印」。' : direct(way) ? '' : way === 'image' ? '要印幾張，在精臣 App 裡選。' : '要印幾張，在列印視窗的「份數」選。'}</p></${Modal}>`;
 }
 export function Preview({ draw, size }) {
   const [src, setSrc] = useState('');
