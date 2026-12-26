@@ -1,6 +1,7 @@
 // check.js：收件檢查、收件照片、客人簽名。
-import { Chips, Modal, OPEN, S, ask, backend, can, customerOf, cx, daysAgo, device, html, logged, money, myName, now, nowT, push, put, save, showDate, showTime, toast, up, useEffect, useMemo, useRef, useState } from './core.js?v=24';
-import { Lens, shrink } from './camera.js?v=24';
+import { W, pack, strokes } from './ink.js?v=25';
+import { Chips, Modal, OPEN, S, ask, backend, can, customerOf, cx, daysAgo, device, html, logged, money, myName, now, nowT, push, put, save, showDate, showTime, toast, up, useEffect, useMemo, useRef, useState } from './core.js?v=25';
+import { Lens, shrink } from './camera.js?v=25';
 
 // 維修單上只放重點。簽名（signs）和照片（shots）另外放，點開才讀，不然每台裝置都要把全部照片下載一次。
 
@@ -72,16 +73,6 @@ export const oldShotOps = () => (S.whole.tickets || []).filter((t) => t.shots?.l
 
 // ═════════ 簽名 ═════════
 
-// 存成線條，不是圖片。一個簽名大約 2KB，印出來放多大都清楚
-const W = 600;
-const strokes = (lines) => lines.map(([[x, y], ...rest]) => { let px = x, py = y; return `M${x} ${y}${rest.length ? '' : 'h1'}${rest.map(([a, b]) => { const s = `l${a - px} ${b - py}`; px = a; py = b; return s; }).join('')}`; }).join('');
-function pack(lines) {
-  const all = lines.flat(), xs = all.map((p) => p[0]), ys = all.map((p) => p[1]);
-  const long = lines.reduce((n, l) => n + l.slice(1).reduce((m, p, i) => m + Math.hypot(p[0] - l[i][0], p[1] - l[i][1]), 0), 0);
-  if (long < 90) return null; // 只是碰到一下，不算簽名
-  const x = Math.min(...xs) - 6, y = Math.min(...ys) - 6;
-  return { path: strokes(lines), box: `${x} ${y} ${Math.max(...xs) - x + 6} ${Math.max(...ys) - y + 6}` };
-}
 export const Ink = ({ sign }) => html`<svg class="ink" viewBox=${sign.box} role="img" aria-label="簽名" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d=${sign.path} /></svg>`;
 
 function Pad({ lines, onChange }) {
@@ -149,7 +140,7 @@ export const signRows = (t) => [
 // 收件檢查、照片、簽名。prints：列印的按鈕（從 tickets.js 帶進來）
 // start：上面的提示按了幾次，按了就打開檢查
 export function CheckSec({ t, prints, start }) {
-  const [dlg, setDlg] = useState(''), [signing, setSigning] = useState(null);
+  const [dlg, setDlg] = useState(''), [signing, setSigning] = useState(null), [after, setAfter] = useState(false);
   useEffect(() => { if (start) setDlg('check'); }, [start]);
   const k = t.check, open = OPEN.includes(t.status), who = customerOf(t).name, locked = !!k?.sign;
   const signed = (sign) => {
@@ -157,16 +148,18 @@ export function CheckSec({ t, prints, start }) {
     setSigning(null);
     if (!cur || cur.check?.sign) return toast('別台剛剛簽好了', { bad: true });
     // 簽的當下看到什麼，就整份存起來，之後誰都不能改
-    save([put('signs', id, { kind: 'in', ticketId: t.id, no: t.no, title: device(t), rows: signRows(x).map(([a, b]) => ({ k: a, v: b })), words, name: who, ...sign, t: nowT(), by: myName(), at: now() }), up('tickets', t.id, { check: { ...x.check, sign: id, signT: nowT() } })], '簽好了');
+    save([put('signs', id, { kind: 'in', ticketId: t.id, no: t.no, title: device(t), rows: signRows(x).map(([a, b]) => ({ k: a, v: b })), words, name: who, ...sign, t: nowT(), by: myName(), at: now() }), up('tickets', t.id, { check: { ...x.check, sign: id, signT: nowT() } })]);
+    setAfter(true);
   };
   const redo = async () => { if (await ask({ still: () => S.tickets.find((x) => x.id === t.id)?.check?.sign === k.sign, title: '重做收件檢查？', body: '客人簽過名了。重做的話，原本簽的那份會留著，但要請客人再簽一次。', ok: '重做' })) { save([up('tickets', t.id, { check: { ...k, sign: '', was: signsOf(t) }, log: logged('edit', '重做收件檢查，原本簽的拿掉') })]); setDlg('check'); } };
   if (!open && !k && !t.shots?.length) return null;
   return html`<div class="sec"><h3>收件檢查${open && k && !locked && html`<button class="btn small line" onClick=${() => setDlg('check')}>修改</button>`}</h3>
-    ${k ? html`<dl class="facts">${checkRows(k).map(([a, b]) => html`<dt class=${a === '有問題' || a === '開機' ? 'alert' : ''}>${a}</dt><dd>${b}</dd>`)}</dl><p class="fine">${showTime(k.t)} ${k.by}檢查，${locked ? `客人${showDate(k.signT) === showDate(k.t) ? '' : ` ${showDate(k.signT)}`} ${showTime(k.signT).split(' ')[1]} 簽過名` : '客人還沒簽名'}${locked && open && can('void') ? html`　<button class="plain" style="padding:0" onClick=${redo}>重做</button>` : ''}</p>`
+    ${k ? html`<dl class="facts">${checkRows(k).map(([a, b]) => html`<dt class=${a === '有問題' || a === '開機' ? 'alert' : ''}>${a}</dt><dd>${b}</dd>`)}</dl><p class="fine">${showTime(k.t)} ${k.by}檢查，${locked ? `客人${showDate(k.signT) === showDate(k.t) ? '' : ` ${showDate(k.signT)}`} ${showTime(k.signT).split(' ')[1]} 簽過名` : '客人還沒簽名'}${locked && open && can('void') ? html`　<button class="plain" style="padding:8px 10px;margin:-8px 0" onClick=${redo}>重做</button>` : ''}</p>`
       : open && html`<p class="fine">收件時先看一遍外觀和功能，拍照、請客人簽名，之後才不會說是店裡弄壞的。</p>`}
     <${Shots} t=${t} />
-    ${open && html`<div class="acts" style="padding-bottom:12px">${checkFirst(t) ? '' : html`${!k ? html`<button class="btn small" onClick=${() => setDlg('check')}>做檢查</button>` : !locked && html`<button class="btn small" onClick=${() => setSigning(t)}>請客人簽名</button>`}<${PhotoButton} t=${t} />`}${prints}</div>`}
+    ${open && html`<div class="acts" style="padding-bottom:12px">${checkFirst(t) ? '' : html`${!k ? html`<button class="btn small" onClick=${() => setDlg('check')}>做收件檢查</button>` : !locked && html`<button class="btn small" onClick=${() => setSigning(t)}>請客人簽名</button>`}<${PhotoButton} t=${t} />`}${prints}</div>`}
     ${t.shots?.length > 0 && html`<p class="fine">照片在取件 ${keepDays()} 天後會自動刪掉。</p>`}
+    ${after && html`<${Modal} title="客人簽好了" onClose=${() => setAfter(false)}><p>簽名跟這張單一起存好了，之後隨時可以再印。</p><div class="acts" style="padding:14px 0 6px">${prints}<button type="button" class="btn small line" onClick=${() => setAfter(false)}>關閉</button></div></${Modal}>`}
     ${dlg === 'check' && html`<${CheckDialog} t=${t} onClose=${() => setDlg('')} onSign=${setSigning} />`}
     ${signing && html`<${SignView} title="請確認後簽名" rows=${signRows(signing)} words=${agreeText()} who=${who} onDone=${signed} onClose=${() => setSigning(null)} />`}</div>`;
 }

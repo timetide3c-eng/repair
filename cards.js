@@ -1,10 +1,11 @@
 // cards.js：客人登入後看得到的那一張紀錄，還有他的帳號。
-import { OPEN, S, STATUS, TENANT, backend, device, dueOf, keyOf, multi, myName, now, nowT, okPhone, put, set, siteUrl, storeName, up, warrantyEnd, isCare } from './core.js?v=24';
-import { saleName } from './sales.js?v=24';
-import { phoneName } from './phones.js?v=24';
+import { OPEN, S, STATUS, TENANT, backend, device, dueOf, keyOf, multi, myName, now, nowT, okPhone, put, set, siteUrl, storeName, unself, up, warrantyEnd, isCare } from './core.js?v=25';
+import { saleName } from './sales.js?v=25';
+import { phoneName } from './phones.js?v=25';
 
 // 客人不能直接讀維修單。後台把他自己的部分整理成一份放進 cards/{電話}，成本和店內備註都不會放進去。
 // 帳號就是電話。第一次用查詢碼設密碼（keys/{電話}），設好查詢碼就作廢；密碼只有客人自己知道，店家只能重設。
+// 在商城自己設密碼的（buyers/{電話}）只能預訂，不算設過，單子上照樣印查詢碼。
 
 export function cardOf(c, rowsOf) {
   const rows = [], at = (x) => (multi() ? { shop: storeName(x.store) } : {}); // 有分店的時候，寫是哪一家
@@ -38,7 +39,7 @@ export function codeOf(c) {
 export const isSet = (c) => !!c?.id && okPhone(c.phone) && twinsOf(c.phone).some((x) => x.set);
 // 點了直接到「設密碼」，電話和查詢碼都填好；設過密碼的就到登入，電話填好。放在 # 後面，不會送到任何伺服器
 export const linkOf = (c) => { if (!c?.id || !okPhone(c.phone)) return ''; const code = codeOf(c); return `${siteUrl('my.html')}#${c.phone}${code && `-${code}`}`; };
-export const resetOps = (c) => { const code = newCode(); stuck.delete(c.phone); return [put('keys', c.phone, { code, hash: '', at: now(), by: myName() }), { op: 'delete', path: ['knocks', c.phone] }, ...twinsOf(c.phone).map((x) => up('customers', x.id, { code: x.id === c.id ? code : '', codeAt: now(), set: false }))]; };
+export const resetOps = (c) => { const code = newCode(); stuck.delete(c.phone); return [put('keys', c.phone, { code, hash: '', at: now(), by: myName() }), { op: 'delete', path: ['knocks', c.phone] }, { op: 'delete', path: ['buyers', c.phone] }, ...unself(c.phone), ...twinsOf(c.phone).map((x) => up('customers', x.id, { code: x.id === c.id ? code : '', codeAt: now(), set: false }))]; };
 
 // 客人登入過沒有，最近一次是什麼時候。重設以前的不算
 export const joined = async (c) => { const t = await backend.joined(c.phone); return t && t > (c.codeAt || 0) ? t : null; };
@@ -58,11 +59,15 @@ export async function markSet(c) {
 // ── 整理紀錄 ──
 // 有查詢碼或設過密碼的客人，資料有變動就重新整理一次；內容一樣就不寫。
 // 同一份內容這台只寫一次：兩台算出來不一樣的話（版本不同），才不會一直互相蓋掉，把一天的額度用完
-let timer;
+let timer = 0, due = 0;
 const wrote = new Map();
 export function refreshCards(wait = 1500) {
+  // 這台自己改的等 1.5 秒就寫，別台看到已經寫了就不用再寫。不能被隨後進來的通知往後延，不然每台會同一秒一起寫
+  if (timer && wait > 1500 && due <= Date.now() + wait) return;
   clearTimeout(timer);
+  due = Date.now() + wait;
   timer = setTimeout(() => {
+    timer = 0;
     if (!S.all.tickets || !S.all.sales || !S.all.phones || !S.customers) return;
     const people = new Map();
     for (const c of S.customers) if (okPhone(c.phone)) people.set(c.phone, [...(people.get(c.phone) || []), c]);

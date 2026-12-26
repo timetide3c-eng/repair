@@ -1,4 +1,4 @@
-/* 客人的三個頁面，「看板」這一款：白板底、大圓角、字大。用在 index.html、form.html、my.html */
+/* 客人的頁面，「看板」這一款：白板底、大圓角、字大。用在 index.html、form.html、sell.html、my.html、mall.html */
 [data-ui="board"] { --mat: #1D4ED0; --mat-d: #163CA3; --ink: #1C1B1A; --ink-2: #55524D; --rule: #DAD7D0; --amber: #FFCB2E; --amber-l: #FFF3C6; --blue-p: #BFD3FF; --green-p: #A9E2B4; --grey-p: #EDEBE6; --red: #C2261B; }
 [data-ui="board"] body { background: #F4F3F0; font-size: 18px; }
 [data-ui="board"] header, [data-ui="board"] footer, [data-ui="board"] .foot, [data-ui="board"] .sum, [data-ui="board"] .wait, [data-ui="board"] .after { color: var(--ink); }
@@ -19,7 +19,7 @@
 [data-ui="board"] nav .admin .stub { background: none; } [data-ui="board"] nav .admin .stub svg { width: 50px; height: 50px; padding: 11px; }
 [data-ui="board"].staff nav .admin { background: var(--mat); } [data-ui="board"].staff nav .admin .stub { background: none; } [data-ui="board"].staff nav .admin .stub svg { width: 62px; height: 62px; padding: 14px; background: #fff; color: var(--mat); }
 [data-ui="board"].staff nav .admin .in strong { font-size: 34px; } [data-ui="board"].staff nav .admin .in span { color: #E1E9FF; }
-[data-ui="board"].staff nav .form .in strong { font-size: 27px; }
+[data-ui="board"].staff #front .form .in strong { font-size: 27px; }
 
 /* 填單 */
 [data-ui="board"] .wrap > main > .stub { border: 0; border-radius: 22px 22px 0 0; padding: 24px 22px; }
@@ -30,6 +30,7 @@
 [data-ui="board"] .chips span { min-height: 48px; padding: 6px 18px; border-radius: 24px; font-size: 17px; }
 [data-ui="board"] .send, [data-ui="board"] .btn { min-height: 60px; border-radius: 30px; font-size: 20px; }
 [data-ui="board"] .btn { line-height: 44px; }
+[data-ui="board"] .idcard { border-radius: 20px; } [data-ui="board"] .idcard .redo { border-radius: 19px; } [data-ui="board"] .pad { border-radius: 14px; }
 
 /* 我的紀錄 */
 [data-ui="board"] #app .top { border: 0; border-radius: 22px 22px 0 0; padding: 24px 22px; }
@@ -42,3 +43,11 @@
 [data-ui="board"] #app .slip::before, [data-ui="board"] #app .slip::after { display: none; }
 [data-ui="board"] #app .slip .stub { border: 0; }
 [data-ui="board"] .btn.white { background: var(--mat); color: #fff; } [data-ui="board"] .btn.white:hover { background: var(--mat-d); }
+
+/* 商城 */
+[data-ui="board"] main > h1, [data-ui="board"] .lead { color: var(--ink); } [data-ui="board"] .lead { color: var(--ink-2); }
+[data-ui="board"] .ware { border-radius: 20px; } [data-ui="board"] .ware .t { padding: 12px 15px 15px; border-top: 0; } [data-ui="board"] .ware .t::before, [data-ui="board"] .ware .t::after { display: none; }
+[data-ui="board"] .ware strong { font-size: 17.5px; }
+[data-ui="board"] .item { border-radius: 26px 26px 0 0; } [data-ui="board"] .info { padding: 20px 22px calc(24px + env(safe-area-inset-bottom)); } [data-ui="board"] .ok, [data-ui="board"] .fail { border-radius: 16px; }
+[data-ui="board"] .step button { border-radius: 50%; }
+@media (min-width: 700px) { [data-ui="board"] .item { border-radius: 26px; } }

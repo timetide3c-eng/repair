@@ -1,8 +1,8 @@
 // sales.js：賣配件
-import { BackBar, Head, Missing, Pane, PayBy, Row, S, Slip, Who, ask, backend, can, customerOf, customerOps, daysAgo, digits, finder, gone, html, inc, isCash, logged, money, myName, norm, now, nowT, okPhone, partMove, payName, put, replace, save, showDate, showPhone, showTime, tagOf, toNum, toast, up, useState } from './core.js?v=24';
-import { cashOp, counted } from './money.js?v=24';
-import { PrintButton, saleSlip } from './paper.js?v=24';
-import { ScanButton, tagsIn } from './camera.js?v=24';
+import { BackBar, Head, Loading, Missing, Pane, PayBy, Row, S, Slip, Who, amt, ask, backend, can, customerOf, customerOps, daysAgo, findByPhone, finder, gone, html, inc, isCash, anyPart, logged, money, myName, now, nowT, okPhone, orderDone, partMove, payName, put, replace, save, showDate, showPhone, showTime, tagOf, toNum, up, useRef, useState, norm, toast } from './core.js?v=25';
+import { cashOp, counted } from './money.js?v=25';
+import { PrintButton, saleSlip } from './paper.js?v=25';
+import { ScanButton, tagsIn } from './camera.js?v=25';
 
 export function saleOps(f) {
   const id = backend.newId();
@@ -25,12 +25,14 @@ export function Sales({ id, q }) {
     ${rows.length > max && html`<button class="btn line more" onClick=${() => setMax(max + 100)}>再看 ${Math.min(100, rows.length - max)} 筆</button>`}
     ${rows.length === 0 && html`<div class="empty"><p>${k ? '找不到這筆銷售。' : '還沒有銷售紀錄。保護貼、充電線這些有建庫存的，都可以在這裡結帳。'}</p></div>`}
   </section>
-  <${Pane} id=${id} empty="點左邊的銷售看內容">${id === 'new' ? html`<${NewSale} key=${q.toString()} partId=${q.get('p')} customerId=${q.get('c')} />` : current ? html`<${Sale} key=${id} x=${current} />` : html`<${Missing} what="這筆銷售" to="銷售" />`}</${Pane}>`;
+  <${Pane} id=${id} empty="點左邊的銷售看內容">${id === 'new' && q.get('o') && !S.all.orders ? html`<${Loading} />` : id === 'new' ? html`<${NewSale} key=${q.toString()} partId=${q.get('p')} customerId=${q.get('c')} orderId=${q.get('o')} />` : current ? html`<${Sale} key=${id} x=${current} />` : html`<${Missing} what="這筆銷售" to="銷售" />`}</${Pane}>`;
 }
 
-function NewSale({ partId, customerId }) {
+function NewSale({ partId, customerId, orderId }) {
+  const order = useRef((S.all.orders || []).find((o) => o.id === orderId)).current; // 商城預訂的客人來拿了
   const lineOf = (p) => ({ key: p.id, partId: p.id, name: p.name, qty: 1, price: String(p.price ?? '') });
   const [f, setF] = useState(() => {
+    if (order) { const old = findByPhone(order.phone), p = S.byPart.get(String(order.item).slice(2)); return { customerId: old?.id || '', phone: order.phone, name: old?.name || order.name, line: '', payBy: 'cash', all: '', items: [{ ...(p ? lineOf(p) : { key: 'o', name: order.title, price: String(order.price) }), qty: order.qty }] }; } // 價錢照現在的庫存，客人送來的只當參考
     const c = S.byCustomer.get(customerId), p = S.byPart.get(partId);
     return { customerId: c?.id || '', phone: c?.phone || '', name: c?.name || '', line: c?.line || '', payBy: 'cash', all: '', items: p ? [lineOf(p)] : [] };
   });
@@ -55,18 +57,18 @@ function NewSale({ partId, customerId }) {
     if (items.some((x) => x.price == null)) return setErr('有品項沒填價錢');
     if (f.phone && !okPhone(f.phone)) return setErr('電話好像不對，看一下有沒有少打');
     const made = saleOps({ ...f, items, total });
-    save(made.ops, `已結帳 ${money(total)}`);
+    save([...made.ops, ...(order ? orderDone(order.id) : [])], `已結帳 ${money(total)}`);
     replace('k/' + made.id);
   };
   return html`<${BackBar} to="銷售" />
     <div class="sheet"><div class="top" data-tint="green"><div class="top-row"><h2>賣配件</h2>${total > 0 && html`<span class="big mid">${money(total)}</span>`}</div></div>
       <div class="sec"><h3>品項</h3>
-        ${f.items.map((x) => html`<div class="item" key=${x.key}>${x.partId ? html`<p>${x.name}</p>` : html`<input class="free" aria-label="品名" maxlength="60" placeholder="品名，例：資料轉移、貼膜工錢" value=${x.name} onInput=${(e) => line(x.key, { name: e.target.value })} />`}<div class="item-num"><span class="step"><button aria-label="少一個" disabled=${x.qty <= 1} onClick=${() => line(x.key, { qty: x.qty - 1 })}>−</button><b class="n">${x.qty}</b><button aria-label="多一個" onClick=${() => line(x.key, { qty: x.qty + 1 })}>＋</button></span><label>單價<input class="n" inputmode="numeric" value=${x.price} onInput=${(e) => line(x.key, { price: digits(e.target.value) })} /></label><b class="n">${money(x.qty * (toNum(x.price) || 0))}</b><button class="x" aria-label=${`拿掉 ${x.name}`} onClick=${() => change({ items: f.items.filter((y) => y.key !== x.key), all: '' })}>✕</button></div>${x.qty > stock(x) && html`<p class="fine2 alert">庫存顯示${stock(x) > 0 ? `只剩 ${stock(x)} 個` : '沒貨'}，結帳後會變成負的，有空再盤點</p>`}</div>`)}
-        <div class="find withscan" style="margin:8px 0 6px"><input type="search" placeholder="找品項：保護貼、充電線…" aria-label="找品項" value=${kw} onInput=${(e) => setKw(e.target.value)} /><${ScanButton} title="掃配件的標籤" hint="把標籤上的方塊碼放進框裡" read=${tagsIn} onCode=${scanned} /></div>
+        ${f.items.map((x) => html`<div class="item" key=${x.key}>${x.partId ? html`<p>${x.name}</p>` : html`<input class="free" aria-label="品名" maxlength="60" placeholder="品名，例：資料轉移、貼膜工錢" value=${x.name} onInput=${(e) => line(x.key, { name: e.target.value })} />`}<div class="item-num"><span class="step"><button aria-label="少一個" disabled=${x.qty <= 1} onClick=${() => line(x.key, { qty: x.qty - 1 })}>−</button><b class="n">${x.qty}</b><button aria-label="多一個" onClick=${() => line(x.key, { qty: x.qty + 1 })}>＋</button></span><label>單價<input class="n" inputmode="numeric" value=${x.price} onInput=${(e) => line(x.key, { price: amt(e.target.value) })} /></label><b class="n">${money(x.qty * (toNum(x.price) || 0))}</b><button class="x" aria-label=${`拿掉 ${x.name}`} onClick=${() => change({ items: f.items.filter((y) => y.key !== x.key), all: '' })}>✕</button></div>${x.qty > stock(x) && html`<p class="fine2 alert">庫存顯示${stock(x) > 0 ? `只剩 ${stock(x)} 個` : '沒貨'}，結帳後會變成負的，有空再盤點</p>`}</div>`)}
+        <div class="find withscan" style="margin:8px 0 6px"><input type="search" placeholder="找品項：保護貼、充電線…" aria-label="找品項" value=${kw} onInput=${(e) => setKw(e.target.value)} /><${ScanButton} title="掃配件的標籤" hint="把標籤上的 QR 碼放進框裡" read=${tagsIn} onCode=${scanned} /></div>
         ${hits.map((p) => html`<button class="pick" key=${p.id} onClick=${() => { change({ items: [...f.items, lineOf(p)], all: '' }); setKw(''); }}><span><strong>${p.name}</strong><small>${p.qty > 0 ? `剩 ${p.qty} 個` : '沒庫存'}</small></span><span class="n">${p.price != null ? money(p.price) : ''}</span></button>`)}
         ${hits.length === 0 && html`<p class="fine">${k ? '找不到，換個關鍵字試試。' : '還沒有「配件」分類的料件，可以直接搜尋名稱。'}</p>`}
         <p style="padding:6px 0 12px"><button class="plain" onClick=${() => { change({ items: [...f.items, { key: 'x' + Math.random(), name: kw.trim(), qty: 1, price: '' }], all: '' }); setKw(''); }}>沒建庫存的，自己打品名</button></p></div>
-      ${sum > 0 && html`<div class="sec"><${Row} label="總共收" hint=${total !== sum ? `原價 ${money(sum)}，${total < sum ? '少收' : '多收'} ${money(Math.abs(total - sum))}` : '算便宜的話，直接改這裡'}><input class="n" inputmode="numeric" placeholder=${String(sum)} value=${f.all} onInput=${(e) => change({ all: digits(e.target.value).slice(0, 8) })} /></${Row}><${Row} group label="怎麼收"><${PayBy} value=${f.payBy} onPick=${(payBy) => change({ payBy })} /></${Row}></div>`}
+      ${sum > 0 && html`<div class="sec"><${Row} label="總共收" hint=${total !== sum ? `原價 ${money(sum)}，${total < sum ? '少收' : '多收'} ${money(Math.abs(total - sum))}` : '算便宜的話，直接改這裡'}><input class="n" inputmode="numeric" placeholder=${String(sum)} value=${f.all} onInput=${(e) => change({ all: amt(e.target.value) })} /></${Row}><${Row} group label="怎麼收"><${PayBy} value=${f.payBy} onPick=${(payBy) => change({ payBy })} /></${Row}></div>`}
       <div class="sec"><h3>客人</h3><div class="rows"><${Who} f=${f} change=${change} line=${false} /></div><p class="fine">可以不填。有填的話，客人登入就看得到這筆。</p></div>
     </div>
     <div class="submit">${err && html`<p class="alert" role="alert" style="padding:6px 4px">${err}</p>`}<button class="btn full" onClick=${submit}>${total ? `結帳 ${money(total)}` : '結帳'}</button></div>`;
@@ -80,7 +82,7 @@ function Sale({ x }) {
     const r = await ask({ still: () => !S.sales.find((y) => y.id === x.id)?.voided, title: '作廢這筆銷售？', body: '東西會加回庫存，報表和客人的紀錄也會拿掉。', ok: '作廢', red: true, check: old ? `從錢櫃退 ${money(x.total)} 現金給客人` : '' });
     if (!r) return;
     const ops = [up('sales', x.id, { voided: true, gone: gone() }), ...(old && r.tick ? [cashOp('take', x.total, `退客人：${saleName(x)}`.slice(0, 60))] : [])];
-    for (const i of x.items) if (S.byPart.has(i.partId)) ops.push(up('parts', i.partId, { qty: inc(i.qty) }), partMove(i.partId, { kind: 'void', delta: i.qty, saleId: x.id }));
+    for (const i of x.items) if (anyPart(i.partId)) ops.push(up('parts', i.partId, { qty: inc(i.qty) }), partMove(i.partId, { kind: 'void', delta: i.qty, saleId: x.id }));
     save(ops, '已作廢，庫存已加回');
   };
   return html`<${BackBar} to="銷售" />

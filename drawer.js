@@ -1,6 +1,6 @@
 // drawer.js：錢櫃和交班。老闆在「報表」的日報裡用；店員的選單上直接就是「交班」。
-import { ALL, Chips, Head, Modal, NumberDialog, PayBy, Row, S, ask, backend, can, cx, digits, gone, html, midnight, money, multi, myName, myStores, notLater, now, nowT, payName, put, quit, save, showDate, showTime, tagOf, toNum, up, useEffect, useState, wall, ymd } from './core.js?v=24';
-import { SOON, bizDay, cashOp, closeOf, counts, drawerNow, gapOf, gapText, redate, splitText } from './money.js?v=24';
+import { ALL, Chips, Head, Modal, NumberDialog, PayBy, Row, S, amt, ask, backend, can, cx, gone, html, midnight, money, multi, myName, myStores, notLater, now, nowT, payName, put, quit, save, showDate, showTime, tagOf, toNum, up, useEffect, useState, wall, ymd } from './core.js?v=25';
+import { SOON, bizDay, cashOp, closeOf, counts, drawerNow, gapOf, gapText, passed, recount, redate, splitText, when } from './money.js?v=25';
 
 const clock = (t) => showTime(t).split(' ')[1];
 const WD = '日一二三四五六';
@@ -51,10 +51,10 @@ export function CloseDialog({ onClose }) {
   return html`<${Modal} title=${`交班 ${dayName(date)}`} onClose=${onClose} end=${html`<div class="endcol">${err && html`<p class="alert" role="alert">${err}</p>`}<button class="btn full" onClick=${done}>完成交班</button></div>`}>
     ${(S.error || S.stuck || S.cold || far) && html`<p class="alert" style="margin-bottom:12px">現在連不上資料庫，別台剛收的錢可能還沒算進來，差多少先不要當真。</p>`}
     <div class="shifts"><${Chips} options=${SHIFTS} value=${f.shift} onPick=${(shift) => shift && change({ shift })} /></div>
-    <label><p style="margin-bottom:8px">錢櫃實際數到多少</p><input class="big-in" inputmode="numeric" autofocus value=${f.count} onInput=${(e) => change({ count: digits(e.target.value).slice(0, 8) })} /></label>
+    <label><p style="margin-bottom:8px">錢櫃實際數到多少</p><input class="big-in" inputmode="numeric" autofocus value=${f.count} onInput=${(e) => change({ count: amt(e.target.value) })} /></label>
     ${boss && n != null && html`<p class=${cx('gap', off < 0 && 'alert')} role="status">該有 ${money(d.due)}，${off ? html`<b>${gapText(off)}</b>` : '剛剛好'}</p>`}
     <div class="rows" style="padding:8px 0">
-      <${Row} label="收走多少" hint=${n != null && take <= n ? `留給下一班 ${money(n - take)}` : ''}><input class="n" inputmode="numeric" placeholder="都留在錢櫃就空著" value=${f.take} onInput=${(e) => change({ take: digits(e.target.value).slice(0, 8) })} /></${Row}>
+      <${Row} label="收走多少" hint=${n != null && take <= n ? `留給下一班 ${money(n - take)}` : ''}><input class="n" inputmode="numeric" placeholder="都留在錢櫃就空著" value=${f.take} onInput=${(e) => change({ take: amt(e.target.value) })} /></${Row}>
       <${Row} group label="交班人員">${boss ? html`<div class="chips">${people.map((x) => html`<button type="button" key=${x} aria-pressed=${!f.extra && f.who === x ? 'true' : 'false'} onClick=${() => change({ who: x, extra: false })}>${x}</button>`)}<button type="button" aria-pressed=${f.extra ? 'true' : 'false'} onClick=${() => change({ extra: !f.extra })}>加人</button></div>${f.extra && html`<input class="under" autofocus maxlength="20" placeholder="名字，下次就選得到" aria-label="新的交班人員名字" value=${f.name} onInput=${(e) => change({ name: e.target.value })} />`}` : html`<p class="static">${people[0]}</p>`}</${Row}>
       <${Row} label="備註"><input maxlength="100" placeholder="選填，例：找錯錢" value=${f.note} onInput=${(e) => change({ note: e.target.value })} /></${Row}></div></${Modal}>`;
 }
@@ -67,7 +67,7 @@ function CashDialog({ onClose, e }) {
   const drop = () => { onClose(); save([up('drawer', e.id, { deleted: true, gone: gone() })], '已刪除'); };
   return html`<${Modal} title=${e ? '修改' : '收走或放進錢櫃'} onClose=${onClose} end=${html`${e && can('void') && html`<button class="btn line" onClick=${drop}>刪除</button>`}<button class="btn full" disabled=${!n} onClick=${done}>${e ? '儲存' : '記下來'}</button>`}>
     <${Chips} options=${['take', 'add']} value=${f.kind} onPick=${(kind) => kind && change({ kind })} names=${(k) => (k === 'take' ? '從錢櫃收走' : '放錢進錢櫃')} />
-    <label><p style="margin:12px 0 8px">多少錢</p><input class="big-in" inputmode="numeric" autofocus value=${f.amount} onInput=${(x) => change({ amount: digits(x.target.value).slice(0, 8) })} onKeyDown=${(x) => x.key === 'Enter' && done()} /></label>
+    <label><p style="margin:12px 0 8px">多少錢</p><input class="big-in" inputmode="numeric" autofocus value=${f.amount} onInput=${(x) => change({ amount: amt(x.target.value) })} onKeyDown=${(x) => x.key === 'Enter' && done()} /></label>
     <div class="rows" style="padding:8px 0"><${Row} label="備註"><input maxlength="60" placeholder=${f.kind === 'take' ? '例：老闆收走、拿去存' : '例：補零錢'} value=${f.note} onInput=${(x) => change({ note: x.target.value })} /></${Row}></div>
     <p class="fine">只會改「錢櫃該有」的金額，不算收入也不算支出。</p></${Modal}>`;
 }
@@ -76,25 +76,28 @@ const SPEND = ['房租', '水電', '薪水', '運費', '餐飲', '廣告', '工�
 // 記雜支。現金的從錢櫃扣，大家交班時看得到；轉帳的只有看得到報表的人知道
 export function Expense({ e = {}, day = nowT(), onClose }) {
   const boss = can('report');
-  const [f, setF] = useState({ amount: String(e.amount ?? ''), cat: e.cat || '其他', note: e.note || '', date: e.date || ymd(Math.min(day, nowT())), pay: e.pay || 'cash' });
+  const [f, setF] = useState({ amount: String(e.amount ?? ''), cat: e.cat || '其他', note: e.note || '', date: e.date || (day < midnight(nowT()) ? ymd(day) : ''), pay: e.pay || 'cash', early: false }), date = f.date || ymd(); // 沒選日期就是今天，開著過了半夜也對
   const change = (patch) => setF((o) => ({ ...o, ...patch })), n = toNum(f.amount);
   const which = S.store === ALL && multi() && !e.id, [where, setWhere] = useState(null); // 全部一起看的時候，要選是哪一家店花的
+  // 剛交完班才想到前一班付過的：要算在前一班，不然兩班的差額都會錯
+  const last = which ? where != null && counts(where)[0] : counts()[0], late = !e.id && f.pay !== 'bank' && date === ymd() && last && last.kind === 'close' && ymd(last.at) === date;
   const home = (pay) => (pay === 'bank' ? 'expenses' : 'drawer');
   const done = () => {
     if (!n || (which && where == null)) return;
     onClose();
-    const { pay, ...rest } = f, data = { ...rest, amount: n, note: f.note.trim(), ...(pay === 'bank' ? { pay } : { kind: 'out' }) };
-    const fresh = () => put(home(pay), backend.newId(), { ...data, ...(e.id ? { store: e.store || '' } : which && { store: where }), by: e.by || myName(), madeAt: nowT(), createdAt: now() });
-    save(!e.id ? [fresh()] : pay === e.pay ? [up(home(pay), e.id, { ...data, ...redate(f.date, e.madeAt || e.createdAt) })] : [up(home(e.pay), e.id, { deleted: true }), fresh()], e.id ? '已儲存' : `已記下 ${f.cat} ${money(n)}`);
+    const { pay, early, ...rest } = f, data = { ...rest, date, amount: n, note: f.note.trim(), ...(pay === 'bank' ? { pay } : { kind: 'out' }) };
+    const fresh = () => put(home(pay), backend.newId(), { ...data, ...(e.id ? { store: e.store || '' } : which && { store: where }), by: e.by || myName(), madeAt: early && late ? last.at - 1e3 : nowT(), createdAt: now() });
+    save(!e.id ? [fresh()] : pay === e.pay ? [up(home(pay), e.id, { ...data, ...redate(date, e.madeAt || e.createdAt) })] : [up(home(e.pay), e.id, { deleted: true }), fresh()], e.id ? '已儲存' : `已記下 ${f.cat} ${money(n)}`);
   };
   const drop = () => { onClose(); save([up(home(e.pay), e.id, { deleted: true, gone: gone() })], '已刪除'); };
   return html`<${Modal} title=${e.id ? '修改雜支' : '記雜支'} onClose=${onClose} end=${html`${e.id && can('void') && html`<button class="btn line" onClick=${drop}>刪除</button>`}<button class="btn full" disabled=${!n || (which && where == null)} onClick=${done}>${e.id ? '儲存' : '記下來'}</button>`}>
     ${which && html`<p style="margin-bottom:8px">哪一家店</p><div class="chips" style="margin-bottom:14px">${myStores().filter((x) => !x.off).map((x) => html`<button type="button" key=${x.id} aria-pressed=${where === x.id ? 'true' : 'false'} onClick=${() => setWhere(x.id)}>${x.name}</button>`)}</div>`}
-    <label><p style="margin-bottom:8px">花了多少</p><input class="big-in" inputmode="numeric" autofocus value=${f.amount} onInput=${(x) => change({ amount: digits(x.target.value).slice(0, 8) })} onKeyDown=${(x) => x.key === 'Enter' && done()} /></label>
+    <label><p style="margin-bottom:8px">花了多少</p><input class="big-in" inputmode="numeric" autofocus value=${f.amount} onInput=${(x) => change({ amount: amt(x.target.value) })} onKeyDown=${(x) => x.key === 'Enter' && done()} /></label>
     <div class="rows" style="padding:10px 0"><${Row} group label="類別"><${Chips} options=${boss ? SPEND : SPEND.filter((x) => x !== '薪水' && x !== '房租')} value=${f.cat} onPick=${(cat) => change({ cat: cat || '其他' })} /></${Row}>
       ${boss && html`<${Row} group label="怎麼付" hint=${f.pay === 'bank' ? '只有看得到報表的人知道，錢櫃不會變' : '從錢櫃拿的，交班的人看得到這筆'}>${e.id && !can('void') ? html`<p class="static">${payName(f.pay)}</p>` : html`<${PayBy} out value=${f.pay} onPick=${(pay) => change({ pay })} />`}</${Row}>`}
+      ${late && html`<${Row} group label="什麼時候付的" hint=${f.early ? `算在${crew(last)}，現在的錢櫃不會變` : ''}><${Chips} options=${['now', 'early']} value=${f.early ? 'early' : 'now'} names=${(k) => (k === 'now' ? '這一班' : `${last.shift || '上一班'}交班以前`)} onPick=${(k) => k && change({ early: k === 'early' })} /></${Row}>`}
       <${Row} label="項目"><input maxlength="60" placeholder=${boss ? '例：12 月店租' : '例：便當、寄件'} value=${f.note} onInput=${(x) => change({ note: x.target.value })} /></${Row}>
-      <${Row} label="日期" hint=${f.pay !== 'bank' && f.date !== ymd() ? '那天的錢櫃數過了，這筆不會從現在的錢櫃扣。錢是今天拿的，日期就選今天' : ''}><input type="date" max=${ymd()} value=${f.date} onInput=${(x) => change({ date: notLater(x.target.value) })} /></${Row}></div></${Modal}>`;
+      <${Row} label="日期" hint=${f.pay === 'bank' || date === ymd() ? '' : passed(when(date, e.madeAt || e.createdAt), which ? where || '' : undefined) ? '那天的錢櫃數過了，這筆不會從現在的錢櫃扣。錢是今天拿的，日期就選今天' : '從那天到現在還沒交過班，會從現在的錢櫃扣'}><input type="date" max=${ymd()} value=${date} onInput=${(x) => { const to = notLater(x.target.value); change({ date: to === ymd() ? '' : to }); }} /></${Row}></div></${Modal}>`;
 }
 
 // ═════════ 畫面 ═════════
@@ -121,7 +124,7 @@ export function CloseList({ rows, setDlg }) {
   const who = [...each].filter((x) => x[1]).map(([name, v]) => `${name}${gapText(v)}`);
   return html`<div class="sec"><h3>交班紀錄${rows.length > 1 && html`<span class="muted">合計${gapText(off)}</span>`}</h3>
     ${rows.length > 1 && who.length > 0 && html`<p class="fine">${who.join('，')}</p>`}
-    ${rows.slice(0, all ? 400 : 8).map((c) => html`<div class="entry" key=${c.id}><span class="n">${showDate(c.date)}</span><div><p><button class="plain" onClick=${() => setDlg(c)}>${crew(c)}</button></p><p class="l2">${tagOf(c) && `${tagOf(c)}，`}${clock(c.at)}${c.cashIn == null ? '' : `，這班收 ${money(c.cashIn + (c.bankIn || 0))}`}</p><p class="l2">數到 ${money(c.count)}${c.take ? `，收走 ${money(c.take)}` : ''}</p>${c.note && html`<p class="l2">${c.note}</p>`}</div>${c.off == null && c.secret ? html`<span class="muted">老闆對</span>` : html`<b class=${cx('n', c.off < 0 && 'alert')}>${gapText(c.off)}</b>`}</div>`)}
+    ${rows.slice(0, all ? 400 : 8).map((c) => html`<div class="entry" key=${c.id}><span class="n">${showDate(c.date)}</span><div><p><button class="plain" onClick=${() => setDlg(c)}>${crew(c)}</button></p><p class="l2">${tagOf(c) && `${tagOf(c)}，`}${clock(c.at)}${c.cashIn == null ? '' : `，這班收 ${money(c.cashIn + (c.bankIn || 0))}`}</p><p class="l2">數到 ${money(c.count)}${c.take ? `，收走 ${money(c.take)}` : ''}</p>${c.note && html`<p class="l2">${c.note}</p>`}${(() => { const r = recount(c); return r && html`<p class="l2">交班後補記、改過帳，現在算是${gapText(r.off)}</p>`; })()}</div>${c.off == null && c.secret ? html`<span class="muted">老闆對</span>` : html`<b class=${cx('n', c.off < 0 && 'alert')}>${gapText(c.off)}</b>`}</div>`)}
     ${rows.length > 8 && !all && html`<p style="padding:10px 0 14px"><button class="plain" onClick=${() => setAll(true)}>看全部 ${rows.length} 筆</button></p>`}</div>`;
 }
 function CloseDetail({ c, onClose }) {
@@ -155,7 +158,7 @@ export const MoneyRow = ({ e, day, setDlg }) => {
 export function Daily() {
   const [dlg, setDlg] = useState('');
   const d = drawerNow(), date = bizDay(), done = closeOf(date), past = counts().filter((c) => c.kind === 'close').slice(0, 60);
-  return html`<section class="list wide-page"><${Head} title="交班" action=${html`<button class="btn line" onClick=${() => setDlg('spend')}>記支出</button>`} />
+  return html`<section class="list wide-page"><${Head} title="交班" action=${html`<button class="btn line" onClick=${() => setDlg('spend')}>記雜支</button>`} />
     <div class="cols">
       <div class="sheet"><div class="top" data-tint=${!done ? 'yellow' : done.off == null ? 'grey' : done.off < 0 ? 'pink' : 'green'}><div class="top-row">${done && html`<span class="big mid">${money(done.count)}</span>`}<div class="who" style=${done ? '' : 'text-align:left'}><h2>${done ? `${done.shift || ''}已交班` : `${dayName(date)}還沒交班`}</h2><p>${done ? `${done.who} ${clock(done.at)}，${gapOf(done)}` : '把錢櫃的現金數一遍，再按交班'}</p></div></div></div>
         <${DrawerBox} setDlg=${setDlg} blind /></div>

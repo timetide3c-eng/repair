@@ -11,13 +11,19 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="site.webmanifest">
 <script>/* 三種介面，先決定用哪一種再畫，畫面才不會閃。網址有 ?s= 的是租用的店，不用拾機的名字和圖示 */ (function () { var l = location.search, s = /[?&]s=([^&]*)/.exec(l), k = s ? '@' + (s[1].toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16) || '-') : '', q = /[?&]ui=(\w+)/.exec(l), u = q && q[1]; try { u = u || /[?&]demo/.test(l) && localStorage.getItem('shiji-ui' + k + '~demo') || localStorage.getItem('shiji-ui' + k) || localStorage.getItem('shiji-shop-ui' + k); } catch (e) {} document.documentElement.setAttribute('data-ui', u || 'slip'); if (s) { document.title = '後台'; document.querySelector('link[rel=icon]').href = 'data:,'; document.querySelectorAll('link[rel=manifest], link[rel=apple-touch-icon]').forEach(function (x) { x.remove(); }); } })();</script>
-<link rel="stylesheet" href="admin.css?v=24">
-<link rel="stylesheet" href="ui-board.css?v=24">
-<link rel="stylesheet" href="ui-meter.css?v=24">
+<link rel="stylesheet" href="admin.css?v=25">
+<link rel="stylesheet" href="ui-board.css?v=25">
+<link rel="stylesheet" href="ui-meter.css?v=25">
 </head>
 <body>
 <div id="app"><p class="boot">開啟中…</p></div>
 <noscript>這個後台需要開啟 JavaScript 才能使用。</noscript>
-<script type="module" src="admin.js?v=24"></script>
+<script>/* 系統太舊（iOS 13.3 以前）看不懂下面的程式，或程式沒下載完：講清楚，不要停在空白。這一段要寫成舊手機也看得懂的樣子 */
+(function () {
+  function tell(t) { var p = document.createElement('p'); p.id = 'late'; p.setAttribute('role', 'alert'); p.style.cssText = 'margin:0;padding:16px;background:#F2AC1E;color:#15242D;font-size:18px;font-weight:700;line-height:1.5'; p.appendChild(document.createTextNode(t)); document.body.insertBefore(p, document.body.firstChild); }
+  try { new Function('a?.b ?? c'); } catch (e) { tell('這支手機的系統太舊，這一頁用不了。到「設定」→「一般」→「軟體更新」更新，或換一台。'); return; }
+  setTimeout(function () { if (!window.appReady) tell('這一頁還沒開完整，可能是網路太慢。等一下還是這樣的話，重新整理一次，或換 Safari、Chrome 開。'); }, 12000);
+})();</script>
+<script type="module" src="admin.js?v=25"></script>
 </body>
 </html>

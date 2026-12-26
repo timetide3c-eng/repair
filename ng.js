@@ -1,5 +1,5 @@
 // ng.js：NG 待退、進出紀錄（進銷存）
-import { Auto, BackBar, Chips, Head, MOVE, Missing, Modal, NumberDialog, Pane, PayBy, Row, S, Slip, ago, ask, backend, can, canStock, copy, cx, daysAgo, digits, finder, go, gone, html, inc, lessPart, money, myName, norm, now, nowT, partMove, put, save, shopAt, showDate, showTime, tagOf, toNum, up, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=24';
+import { Auto, BackBar, Chips, Head, MOVE, Missing, Modal, NumberDialog, Pane, PayBy, Row, S, Slip, ago, ask, backend, can, canStock, copy, cx, daysAgo, digits, finder, go, gone, html, inc, lessPart, money, myName, norm, now, nowT, partMove, put, save, shopAt, showDate, showTime, tagOf, toNum, up, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=25';
 
 export const BAD = ['觸控失靈', '顯示異常', '裝不上', '充不進電', '電量異常', '外觀損傷'];
 // 標 NG：從庫存移出來，進「待退」；從維修單標的，料已經領走了，所以庫存不再扣
@@ -82,7 +82,7 @@ function Return({ r }) {
 // ═════════ 進出紀錄（進銷存） ═════════
 
 // 進貨單價不寫在進出紀錄裡（那是大家都看得到的），看得到成本的人從進貨單查
-export const eachOf = (m) => (m.kind === 'in' && can('cost') ? S.purchases.find((x) => x.id === m.purchaseId)?.items.find((i) => i.partId === m.partId)?.cost ?? null : null);
+export const eachOf = (m) => (m.kind === 'in' && can('cost') ? ((list) => (list.find((i) => i.qty === m.delta) || list[0])?.cost ?? null)((S.purchases.find((x) => x.id === m.purchaseId)?.items || []).filter((i) => i.partId === m.partId)) : null);
 export const MoveText = ({ m }) => html`${MOVE[m.kind] || m.kind} <b class="n">${m.delta > 0 ? '+' : ''}${m.kind === 'ng' && !m.delta ? m.qty : m.delta}</b>${m.vendor ? `，${m.vendor}` : ''}${eachOf(m) != null ? `，每個 ${money(eachOf(m))}` : ''}${m.reason ? `，${m.reason}` : ''}${m.ticketId ? html`，<a href=${'#/t/' + m.ticketId}>${m.ticketNo}</a>` : ''}${m.saleId ? html`，<a href=${'#/k/' + m.saleId}>銷售單</a>` : ''}${m.purchaseId && can('cost') ? html`，<a href=${'#/i/' + m.purchaseId}>進貨單</a>` : ''}<span class="muted">　${m.by}</span>`;
 
 const KINDS_OF = { all: null, in: ['in', 'first', 'swap', 'come'], out: ['use', 'sale', 'out'], ng: ['ng'], fix: ['back', 'count', 'void'] };

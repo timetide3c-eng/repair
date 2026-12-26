@@ -1,6 +1,6 @@
 // readphone.js：拍手機的「設定」畫面，自動填「新增手機」。IMEI 的條碼在這台裝置上讀；其他的字傳給 Google 的 AI 讀，照片讀完不留
-import { BRANDS, STORAGE, S, go, html, imeiLooksWrong, nowT, replace, useState } from './core.js?v=24';
-import { Lens, codesIn, imeisIn, shrink } from './camera.js?v=24';
+import { BRANDS, STORAGE, S, go, html, imeiLooksWrong, nowT, replace, useState } from './core.js?v=25';
+import { Lens, codesIn, imeisIn, shrink } from './camera.js?v=25';
 
 // Apple 的料號，例 MG8G4ZP/A。斜線前面是在哪裡賣的，開頭是不是整新機、換過的機子。
 // iPhone 14 以前 TA 是台版、ZP 是港版。15 開始台灣也用 ZP，跟港版、新加坡版可能是同一組，先當台版，請人對一下（shared）
@@ -8,8 +8,8 @@ const WHERE = { TA: '台版', LL: '美版', J: '日版', CH: '陸版' }, BORN = 
 export function codeInfo(code, model) {
   const m = /^([MFNP])[A-Z0-9]{4}([A-Z]{1,2})\/[A-Z]$/.exec(String(code || '').toUpperCase().replace(/\s/g, ''));
   if (!m) return { ver: '', born: '', shared: false };
-  const late = /iPhone\s*(1[5-9]|[2-9]\d|Air|Duo)/i.test(model || ''); // 15 以後的
-  return { ver: { ...WHERE, ...(late ? { ZP: '台版', ZA: '港版' } : { ZP: '港版' }) }[m[2]] || '', born: BORN[m[1]] || '', shared: late && m[2] === 'ZP' };
+  const late = /iPhone\s*(1[5-9]|[2-9]\d|Air|Duo)/i.test(model || ''), old = /iPhone\s*(?:\d(?!\d)|1[0-4]|X|SE)/i.test(model || ''); // 15 以後的、14 以前的。不知道型號就不猜
+  return { ver: { ...WHERE, ...(late ? { ZP: '台版', ZA: '港版' } : old ? { ZP: '港版' } : {}) }[m[2]] || '', born: BORN[m[1]] || '', shared: m[2] === 'ZP' && !old };
 }
 
 const word = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);

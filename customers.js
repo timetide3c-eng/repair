@@ -1,9 +1,10 @@
 // customers.js：客戶與紀錄
-import { Auto, BackBar, Head, Missing, Modal, NO_LOGIN, OPEN, Pane, Row, S, STATUS, Slip, ask, backend, brand, can, cleanPhone, copy, cx, device, dropPhone, findByPhone, finder, go, html, money, norm, okPhone, replace, save, showDate, showPhone, tail, toast, up, useEffect, useMemo, useState, warrantyText } from './core.js?v=24';
-import { signsOf } from './check.js?v=24';
-import { saleName } from './sales.js?v=24';
-import { phoneName } from './phones.js?v=24';
-import { codeOf, joined, linkOf, markSet, resetOps } from './cards.js?v=24';
+import { Auto, BackBar, Head, Missing, Modal, NO_LOGIN, OPEN, Pane, Row, S, STATUS, Slip, ask, backend, brand, can, cleanPhone, copy, cx, device, dropPhone, findByPhone, finder, freshBuyer, go, html, money, norm, okPhone, replace, save, showDate, showPhone, tail, toast, up, useEffect, useMemo, useState, warrantyText } from './core.js?v=25';
+import { signsOf } from './check.js?v=25';
+import { saleName } from './sales.js?v=25';
+import { phoneName } from './phones.js?v=25';
+import { codeOf, joined, linkOf, markSet, resetOps } from './cards.js?v=25';
+import { dropSell } from './seller.js?v=25';
 
 // ═════════ 客戶與維修紀錄 ═════════
 
@@ -13,6 +14,9 @@ export function historyOf(id) {
   for (const s of S.all.sales) if (s.customerId === id && !s.voided) list.push({ at: s.createdAt, s });
   return list.sort((a, b) => b.at - a.at);
 }
+
+// 沒來過的客人在商城自己設的密碼，客戶裡沒有他。他忘記了，或電話被別人先拿去設，清掉就能再設
+const clearMall = async (phone) => { if (await ask({ title: '重設商城的密碼？', body: `${showPhone(phone)} 在商城設的密碼會清掉，請他到商城再設一次。先確認電話真的是他的。`, ok: '重設' })) save(freshBuyer(phone), '清掉了，請他到商城再設一次'); };
 
 export function Customers({ id }) {
   const [kw, setKw] = useState('');
@@ -35,7 +39,7 @@ export function Customers({ id }) {
     <div class="slips" style="margin-top:12px">${rows.slice(0, max).map((c) => { const o = past.get(c.id); return html`<${Slip} key=${c.id} href=${'#/c/' + c.id} on=${c.id === id} tint="blue" stub=${tail(c.phone) || '沒留'} zh=${!c.phone} title=${c.name || '沒留姓名'}>
       <span class="l2">${o ? [o.n && `修過 ${o.n} 次`, o.buy && `買過 ${o.buy} 次`].filter(Boolean).join('，') : '還沒有紀錄'}</span>${o && html`<span class="l2">最近 ${showDate(o.last)}，${o.what}</span>`}</${Slip}>`; })}</div>
     ${rows.length > max && html`<button class="btn line more" onClick=${() => setMax(max + 100)}>再看 ${Math.min(100, rows.length - max)} 位</button>`}
-    ${rows.length === 0 && html`<div class="empty"><p>${k ? '找不到這位客人。' : '開維修單或賣手機時，客人會自動存到這裡，不用另外建檔。'}</p></div>`}
+    ${rows.length === 0 && html`<div class="empty"><p>${k ? '找不到這位客人。' : '開維修單或賣手機時，客人會自動存到這裡，不用另外建檔。'}</p>${okPhone(cleanPhone(kw)) && S.shop.mall != null && html`<button class="btn line" onClick=${() => clearMall(cleanPhone(kw))}>重設他在商城的密碼</button>`}</div>`}
   </section>
   <${Pane} id=${id} empty="點左邊的客人看維修紀錄">${current ? html`<${Customer} key=${id} c=${current} />` : html`<${Missing} what="這位客人" to="客戶" />`}</${Pane}>`;
 }
@@ -45,7 +49,8 @@ const ownOps = (id, patch) => ['tickets', 'sales', 'phones'].flatMap((col) => (S
 const inTurn = (ops, text) => { for (let i = 0; i < ops.length; i += 300) save(ops.slice(i, i + 300), i ? '' : text); };
 
 // 客人要求刪除個資：他的單留著，名字、電話、收件照片和簽名拿掉
-export const forgotten = (col, x) => (col === 'tickets' ? { customerId: '', name: '已刪除的客人', phone: '', contact: '', passcode: '', ...(x.shots?.length && { shots: [] }), ...(signsOf(x).length && { check: { ...x.check, sign: '', was: [] } }) } : { customerId: '' });
+export const GONE = '已刪除的客人';
+export const forgotten = (col, x) => (col === 'tickets' ? { customerId: '', name: GONE, phone: '', contact: '', passcode: '', ...(x.shots?.length && { shots: [] }), ...(signsOf(x).length && { check: { ...x.check, sign: '', was: [] } }) } : { customerId: '' });
 
 // 同一個人有兩份資料：把這一位的紀錄全部搬到另一位名下
 function Merge({ c, onClose }) {
@@ -63,7 +68,7 @@ function Merge({ c, onClose }) {
   };
   return html`<${Modal} title="跟哪一位是同一個人？" onClose=${onClose}><div class="stick find" style="margin:0"><input type="search" placeholder="末三碼、電話、姓名" aria-label="找客人" value=${kw} onInput=${(e) => setKw(e.target.value)} /></div>
     ${rows.map((x) => html`<button class="pick" key=${x.id} onClick=${() => into(x)}><span><strong>${x.name || '沒留姓名'}</strong><small>${showPhone(x.phone) || '沒留電話'}</small></span><span class="n"><small>${historyOf(x.id).length} 筆</small></span></button>`)}
-    ${!rows.length && html`<div class="empty"><p>${k ? '找不到這位客人。' : '打電話或姓名找另一位。'}</p></div>`}</${Modal}>`;
+    ${!rows.length && html`<div class="empty"><p>${k ? '找不到這位客人。' : '輸入電話或姓名，找另一位。'}</p></div>`}</${Modal}>`;
 }
 
 // 客人自己查紀錄：帳號是電話，第一次用查詢碼設密碼
@@ -81,12 +86,16 @@ export function Customer({ c }) {
   const past = historyOf(c.id), [dlg, setDlg] = useState(false);
   const edit = (patch) => save([up('customers', c.id, patch)], '已儲存');
   const spent = past.reduce((a, x) => a + (x.t ? (OPEN.includes(x.t.status) ? 0 : x.t.price || 0) : x.s ? x.s.total : x.h.soldPrice || 0), 0);
+  // 他送進來、還沒處理的（剛填的維修單、商城預訂、回收同意書），還有幫他留的手機，上面也有他的姓名電話
+  const his = (x) => !!c.phone && x?.phone === c.phone, inbox = () => ['intakes', 'orders', 'sells'].flatMap((t) => (S.all[t] || []).filter(his).map((x) => [t, x.id]));
   const remove = async () => {
-    if (!(await ask({ title: `刪除 ${c.name || '這位客人'} 的資料？`, body: past.length ? `這位客人有 ${past.length} 筆紀錄。維修單會留著，但姓名電話會一起從維修單上清掉。` : '姓名和電話會刪掉，找不回來。', ok: '刪除客戶資料', red: true }))) return;
+    const left = inbox().length;
+    if (!(await ask({ title: `刪除 ${c.name || '這位客人'} 的資料？`, body: `${past.length ? `這位客人有 ${past.length} 筆紀錄。維修單會留著，但姓名電話會一起從維修單上清掉。` : '姓名和電話會刪掉，找不回來。'}${left ? `他剛送來、還沒處理的 ${left} 件（維修單、預訂、同意書）也會一起刪掉。` : ''}他賣過手機給店裡的話，那份賣家資料照同意書留 5 年，不在這裡刪。`, ok: '刪除客戶資料', red: true }))) return;
     // 客人要求刪除個資時，維修單上的姓名電話也要一起清掉
     // 收件的照片和簽名也是他的個資，一起刪
     const ops = ownOps(c.id, forgotten);
     const files = (S.whole.tickets || S.tickets).filter((t) => t.customerId === c.id).flatMap((t) => [...(t.shots || []).map((x) => ({ op: 'delete', path: ['shots', x.id] })), ...signsOf(t).map((x) => ({ op: 'delete', path: ['signs', x] }))]);
+    files.push(...inbox().flatMap(([t, id]) => (t === 'sells' ? dropSell(id) : [{ op: 'delete', path: [t, id] }])), ...(S.whole.phones || S.phones).filter((h) => his(h.hold)).map((h) => up('phones', h.id, { hold: null, ...(h.status === 'hold' && { status: 'stock' }) })));
     // 登入過的手機，裡面也有他的電話
     const drop = dropPhone(c.phone, c.id), seen = drop.some((x) => x.op === 'delete') ? await backend.visitors(c.phone).catch(() => []) : [];
     inTurn([up('customers', c.id, { deleted: true, purged: true, name: '', phone: '', line: '', note: '', ...NO_LOGIN }), ...drop, ...seen.flatMap((id) => ['guests', 'asks'].map((t) => ({ op: 'delete', path: [t, id] }))), ...ops, ...files], '客戶資料已刪除');

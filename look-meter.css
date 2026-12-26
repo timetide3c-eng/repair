@@ -29,6 +29,7 @@
 [data-ui="meter"] nav .stub, [data-ui="meter"] nav .form .stub, [data-ui="meter"] nav .admin .stub { border: 0; background: none; }
 [data-ui="meter"] nav .stub svg { box-sizing: content-box; width: 26px; height: 26px; padding: 12px; border-radius: 50%; background: var(--well); box-shadow: 0 0 0 2px var(--lamp), 0 0 14px var(--lamp); color: var(--lamp); --lamp: #86ADFF; }
 [data-ui="meter"] nav .form .stub svg { --lamp: #F0B03C; }
+[data-ui="meter"] nav .sell .stub svg { --lamp: #93D85F; }
 [data-ui="meter"] nav .admin .stub svg { --lamp: #B3AA9D; box-shadow: 0 0 0 2px var(--lamp); }
 [data-ui="meter"] nav .in { padding: 14px 16px 14px 4px; }
 [data-ui="meter"] nav .in strong { font-size: 22px; }
@@ -41,9 +42,9 @@
 [data-ui="meter"].staff nav .admin .stub { background: none; }
 [data-ui="meter"].staff nav .admin .stub svg { --lamp: #93D85F; box-shadow: 0 0 0 2px var(--lamp), 0 0 14px var(--lamp); }
 [data-ui="meter"].staff nav .admin .in span { color: #E9F4F6; }
-[data-ui="meter"].staff nav .form { min-height: 92px; background: var(--paper); box-shadow: inset 0 0 0 1px #5F574F; }
-[data-ui="meter"].staff nav .form strong { font-size: 22px; }
-[data-ui="meter"].staff nav .form .in span { color: var(--ink-2); }
+[data-ui="meter"].staff #front .form { min-height: 92px; background: var(--paper); box-shadow: inset 0 0 0 1px #5F574F; }
+[data-ui="meter"].staff #front .form strong { font-size: 22px; }
+[data-ui="meter"].staff #front .form .in span { color: var(--ink-2); }
 
 /* ── 填單：上面的讀數窗會跟著電話亮起末三碼 ── */
 [data-ui="meter"] .wrap .stub { border: 1px solid #5F574F; border-radius: 8px; background: var(--well); }
@@ -68,6 +69,7 @@
 [data-ui="meter"] .send:disabled { background: #4C4641; color: var(--ink-2); }
 [data-ui="meter"] .me { background: #28331E; box-shadow: inset 0 0 0 1px #6A8A49; color: var(--ink); }
 [data-ui="meter"] .fail { background: #55221C; color: #FFDDD7; }
+[data-ui="meter"] .idcard { box-shadow: inset 0 0 0 1px var(--edge); }
 [data-ui="meter"] .done .stub { border-radius: 8px; }
 [data-ui="meter"] .after dt { color: var(--ink-2); }
 
@@ -101,3 +103,13 @@
 [data-ui="meter"] #app .slip .in { padding: 11px 6px 11px 8px; }
 [data-ui="meter"] #app + .slip + .btn, [data-ui="meter"] #app .btn.white { margin-top: 22px; }
 [data-ui="meter"] .btn.grey { background: none; color: var(--ink); box-shadow: inset 0 0 0 1px #A79E92; }
+
+/* ── 商城 ── */
+[data-ui="meter"] nav .mall .stub svg { --lamp: #F0B03C; }
+[data-ui="meter"] .ware { border-radius: 8px; box-shadow: 0 0 0 1px #5F574F; }
+[data-ui="meter"] .ware .t { border-top: 1px solid #5F574F; } [data-ui="meter"] .ware .t::before, [data-ui="meter"] .ware .t::after { display: none; }
+[data-ui="meter"] .ware b, [data-ui="meter"] .price { color: var(--amber); }
+[data-ui="meter"] .item { box-shadow: 0 0 0 1px #5F574F; }
+[data-ui="meter"] .book { border-top: 1px solid var(--rule); }
+[data-ui="meter"] .step button { box-shadow: inset 0 0 0 1px var(--edge); } [data-ui="meter"] .step button:disabled { color: #857B71; }
+[data-ui="meter"] .ok { background: #28331E; box-shadow: inset 0 0 0 1px #6A8A49; }

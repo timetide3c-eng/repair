@@ -6,10 +6,10 @@
 //
 // 省流量的做法：每台裝置會把看過的資料存一份在自己身上，下次打開只跟資料庫要
 // 「上次之後有變動的」。這樣資料累積到幾千筆，還是在免費額度內，搜尋也不用等網路。
-import { AI_MODELS, BASE, FIREBASE, RECAPTCHA_KEY, TENANT, keyOf } from './config.js?v=24';
-import * as fb from './lib-firebase.js?v=24';
-import { cut, hideCosts } from './costs.js?v=24';
-import { accountOf, deviceName, hashOf, sees } from './pass.js?v=24';
+import { AI_MODELS, BASE, FIREBASE, RECAPTCHA_KEY, TENANT, keyOf } from './config.js?v=25';
+import * as fb from './lib-firebase.js?v=25';
+import { cut, hideCosts } from './costs.js?v=25';
+import { accountOf, deviceName, hashOf, sees } from './pass.js?v=25';
 
 // ── 存在這台裝置上的快取（IndexedDB） ─────────────────────────────
 const local = (() => {
@@ -103,7 +103,8 @@ const OVERLAP = 2 * 60 * 1000;
 // ── 密碼專用的路 ──
 // 直接送到資料庫，不經過資料庫套件，所以不會留在這台裝置的快取裡
 const TOP = `projects/${FIREBASE.projectId}/databases/(default)/documents`, DOCS = [TOP, ...BASE].join('/');
-const typed = (v) => (v == null ? { nullValue: null } : typeof v === 'string' ? { stringValue: v } : typeof v === 'boolean' ? { booleanValue: v } : { integerValue: String(v) });
+const typed = (v) => (v == null ? { nullValue: null } : typeof v === 'string' ? { stringValue: v } : typeof v === 'boolean' ? { booleanValue: v } : typeof v === 'object' ? { mapValue: { fields: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, typed(x)])) } } : { integerValue: String(v) });
+const untyped = (v) => ('mapValue' in v ? Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, untyped(x)])) : 'integerValue' in v ? Number(v.integerValue) : 'timestampValue' in v ? Date.parse(v.timestampValue) : 'nullValue' in v ? null : Object.values(v)[0]);
 const write = (path, data, stamp = [], fresh) => ({
   update: { name: `${DOCS}/${path.join('/')}`, fields: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, typed(v)])) },
   updateTransforms: stamp.map((fieldPath) => ({ fieldPath, setToServerValue: 'REQUEST_TIME' })),
@@ -123,6 +124,7 @@ async function call(user, path, body) {
   throw Object.assign(new Error(j.error?.message || `HTTP ${r.status}`), { code: code || 'unavailable' });
 }
 const send = (user, writes) => call(user, ':commit', { writes });
+const read = async (user, path) => { const r = await call(user, path).catch((e) => { if (e.code === 'not-found') return null; throw e; }); return r && Object.fromEntries(Object.entries(r.fields || {}).map(([k, v]) => [k, untyped(v)])); };
 
 export function createBackend() {
   // admin.html?root：老闆的救命入口，用老闆的 Google 直接進去。重新整理就登出，什麼都不留在裝置上
@@ -275,14 +277,14 @@ export function createBackend() {
   };
   // 開著的時候一直盯著：被老闆登出、停用、改了權限，馬上生效
   const guard = (me) => {
-    const kicked = (e) => { if (e.code === 'permission-denied') out('kick'); };
-    hold((ok, bad) => fb.onSnapshot(at('sessions', me.uid), (s) => { ok(); if (!s.metadata.fromCache && s.data()?.who !== me.id) out('kick'); }, bad), kicked);
+    const kicked = (e) => { if (e.code === 'permission-denied') out('kick', false, true); };
+    hold((ok, bad) => fb.onSnapshot(at('sessions', me.uid), (s) => { ok(); if (!s.metadata.fromCache && s.data()?.who !== me.id) out('kick', false, true); }, bad), kicked);
     let turning = false;
     hold((ok, bad) => fb.onSnapshot(at('staff', me.id), async (s) => {
       ok();
       if (s.metadata.fromCache || turning) return;
       const now = profile(me.id, s.data());
-      if (!now) return out('kick');
+      if (!now) return out('kick', false, true);
       if (JSON.stringify(now) === JSON.stringify(me)) return;
       turning = true;
       // 權限改了要重開。還沒送完的先等它送完，不然等一下清快取會一起清掉
@@ -313,6 +315,7 @@ export function createBackend() {
     try {
       if (auth.currentUser) { await bye(); await fb.signOut(auth); }
       if (box.currentUser && (await call(box.currentUser, `/devices/${box.currentUser.uid}`).catch((e) => { if (e.code === 'not-found' || e.code === 'shiji/device') return null; throw e; }))) return tell({ step: 'login' });
+      if (box.currentUser) { await store.clear(); await fb.clearIndexedDbPersistence(db).catch(() => mark.set(WIPE, '1')); } // 這台被老闆移除了：留在這台的客戶資料也清掉
       const old = await oldLogin();
       if (old) return await knock(old);
       ready();
@@ -520,9 +523,9 @@ export function createBackend() {
       return keep(() => { dead = true; clearTimeout(saving); clearTimeout(again); clearTimeout(retry); views.delete(name); stop(); });
     },
 
-    // 客人剛送出、還沒收的單
-    watchIntakes(onData, onError) {
-      const q = fb.query(listOf('intakes'), fb.orderBy('createdAt', 'desc'), fb.limit(50));
+    // 客人剛送出、還沒處理的：intakes 維修單、sells 回收同意書、orders 商城預訂
+    watchInbox(name, onData, onError) {
+      const q = fb.query(listOf(name), fb.orderBy('createdAt', 'desc'), fb.limit(50));
       return hold((ok, bad) => fb.onSnapshot(q, (s) => { ok(); onData(s.docs.map(rowOf)); }, bad), onError);
     },
     watchShop(onData, onError) {
@@ -542,11 +545,16 @@ export function createBackend() {
     async shot(id) { const s = await fb.getDoc(at('shots', id)); return s.exists() ? s.data().img : ''; },
     async signature(id) { const s = await fb.getDoc(at('signs', id)); return s.exists() ? rowOf(s) : null; },
     // 這支電話的客人登入過沒有，最近一次什麼時候。visitors：登入過的每一台
-    async joined(phone) { return (await guestsOf(phone)).reduce((m, x) => Math.max(m, x.at || 0), 0) || null; },
+    async joined(phone) { return (await guestsOf(phone)).filter((x) => !x.self).reduce((m, x) => Math.max(m, x.at || 0), 0) || null; },
     visitors: async (phone) => (await guestsOf(phone)).map((x) => x.id),
-    // 二手機賣家的個資：直接跟資料庫說，不經過套件，這台裝置才不會留一份。所以一定要有網路
-    saveSeller: (id, data) => send(auth.currentUser, [write(['buys', id], data, ['at'])]),
-    async seller(id) { const r = await call(auth.currentUser, `/buys/${id}`).catch((e) => { if (e.code === 'not-found') return null; throw e; }); return r && { id, ...Object.fromEntries(Object.entries(r.fields || {}).map(([k, v]) => [k, 'integerValue' in v ? Number(v.integerValue) : 'timestampValue' in v ? Date.parse(v.timestampValue) : Object.values(v)[0]])) }; },
+    // 二手機賣家的個資、證件照片：直接跟資料庫說，不經過套件，這台裝置才不會留一份。所以一定要有網路
+    // pics：店員自己拍的證件照片 { a, b }，跟賣家資料一起送，不會只存到一半
+    saveSeller: (id, data, pics = {}) => send(auth.currentUser, [write(['buys', id], data, ['at']), ...Object.entries(pics).map(([k, img]) => write(['idpics', `${id}-${k}`], { img, of: id }, ['at']))]),
+    async seller(id) { const r = await read(auth.currentUser, `/buys/${id}`); return r && { id, ...r }; },
+    idPic: async (id) => (await read(auth.currentUser, `/idpics/${id}`))?.img || '',
+    // 商城：商品照片，和現在給客人看的清單是哪一份
+    async mallPic(id) { const s = await fb.getDoc(at('mallpics', id)); return s.exists() ? s.data().img : ''; },
+    async shelfNow() { const s = await fb.getDocFromServer(at('shelf', '99')); return s.exists() ? s.data() : null; },
     // 整個資料表，備份用（畫面上的進出紀錄只有最近 400 天）
     // 備份用，整份都要。沒連上網路時只拿得到這台存的一部分，那不能算備份
     async whole(name) {

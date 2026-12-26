@@ -1,25 +1,26 @@
 // admin.js：版面、進門、開始同步資料
-import { HIDDEN, JOINED, dropCosts, joinCosts, leaked } from './costs.js?v=24';
-import { DEMO_NAME, getShop, keepBrand, lastBrand, tabIcon } from './shop.js?v=24';
-import { ALL, AskBox, DEMO, Logo, ModelLists, Nav, READY, S, TENANT, ToastBox, backend, can, cx, hooks, html, inStore, keyOf, locked, multi, myStores, pageUrl, render, set, setBackend, short, splitUp, toast, useStore } from './core.js?v=24';
-import { mirrorOps } from './money.js?v=24';
-import { PrintRoom } from './paper.js?v=24';
-import { oldShotOps } from './check.js?v=24';
-import { oldSellerOps } from './seller.js?v=24';
-import { Tickets } from './tickets.js?v=24';
-import { Parts } from './stock.js?v=24';
-import { Purchases, Vendors } from './purchases.js?v=24';
-import { Ledger, Returns } from './ng.js?v=24';
-import { Sales } from './sales.js?v=24';
-import { Phones } from './phones.js?v=24';
-import { Customers } from './customers.js?v=24';
-import { refreshCards, sweepOld } from './cards.js?v=24';
-import { gateOf } from './stores.js?v=24';
-import { Gone, Shut, leaseOf, leaseStrip, lockGate } from './lease.js?v=24';
-import { Daily } from './drawer.js?v=24';
-import { Report } from './report.js?v=24';
-import { Door, dozed, watchIdle } from './door.js?v=24';
-import { Settings } from './settings.js?v=24';
+import { HIDDEN, JOINED, dropCosts, joinCosts, leaked } from './costs.js?v=25';
+import { DEMO_NAME, getShop, keepBrand, lastBrand, tabIcon } from './shop.js?v=25';
+import { ALL, AskBox, DEMO, Logo, ModelLists, Nav, READY, S, TENANT, ToastBox, backend, can, cx, hooks, html, inStore, keyOf, locked, multi, myStores, pageUrl, render, set, setBackend, short, splitUp, toast, useStore } from './core.js?v=25';
+import { mirrorOps } from './money.js?v=25';
+import { PrintRoom } from './paper.js?v=25';
+import { oldShotOps } from './check.js?v=25';
+import { oldSellOps, oldSellerOps } from './seller.js?v=25';
+import { Tickets } from './tickets.js?v=25';
+import { Parts } from './stock.js?v=25';
+import { Purchases, Vendors } from './purchases.js?v=25';
+import { Ledger, Returns } from './ng.js?v=25';
+import { Sales } from './sales.js?v=25';
+import { Phones } from './phones.js?v=25';
+import { Customers } from './customers.js?v=25';
+import { refreshCards, sweepOld } from './cards.js?v=25';
+import { gateOf } from './stores.js?v=25';
+import { Mall, oldMallOps, oldOrderOps, refreshShelf } from './shelf.js?v=25';
+import { Gone, Shut, leaseOf, leaseStrip, lockGate } from './lease.js?v=25';
+import { Daily } from './drawer.js?v=25';
+import { Report } from './report.js?v=25';
+import { Door, dozed, watchIdle } from './door.js?v=25';
+import { Settings } from './settings.js?v=25';
 
 const spell = (ms) => (ms < 72e5 ? `${Math.round(ms / 6e4)} 分鐘` : ms < 1728e5 ? `${Math.round(ms / 36e5)} 小時` : `${Math.round(ms / 864e5)} 天`);
 function App() {
@@ -33,7 +34,7 @@ function App() {
   if (leaseOf().state === 'shut') return html`<${Shut} /><${AskBox} /><${ToastBox} />`;
   const loading = TABLES.some((k) => !S[k]), Till = can('report') ? Report : Daily;
   const gate = !loading && (lockGate(r) || gateOf(r)); // 有分店的時候：先選哪一家店，或這一筆是別家店的
-  const Page = { t: Tickets, p: Parts, k: Sales, i: can('cost') ? Purchases : Parts, n: Returns, v: Vendors, l: Ledger, h: Phones, c: Customers, r: Till, d: Till, s: Settings }[r.tab];
+  const Page = { t: Tickets, p: Parts, m: Mall, k: Sales, i: can('cost') ? Purchases : Parts, n: Returns, v: Vendors, l: Ledger, h: Phones, c: Customers, r: Till, d: Till, s: Settings }[r.tab];
   const wide = 'lrsd'.includes(r.tab);
   const strip = S.newer ? html`<p class="strip" role="status">後台有新版本<button onClick=${() => location.reload()}>更新</button></p>`
     : S.stuck ? html`<p class="strip" role="status">連不上資料庫（沒網路，或今天的免費額度用完了），${S.waiting} 筆修改會在連上後自動存</p>`
@@ -47,6 +48,8 @@ function App() {
 
 // ═════════ 同步資料 ═════════
 
+const INBOX = ['intakes', 'sells', 'orders']; // 客人自己送進來、還沒處理的
+const LATER = 2500 + Math.random() * 2500; // 別台改的，等改的那一台先整理客人的紀錄；每台等的時間不一樣，才不會一起寫
 const TABLES = ['tickets', 'parts', 'phones', 'customers', 'vendors', 'purchases', 'returns', 'moves', 'sales', 'drawer', 'closes', 'cash'];
 const lists = {}, whole = {}, live = new Set(); // 資料庫給的原樣：沒刪掉的、連刪掉的、已經對過的
 let names = [], costs = null;
@@ -75,9 +78,9 @@ function show(name) {
 // 換一家店看，或店的名單變了：每一份重新挑一次
 function sortOut() {
   const mine = myStores();
-  if (multi() && !(S.store === ALL ? mine.length > 1 : mine.some((x) => x.id === S.store))) S.store = mine[0]?.id ?? '';
+  if (multi() && !(S.store === ALL ? mine.length > 1 : mine.some((x) => x.id === S.store))) S.store = mine.length ? mine[0].id : '-'; // '-'：他上班的店都關了，什麼都不給看
   const patch = {};
-  for (const t of [...names, 'intakes']) if (S.all[t]) patch[t] = splitUp(t) ? S.all[t].filter(inStore) : S.all[t];
+  for (const t of [...names, ...INBOX]) if (S.all[t]) patch[t] = splitUp(t) ? S.all[t].filter(inStore) : S.all[t];
   set(patch);
 }
 
@@ -103,6 +106,9 @@ function tidyUp() {
       if (S.role === 'owner') for (const t of HIDDEN) { const ids = old(t); if (ids.length) await backend.tidy(t, ids); }
       if (S.role === 'owner') for (const ops of oldShotOps()) await backend.commit(ops, true); // 取件很久的照片
       if (S.role === 'owner' && oldSellerOps().length) await backend.commit(oldSellerOps(), true); // 滿 5 年的賣家資料
+      if (oldSellOps().length) await backend.commit(oldSellOps(), true); // 7 天沒收的回收同意書
+      if (S.role === 'owner') for (const ops of oldMallOps()) await backend.commit(ops, true); // 賣掉很久的商品照片
+      if (S.role === 'owner' && oldOrderOps().length) await backend.commit(oldOrderOps(), true);
       if (S.role === 'owner') await sweepOld();
     } catch (e) { failed++; console.error('整理', e); }
   }, 1500);
@@ -130,15 +136,31 @@ function startWatching() {
       if (name === 'tickets') heat(more.cold);
       S.whole[name] = more.all;
       show(name);
-      if (['tickets', 'sales', 'phones', 'customers'].includes(name)) refreshCards(3000);
+      if (['tickets', 'sales', 'phones', 'customers'].includes(name)) refreshCards(LATER);
+      if (['phones', 'parts'].includes(name) && live.has('phones') && live.has('parts')) refreshShelf();
       tidyUp();
     }, fail(name), name === 'moves' ? { days: 400 } : {});
   }
   // 開著後台時有新的進來才跳提醒，剛打開時不跳
-  const notice = (key, text) => { let first = true; return (every) => { well(key); S.all[key] = every; const list = every.filter(inStore), fresh = !first && list.some((x) => !S[key].find((y) => y.id === x.id)); first = false; set({ [key]: list }); if (fresh) toast(text, { go: 't' }); document.title = `${list.length ? `（${list.length}）` : ''}${short()}後台`; }; };
-  backend.watchIntakes(notice('intakes', '有客人送出新的維修單'), fail('intakes'));
+  const notice = (key, text, go) => {
+    let first = true;
+    return (every) => {
+      well(key);
+      S.all[key] = every;
+      const list = every.filter(inStore), fresh = !first && list.some((x) => !S[key].find((y) => y.id === x.id));
+      first = false;
+      set({ [key]: list });
+      if (fresh) toast(text, { go });
+      const n = INBOX.reduce((a, k) => a + S[k].filter((x) => x.status !== 'kept').length, 0);
+      document.title = `${n ? `（${n}）` : ''}${short()}後台`;
+      if (key === 'sells') tidyUp();
+    };
+  };
+  backend.watchInbox('intakes', notice('intakes', '有客人送出新的維修單', 't'), fail('intakes'));
+  if (can('cost')) backend.watchInbox('sells', notice('sells', '有客人送出手機回收同意書', 'h'), fail('sells'));
+  backend.watchInbox('orders', notice('orders', '有客人在商城預訂', 'm'), fail('orders'));
   // 沒有自己選過介面的裝置，下次打開就跟著店家選的
-  backend.watchShop((shop) => { const was = JSON.stringify(S.shop.stores || []); keepStores(shop); well('shop'); set({ shop }); if (JSON.stringify(shop.stores || []) !== was) sortOut(); }, fail('shop'));
+  backend.watchShop((shop) => { const was = JSON.stringify(S.shop.stores || []); keepStores(shop); well('shop'); set({ shop }); if (live.has('phones') && live.has('parts')) refreshShelf(); if (JSON.stringify(shop.stores || []) !== was) sortOut(); }, fail('shop'));
   if (TENANT) backend.watchLease((lease) => {
     const was = leaseOf().state;
     well('lease'); set({ lease });
@@ -162,11 +184,11 @@ if (TENANT) {
   if (READY && !DEMO) getShop().then((s) => (s.gone || (s.shut && S.step !== 'in') ? set({ step: 'gone', shop: { ...S.shop, name: s.name || '', logo: s.logo || '' } }) : set({ shop: { ...S.shop, name: s.name || '', logo: s.logo || '' } }))).catch(() => {});
 }
 
-const { createBackend } = await (DEMO ? import('./demo.js?v=24') : import('./data.js?v=24'));
+const { createBackend } = await (DEMO ? import('./demo.js?v=25') : import('./data.js?v=25'));
 if (READY) {
   const b = createBackend(), send = b.commit;
   // 租約到期的店，自動整理的那些也不用送，送了也會被擋下來
-  if (TENANT) b.commit = (ops, auto) => (locked() && auto ? Promise.resolve() : send.call(b, ops, auto));
+  if (TENANT) b.commit = (ops, auto) => (locked() && auto && !ops.every((o) => o.op === 'delete' && ['sells', 'idpics'].includes(o.path[0])) ? Promise.resolve() : send.call(b, ops, auto));
   setBackend(b);
   watchIdle();
   backend.start(({ step, me, left, flushed, lost, ...door }) => {
@@ -220,6 +242,7 @@ setInterval(() => { const a = Date.now(), b = performance.now(); if (Math.abs(a 
 const root = document.getElementById('app');
 root.textContent = '';
 render(html`<${App} />`, root);
+window.appReady = true; document.getElementById('late')?.remove();
 const card = document.createElement('div');
 document.body.append(card);
 render(html`<${PrintRoom} />`, card);

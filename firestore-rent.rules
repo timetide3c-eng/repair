@@ -132,8 +132,130 @@ service cloud.firestore {
 
       match /intakes/{id} {
         allow create: if live() && (id.matches('^[A-Za-z0-9]{20}$') && validIntake(request.resource.data));
+        // 網路不好，客人那邊沒收到回覆、同一份又送一次：內容一模一樣就收，不會變兩張
+        allow update: if live() && (staff() || (validIntake(request.resource.data) && changed().hasOnly(['createdAt'])));
         allow read: if seen() && (staff());
-        allow update, delete: if live() && (staff());
+        allow delete: if live() && (staff());
+      }
+
+      // ── 客人賣手機給店裡 ──
+      // 客人自己填的回收同意書，連證件正反面的照片一次送進來，少一張就整份不收。
+      // 收進庫存以前，可以進貨的人看得到，才能核對；收完這一份就刪掉，資料搬到 buys，只剩老闆看得到
+      function validSell(d) {
+        return d.keys().hasOnly(['name', 'phone', 'addr', 'model', 'price', 'words', 'path', 'box', 'store', 'createdAt'])
+          && d.keys().hasAll(['name', 'phone', 'addr', 'model', 'words', 'path', 'box', 'createdAt'])
+          && text(d, 'name', 30) && d.name.size() > 1
+          && text(d, 'phone', 10) && d.phone.matches('^(09[0-9]{8}|0[1-8][0-9]{7,8})$')
+          && text(d, 'addr', 80) && d.addr.size() > 5
+          && text(d, 'model', 60) && d.model.size() > 1
+          && (!('price' in d) || (d.price is int && d.price > 0 && d.price < 1000000))
+          && text(d, 'words', 2000)
+          && text(d, 'path', 30000) && d.path.size() > 10 && d.path.matches('^M[0-9Mlh -]+$') // 簽名只能是線條
+          && text(d, 'box', 60) && d.box.matches('^-?[0-9]+ -?[0-9]+ [0-9]+ [0-9]+$')
+          && (!('store' in d) || text(d, 'store', 12))
+          && d.createdAt == request.time;
+      }
+      match /sells/{id} {
+        // 照片一定要是這次一起送的：不然收完以後，有人用同一個編號再造一份假的同意書，就又看得到舊照片
+        allow create: if live() && (id.matches('^[A-Za-z0-9]{20}$') && validSell(request.resource.data)
+          && !exists(/databases/$(database)/documents/shops/$(sid)/idpics/$(id + '-a'))
+          && !exists(/databases/$(database)/documents/shops/$(sid)/idpics/$(id + '-b'))
+          && getAfter(/databases/$(database)/documents/shops/$(sid)/idpics/$(id + '-a')).data.at == request.time
+          && getAfter(/databases/$(database)/documents/shops/$(sid)/idpics/$(id + '-b')).data.at == request.time
+          && getAfter(/databases/$(database)/documents/shops/$(sid)/limits/sells).data.id == id);
+        allow update: if live() && (validSell(request.resource.data) && changed().hasOnly(['createdAt'])); // 一模一樣的又送一次
+        allow read: if seen() && (can('cost'));
+        allow delete: if seen() && (can('cost'));
+      }
+      // 證件照片（正面 a、反面 b）。在拍的那台裝置上就蓋好浮水印了。of：是哪一份同意書，或店員自己拍的時候是哪一支手機。
+      // 同意書還沒處理的時候，可以進貨的人看得到；收進庫存以後只有老闆看得到、刪得掉。誰都不能換掉
+      match /idpics/{id} {
+        function waiting() {
+          return exists(/databases/$(database)/documents/shops/$(sid)/sells/$(resource.data.of));
+        }
+        allow get: if seen() && (boss() || (can('cost') && waiting()));
+        allow delete: if seen() && (boss() || (can('cost') && waiting()));
+        allow create: if live() && (validPic(request.resource.data)
+          && (getAfter(/databases/$(database)/documents/shops/$(sid)/sells/$(request.resource.data.of)).data.createdAt == request.time
+            || (can('cost') && !exists(/databases/$(database)/documents/shops/$(sid)/sells/$(request.resource.data.of))))); // 客人送的那兩張，店員不能換成別的
+        // 網路不好，同一張又送一次：內容要一模一樣
+        allow update: if live() && (can('cost') && changed().hasOnly(['at']) && request.resource.data.at == request.time);
+        function validPic(d) {
+          return d.keys().hasOnly(['img', 'of', 'at'])
+            && text(d, 'img', 400000) && text(d, 'of', 40)
+            && (id == d.of + '-a' || id == d.of + '-b')
+            && d.at == request.time;
+        }
+      }
+
+      // ── 商城 ──
+      // 客人看得到的商品（shelf）和照片（mallpics），誰都可以看，所以裡面只有品名、價錢、說明，沒有成本、IMEI。
+      // 內容是後台照庫存整理好放進去的：賣掉一支手機，那台裝置就會把它拿下來，所以店裡的人都要能寫
+      match /shelf/{id} {
+        allow get: if seen();
+        allow list: if seen() && (staff());
+        allow delete: if live() && (staff());
+        allow create, update: if live() && (staff() && id.matches('^[0-9]{1,2}$'));
+      }
+      match /mallpics/{id} {
+        allow get: if seen();
+        allow create: if live() && ((can('stock') || can('cost')) && text(request.resource.data, 'img', 250000));
+        allow delete: if live() && (can('stock') || can('cost'));
+      }
+      // 客人預訂：登入以後留姓名，到店付錢拿貨。電話一定是登入的那一支。
+      // self：用自己設的密碼登入的（見下面的 buyers），電話還沒有人確認過
+      function validOrder(d) {
+        return d.keys().hasOnly(['name', 'phone', 'item', 'title', 'price', 'qty', 'note', 'store', 'self', 'key', 'createdAt'])
+          && d.keys().hasAll(['name', 'phone', 'item', 'title', 'price', 'qty', 'note', 'createdAt'])
+          && text(d, 'name', 30) && d.name.size() > 0
+          && text(d, 'phone', 10) && d.phone.matches('^(09[0-9]{8}|0[1-8][0-9]{7,8})$')
+          && text(d, 'item', 40) && text(d, 'title', 80) && text(d, 'note', 200)
+          && d.price is int && d.price >= 0 && d.price < 1000000
+          && d.qty is int && d.qty > 0 && d.qty < 100
+          && (!('store' in d) || text(d, 'store', 12))
+          && (!('key' in d) || text(d, 'key', 20)) // 這一次送出的編號，用來認出「其實已經送到了」
+          && d.createdAt == request.time;
+      }
+      match /orders/{id} {
+        function mine() { // 自己的預訂。用自己設的密碼登入的，只看得到那樣訂的，看不到這支電話以前登入過訂的
+          return signedIn() && resource.data.phone == guest().phone && (!('self' in guest()) || resource.data.self == true);
+        }
+        // 自己設密碼的，一支電話最多同時訂五樣（編號是電話加 1 到 5），份數也跟老客人分開算，一個人才塞不滿大家的
+        allow create: if live() && (validOrder(request.resource.data)
+          && signedIn() && request.resource.data.phone == guest().phone
+          && request.resource.data.get('self', false) == guest().get('self', false)
+          && get(/databases/$(database)/documents/shops/$(sid)/config/shop).data.get('mall', false) == true // 商城開著才收
+          && ('self' in request.resource.data
+            ? (id.matches('^' + request.resource.data.phone + '-[1-5]$')
+              && getAfter(/databases/$(database)/documents/shops/$(sid)/limits/selfs).data.id == id)
+            : (id.matches('^[A-Za-z0-9]{20}$')
+              && getAfter(/databases/$(database)/documents/shops/$(sid)/limits/orders).data.id == id)));
+        allow read: if seen() && (staff() || mine());
+        allow update: if live() && (staff());
+        // 店家還沒幫他留之前，客人可以自己取消
+        allow delete: if live() && (staff() || (mine() && !('status' in resource.data)));
+      }
+
+      // 外面的人能送的這幾樣，一天最多收幾份，免得有人亂送把免費的空間塞滿。每送一份，這裡一定要跟著加一。
+      // orders 是老客人的預訂，selfs 是自己設密碼的人的預訂
+      match /limits/{kind} {
+        function sent(d) {
+          return kind in ['orders', 'selfs'] ? ordered(getAfter(/databases/$(database)/documents/shops/$(sid)/orders/$(d.id)).data)
+            : getAfter(/databases/$(database)/documents/shops/$(sid)/$(kind)/$(d.id)).data.createdAt == request.time;
+        }
+        function ordered(o) {
+          return o.createdAt == request.time && ('self' in o) == (kind == 'selfs');
+        }
+        allow read: if false;
+        allow create, update: if live() && (kind in ['sells', 'orders', 'selfs', 'buyers']
+          && request.resource.data.keys().hasOnly(['id', 'n', 'from', 'at'])
+          && request.resource.data.at == request.time
+          && sent(request.resource.data)
+          && (resource == null || request.time > resource.data.from + duration.value(1, 'd')
+            ? (request.resource.data.n == 1 && request.resource.data.from == request.time)
+            : (request.resource.data.n == resource.data.n + 1 && request.resource.data.from == resource.data.from
+              && request.resource.data.n <= (kind == 'sells' ? 40 : 100))));
+        allow delete: if live() && (boss());
       }
 
       // ── 客人看自己的紀錄 ──
@@ -189,28 +311,58 @@ service cloud.firestore {
           && request.resource.data.at == request.time
           && request.resource.data.n == resource.data.n + 1
           && (resource.data.n < 10 || request.time > resource.data.at + duration.value(1, 'm')));
-        allow delete: if seen() && (staff() || (request.auth != null
-          && getAfter(/databases/$(database)/documents/shops/$(sid)/guests/$(request.auth.uid)).data.phone == phone
-          && getAfter(/databases/$(database)/documents/shops/$(sid)/guests/$(request.auth.uid)).data.at == request.time));
+        // 用自己設的密碼登入不能拿掉：不然拿別人的電話去設一個，就能一直重來，慢慢猜出他的密碼或查詢碼
+        allow delete: if seen() && (staff() || confirmed(phone));
       }
       match /guests/{uid} {
         allow create, update: if seen() && (request.auth != null && request.auth.uid == uid
-          && request.resource.data.keys().hasOnly(['phone', 'at'])
+          && request.resource.data.keys().hasOnly(['phone', 'at', 'self'])
           && request.resource.data.at == request.time
           && asked(request.resource.data.phone)
-          && ask().proof == getAfter(/databases/$(database)/documents/shops/$(sid)/keys/$(request.resource.data.phone)).data.hash);
+          && ('self' in request.resource.data
+            ? (request.resource.data.self == true && !known(request.resource.data.phone)
+              && ask().proof == getAfter(/databases/$(database)/documents/shops/$(sid)/buyers/$(request.resource.data.phone)).data.hash)
+            : ask().proof == getAfter(/databases/$(database)/documents/shops/$(sid)/keys/$(request.resource.data.phone)).data.hash));
         allow get: if seen() && (request.auth != null && request.auth.uid == uid);
         allow delete: if seen() && (request.auth != null && request.auth.uid == uid);
         allow read: if seen() && (staff());
         allow delete: if seen() && (staff());
       }
-      // 客人看得到的那一張紀錄，內容由後台整理好放進去。密碼重設之後，以前登入的就看不到了
+      // 沒有查詢碼的客人，在商城下單的時候自己設的密碼。電話是不是他的沒有人確認過，所以這樣登入的（self）
+      // 只能預訂、看自己的預訂，看不到維修紀錄。那支電話一用查詢碼設好密碼，自己設的這一份就不能用了
+      match /buyers/{phone} {
+        allow read: if false;
+        allow create: if seen() && (asked(phone) && !known(phone)
+          && request.resource.data.keys().hasOnly(['hash', 'createdAt'])
+          && request.resource.data.hash == ask().proof
+          && request.resource.data.createdAt == request.time
+          && getAfter(/databases/$(database)/documents/shops/$(sid)/limits/buyers).data.id == phone);
+        allow delete: if seen() && (staff() || confirmed(phone));
+      }
+      // 這支電話用查詢碼設過密碼了
+      function known(phone) {
+        return exists(/databases/$(database)/documents/shops/$(sid)/keys/$(phone))
+          && get(/databases/$(database)/documents/shops/$(sid)/keys/$(phone)).data.hash != '';
+      }
+      // 這次用查詢碼、或用查詢碼設的密碼登入成功了
+      function confirmed(phone) {
+        return request.auth != null
+          && getAfter(/databases/$(database)/documents/shops/$(sid)/guests/$(request.auth.uid)).data.phone == phone
+          && getAfter(/databases/$(database)/documents/shops/$(sid)/guests/$(request.auth.uid)).data.at == request.time
+          && !('self' in getAfter(/databases/$(database)/documents/shops/$(sid)/guests/$(request.auth.uid)).data);
+      }
+      function guest() {
+        return get(/databases/$(database)/documents/shops/$(sid)/guests/$(request.auth.uid)).data;
+      }
+      // 登入還有效：密碼重設以後，以前登入的就不算了
+      function signedIn() {
+        return request.auth != null && ('self' in guest()
+          ? (!known(guest().phone) && guest().at >= get(/databases/$(database)/documents/shops/$(sid)/buyers/$(guest().phone)).data.createdAt)
+          : guest().at >= get(/databases/$(database)/documents/shops/$(sid)/keys/$(guest().phone)).data.at);
+      }
+      // 客人看得到的那一張紀錄，內容由後台整理好放進去
       match /cards/{phone} {
-        function guest() {
-          return get(/databases/$(database)/documents/shops/$(sid)/guests/$(request.auth.uid)).data;
-        }
-        allow get: if seen() && (request.auth != null && guest().phone == phone
-          && guest().at >= get(/databases/$(database)/documents/shops/$(sid)/keys/$(phone)).data.at);
+        allow get: if seen() && (signedIn() && guest().phone == phone && !('self' in guest()));
         allow read: if seen() && (staff());
         allow write: if live() && (staff());
       }
@@ -355,6 +507,9 @@ service cloud.firestore {
           return request.resource.data.get('closedAt', null) == resource.data.closedAt
             && !changed().hasAny(['status', 'deposit', 'depositAt', 'depositBy'])
             && (!changed().hasAny(['price']) || changed().hasAny(['mended', 'pays']))
+            // 收客人欠的尾款：欠的一定要跟著少一樣多。兩台都按了「收這筆」，後面那台存不進去，才不會收兩次
+            && (!changed().hasAny(['pays']) || newest().get('kind', '') != 'tail' || newest().amount <= 0
+              || newest().amount == amount(resource.data, 'owe') - amount(request.resource.data, 'owe'))
             && (can('void')
               || (!changed().hasAny(['paid', 'price'])
                 && (!changed().hasAny(['payBy']) || changed().hasAny(['log']))
@@ -394,8 +549,12 @@ service cloud.firestore {
         allow create: if live() && ((can('stock') || can('cost')) && noCost(request.resource.data.keys()));
         // back：取消售出的記號。已經取消過的不能再取消一次，不然錢會退兩次
         allow update: if live() && (staff() && keeps() && once() && noCost(changed())
-          && (can('stock') || can('cost') || changed().hasOnly(['status', 'soldAt', 'soldPrice', 'payBy', 'customerId', 'warrantyDays', 'back', 'log', 'updatedAt']) || dropped())
+          && (can('stock') || can('cost') || changed().hasOnly(['status', 'soldAt', 'soldPrice', 'payBy', 'customerId', 'warrantyDays', 'hold', 'back', 'log', 'updatedAt']) || dropped())
           && (resource.data.get('status', '') != 'sold' || can('void') || !changed().hasAny(['status', 'soldAt', 'soldPrice']))
+          // 賣掉的，別台晚一步按的「賣出」「保留」不能蓋上去，不然那筆錢會變、會不見。要改就先取消售出（back）
+          && (resource.data.get('status', '') != 'sold' || !changed().hasAny(['status', 'soldAt']) || changed().hasAny(['back']))
+          // 幫一個人留著了，不能又改成留給另一個
+          && (resource.data.get('status', '') != 'hold' || request.resource.data.get('status', '') != 'hold' || !changed().hasAny(['hold']))
           && (resource.data.get('status', '') == 'sold' ? noted() : !changed().hasAny(['back']))
           // 跟誰收的（deed）：收的人補一次，之後只有老闆能動，不然賣家資料會跟手機對不起來
           && (!changed().hasAny(['deed']) || boss() || (can('cost') && resource.data.get('deed', null) == null)));
@@ -412,7 +571,7 @@ service cloud.firestore {
         allow create: if live() && ((can('stock') || can('cost')) && noCost(request.resource.data.keys()));
         // 處理過的（換新、退錢、報廢）要先改回待退，才能再處理一次
         allow update: if live() && ((can('stock') || can('cost')) && noCost(changed()) && once()
-          && (!changed().hasAny(['status']) || resource.data.status == 'wait' || request.resource.data.status == 'wait')
+          && (!changed().hasAny(['status', 'doneAt']) || resource.data.status == 'wait' || request.resource.data.status == 'wait')
           && (resource.data.status != 'wait' || !changed().hasAny(['back'])));
         allow delete: if live() && (boss());
       }
@@ -435,12 +594,13 @@ service cloud.firestore {
         allow create: if live() && (staff() && text(request.resource.data, 'img', 500000));
         allow delete: if live() && (can('void'));
       }
-      // 跟客人收二手機：賣家的姓名、證件號碼、電話、地址、簽名。收的人存得進去，只有老闆看得到，存了不能改
+      // 跟客人收二手機：賣家的姓名、證件號碼、電話、地址、簽名。收的人存得進去，只有老闆看得到，存了不能改。
+      // form：客人自己填的那份同意書，簽的當下是什麼樣子就存什麼樣子。pics：證件照片（idpics）在哪一份底下
       match /buys/{id} {
         allow read: if seen() && (boss());
         allow delete: if live() && (boss());
         allow create: if live() && (can('cost')
-          && request.resource.data.keys().hasOnly(['name', 'idNo', 'phone', 'addr', 'ticks', 'proof', 'price', 'payBy', 'title', 'imei', 'words', 'path', 'box', 't', 'by', 'at'])
+          && request.resource.data.keys().hasOnly(['name', 'idNo', 'phone', 'addr', 'ticks', 'proof', 'price', 'payBy', 'title', 'imei', 'words', 'path', 'box', 'form', 'pics', 't', 'by', 'at'])
           && text(request.resource.data, 'name', 30) && text(request.resource.data, 'idNo', 20)
           && text(request.resource.data, 'path', 30000) && request.resource.data.at == request.time);
         // 網路不好，同一份又送一次：內容要一模一樣，只有時間可以不同
@@ -506,7 +666,8 @@ service cloud.firestore {
       // 租用約定：誰、什麼時候同意的
       match /config/deal {
         allow get: if landlord() || (seen() && staff());
-        allow create, update: if seen() && boss() && request.resource.data.at == request.time;
+        allow create: if seen() && boss() && request.resource.data.at == request.time;
+        allow update: if seen() && boss() && request.resource.data.at == request.time && (request.resource.data.v > resource.data.v || request.resource.data.mail != resource.data.mail); // 同意過的不能改，只能再同意新的版本，或換了老闆
       }
       match /config/shop {
         // 開店的時候拾機先把店名放進去；之後只能改「租到哪一天」（rent），客人的填單頁才知道能不能填

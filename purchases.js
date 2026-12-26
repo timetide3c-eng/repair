@@ -1,17 +1,18 @@
 // purchases.js：拍照進貨、進貨單、廠商
-import { Auto, BackBar, Chips, Head, Missing, Modal, Pane, PayBy, Row, S, Slip, ask, backend, can, canStock, cx, dayAt, digits, findVendor, finder, go, gone, guessCat, html, inc, logged, matchPart, money, myName, norm, notLater, now, nowT, partMove, payName, push, put, replace, save, showDate, showPhone, tagOf, toNum, up, useEffect, useMemo, useRef, useState, vendorName, vendorOps, ymd } from './core.js?v=24';
-import { counted } from './money.js?v=24';
-import { Lens, shrink } from './camera.js?v=24';
+import { Auto, BackBar, Chips, Head, Missing, Modal, Pane, PayBy, Row, S, Slip, amt, ask, backend, can, canStock, cx, dayAt, digits, findVendor, finder, go, gone, guessCat, html, inc, logged, matchPart, money, myName, norm, notLater, now, nowT, partMove, payName, push, put, replace, save, showDate, showPhone, tagOf, toNum, up, useEffect, useMemo, useRef, useState, vendorName, vendorOps, ymd } from './core.js?v=25';
+import { counted } from './money.js?v=25';
+import { Lens, shrink } from './camera.js?v=25';
 
 // 進貨單 → 一次完成：廠商建檔、料件建檔或加庫存、更新進價、寫進出紀錄、存照片
 export function purchaseOps(f) {
   const id = backend.newId(), v = vendorOps(f.vendor), ops = [...v.ops], items = [], made = new Map();
   for (const it of f.items) {
-    const key = norm(it.name);
+    const key = norm(it.name), word = norm(it.slip || it.name);
+    for (const p of S.parts) if (p.id !== it.partId && p.alias?.includes(word)) ops.push(up('parts', p.id, { alias: p.alias.filter((x) => x !== word) })); // 上次認成別的，這次改過來了
     let partId = it.partId || made.get(key);
     if (partId) {
       const patch = { qty: inc(it.qty), ...(v.id ? { vendorId: v.id, vendor: v.name } : {}) };
-      if (it.cost != null) patch.cost = it.cost;
+      if (it.cost) patch.cost = it.cost; // 贈品 0 元的不要把進價蓋掉
       // 單子上的寫法跟庫存名稱不同時記下來，下次同一個寫法就會自動對到
       const known = S.byPart.get(partId);
       if (known && it.slip && norm(it.slip) !== norm(known.name)) patch.alias = push(norm(it.slip));
@@ -30,6 +31,8 @@ export function purchaseOps(f) {
   return { id, ops, partIds: items.map((x) => x.partId) };
 }
 // 支出算在付款那天。單子常常是前幾天開的，所以預設是今天，不是單子上的日期
+// 付過的改付款日：改回原本那天，就用原本的時間，不然已經交過班的那筆，錢櫃會再扣一次
+const paidOn = (x, day) => [x.paidFirst, x.paidAt, x.createdAt].find((t) => t && ymd(t) === day) || payDay(day);
 export const payDay = (day) => (!day || day >= ymd() ? nowT() : dayAt(day, 12));
 // 付款三選一：現金、轉帳、還沒付
 export const PayChips = ({ f, change }) => html`<${Chips} options=${['cash', 'bank', 'owe']} value=${!f.paid ? 'owe' : f.payBy === 'bank' ? 'bank' : 'cash'} names=${(k) => ({ cash: '付現金', bank: '轉帳', owe: '還沒付' })[k]} onPick=${(v) => v && change(v === 'owe' ? { paid: false } : { paid: true, payBy: v })} />`;
@@ -47,16 +50,17 @@ const feeRow = (name, off, amount = '') => ({ key: some(), name, off, amount: St
 const feesOf = (list) => list.filter((x) => toNum(x.amount)).map((x) => ({ name: x.name.trim() || (x.off ? '折扣' : '運費'), amount: (x.off ? -1 : 1) * toNum(x.amount) }));
 
 // 讀出來的單子分成料件和運費折扣。單價或數量是負的一定不是進貨；加起來跟總金額對不上，就看是不是把扣的讀成加的
+const many = (x) => (x.qty == null ? 1 : Math.max(0, Math.round(x.qty))); // 數量 0（缺貨）不要變成 1，入庫時會請人填
 export function sortSlip({ items, extras, total }) {
   const goods = [], fees = [], fee = (name, amount) => { const n = Math.abs(Math.round(amount || 0)); if (n) fees.push({ name: String(name).trim().slice(0, 30), n, sign: amount < 0 || LESS.test(name) ? -1 : 1 }); };
   for (const x of items || []) {
     if (!x?.name) continue;
     const qty = x.qty == null ? 1 : x.qty, less = x.price < 0 || qty < 0;
-    if (less || feeLike(x.name)) fee(x.name, (less ? -1 : 1) * Math.abs((x.price || 0) * (qty || 1))); else goods.push(x);
+    if (less || (feeLike(x.name) && qty <= 1)) fee(x.name, (less ? -1 : 1) * Math.abs((x.price || 0) * (qty || 1))); else goods.push(x);
   }
   const seen = fees.map((x) => norm(x.name) + x.n); // 同一列兩邊都寫了，只算一次
   for (const x of extras || []) if (x?.name && !seen.includes(norm(x.name) + Math.abs(Math.round(x.amount || 0)))) fee(x.name, x.amount);
-  const left = total == null ? null : Math.round(total) - goods.reduce((a, x) => a + Math.max(1, Math.round(x.qty || 1)) * Math.round(x.price || 0), 0);
+  const left = total == null ? null : Math.round(total) - goods.reduce((a, x) => a + many(x) * Math.round(x.price || 0), 0);
   if (left != null && fees.length <= 8) {
     let best = null;
     for (let m = 0; m < 1 << fees.length; m++) {
@@ -70,7 +74,7 @@ export function sortSlip({ items, extras, total }) {
 function Fees({ list, onChange, children }) {
   const edit = (key, patch) => onChange(list.map((x) => (x.key === key ? { ...x, ...patch } : x)));
   return html`${list.map((x) => html`<div class="item" key=${x.key}><input class="free" aria-label="名稱" maxlength="30" placeholder="例：運費、折扣" value=${x.name} onInput=${(e) => edit(x.key, { name: e.target.value })} />
-      <div class="item-num"><${Chips} options=${['less', 'more']} names=${(k) => (k === 'less' ? '扣掉' : '加上')} value=${x.off ? 'less' : 'more'} onPick=${(k) => k && edit(x.key, { off: k === 'less' })} /><label>金額<input class="n" inputmode="numeric" value=${x.amount} onInput=${(e) => edit(x.key, { amount: digits(e.target.value).slice(0, 7) })} /></label><b class="n">${money((x.off ? -1 : 1) * (toNum(x.amount) || 0))}</b><button class="x" aria-label=${`刪掉 ${x.name || '這一筆'}`} onClick=${() => onChange(list.filter((y) => y.key !== x.key))}>✕</button></div></div>`)}
+      <div class="item-num"><${Chips} options=${['less', 'more']} names=${(k) => (k === 'less' ? '扣掉' : '加上')} value=${x.off ? 'less' : 'more'} onPick=${(k) => k && edit(x.key, { off: k === 'less' })} /><label>金額<input class="n" inputmode="numeric" value=${x.amount} onInput=${(e) => edit(x.key, { amount: amt(e.target.value, 7) })} /></label><b class="n">${money((x.off ? -1 : 1) * (toNum(x.amount) || 0))}</b><button class="x" aria-label=${`刪掉 ${x.name || '這一筆'}`} onClick=${() => onChange(list.filter((y) => y.key !== x.key))}>✕</button></div></div>`)}
     <p class="adds">${children}<button class="plain" onClick=${() => onChange([...list, feeRow('運費', false)])}>加運費</button><button class="plain" onClick=${() => onChange([...list, feeRow('折扣', true)])}>扣折扣</button></p>`;
 }
 const brief = (items) => (items || []).map((x) => x.name).join('、');
@@ -103,7 +107,7 @@ export function Purchases({ id }) {
 const blank = () => ({ key: some(), name: '', slip: '', qty: '1', cost: '', partId: '', maybe: '' });
 
 function NewPurchase({ fromPhoto }) {
-  const [f, setF] = useState({ vendor: '', no: '', date: ymd(), paid: true, payBy: 'cash', paidOn: ymd(), total: null, extras: [], items: fromPhoto ? [] : [blank()] });
+  const [f, setF] = useState({ vendor: '', no: '', date: ymd(), paid: true, payBy: 'cash', paidOn: '', total: null, extras: [], items: fromPhoto ? [] : [blank()] });
   const sent = useRef(false); // 連點兩下只算一次
   const [photo, setPhoto] = useState(''), [busy, setBusy] = useState(fromPhoto), [note, setNote] = useState(''), [err, setErr] = useState(''), [big, setBig] = useState(false);
   const change = (patch) => { setErr(''); setF((o) => ({ ...o, ...patch })); };
@@ -120,14 +124,15 @@ function NewPurchase({ fromPhoto }) {
         if (on) setPhoto(large);
         const r = await backend.readSlip(large);
         if (!on) return;
+        r.total = Math.round(r.total) || null; // 0 就是沒讀到
         const { goods, fees } = sortSlip(r), items = goods.slice(0, 80).map((x) => {
           const spec = String(x.spec || '').replace(/[【】\[\]]/g, '').trim();
           const name = String(x.name).replace(/\s+/g, ' ').trim().slice(0, 60) + (spec ? `（${spec.slice(0, 30)}）` : '');
           const hit = matchPart(name);
-          return { ...blank(), name: hit?.sure ? hit.part.name : name, slip: name, qty: String(Math.max(1, Math.round(x.qty || 1))), cost: x.price == null ? '' : String(Math.round(x.price)), partId: hit?.sure ? hit.part.id : '', maybe: hit && !hit.sure ? hit.part.id : '' };
+          return { ...blank(), name: hit?.sure ? hit.part.name : name, slip: name, qty: String(many(x)), cost: x.price == null ? '' : String(Math.round(x.price)), partId: hit?.sure ? hit.part.id : '', maybe: hit && !hit.sure ? hit.part.id : '' };
         });
         const known = findVendor(r.vendor);
-        setF((o) => ({ ...o, vendor: known?.name || r.vendor || '', no: r.no || '', date: /^\d{4}-\d\d-\d\d$/.test(r.date || '') ? r.date : o.date, total: r.total ?? null, extras: fees, items: items.length ? items : [blank()] }));
+        setF((o) => ({ ...o, vendor: known?.name || r.vendor || '', no: r.no || '', date: /^\d{4}-\d\d-\d\d$/.test(r.date || '') && r.date <= ymd() && r.date > ymd(nowT() - 400 * 864e5) ? r.date : o.date, total: r.total, extras: fees, items: items.length ? items : [blank()] }));
         setNote(items.length ? '' : '照片裡沒讀到品項，請手動輸入，或拍近一點、拍正再試一次。');
       } catch (e) {
         console.error(e);
@@ -172,7 +177,7 @@ function NewPurchase({ fromPhoto }) {
       return setErr('照片處理不了，再按一次入庫。還是不行的話，關掉其他分頁再試');
     }
     const made = purchaseOps({ ...f, vendor: f.vendor, items, extras: more, photo: keep });
-    save(made.ops, `${items.length} 項已入庫，${f.paid ? `支出 ${money(total)} 記在${f.paidOn === ymd() ? '今天' : ' ' + showDate(f.paidOn)}` : '還沒付款，先不算支出'}`);
+    save(made.ops, `${items.length} 項已入庫，${f.paid ? `支出 ${money(total)} 記在${!f.paidOn || f.paidOn === ymd() ? '今天' : ' ' + showDate(f.paidOn)}` : '還沒付款，先不算支出'}`);
     replace('i/' + made.id);
   };
 
@@ -186,11 +191,11 @@ function NewPurchase({ fromPhoto }) {
         <${Row} label="單號" bad hint=${twin ? `這個單號 ${showDate(twin.date)} 進過了` : ''}><input class="n" maxlength="40" placeholder="選填" value=${f.no} onInput=${(e) => change({ no: e.target.value })} /></${Row}>
         <${Row} label="單子日期"><input type="date" value=${f.date} onInput=${(e) => change({ date: notLater(e.target.value) })} /></${Row}>
         <${Row} group label="付款"><${PayChips} f=${f} change=${change} /></${Row}>
-        ${f.paid && html`<${Row} label="付款日" hint=${f.paidOn === ymd() ? '支出會記在今天' : `支出會記在 ${showDate(f.paidOn)}`}><input type="date" value=${f.paidOn} max=${ymd()} onInput=${(e) => change({ paidOn: notLater(e.target.value) })} /></${Row}>`}</div>
+        ${f.paid && html`<${Row} label="付款日" hint=${!f.paidOn || f.paidOn === ymd() ? '支出會記在今天' : `支出會記在 ${showDate(f.paidOn)}`}><input type="date" value=${f.paidOn || ymd()} max=${ymd()} onInput=${(e) => { const day = notLater(e.target.value); change({ paidOn: day === ymd() ? '' : day }); }} /></${Row}>`}</div>
       <div class="sec"><h3>品項</h3>${f.items.map((x) => { const maybe = x.maybe && S.byPart.get(x.maybe), linked = x.partId && S.byPart.get(x.partId); return html`<div class="item" key=${x.key}>
           <textarea rows="1" aria-label="品名" placeholder="品名" maxlength="90" value=${x.name} onInput=${(e) => { const name = e.target.value.replace(/\n/g, ''); const hit = matchPart(name); line(x.key, { name, partId: hit?.sure ? hit.part.id : '', maybe: hit && !hit.sure ? hit.part.id : '' }); }}></textarea>
-          <div class="item-num"><label>數量<input class="n" inputmode="numeric" value=${x.qty} onInput=${(e) => line(x.key, { qty: digits(e.target.value).slice(0, 5) })} /></label><label>單價<input class="n" inputmode="numeric" value=${x.cost} onInput=${(e) => line(x.key, { cost: e.target.value })} /></label><b class="n">${money((toNum(x.qty) || 0) * (toNum(x.cost) || 0))}</b><button class="x" aria-label=${`刪掉 ${x.name || '這一項'}`} onClick=${() => change({ items: f.items.filter((y) => y.key !== x.key) })}>✕</button></div>
-          ${linked ? html`<p class="fine2">加到現有庫存（目前 ${linked.qty} 個）<button class="plain" onClick=${() => line(x.key, { partId: '', maybe: '' })}>改成新料件</button></p>`
+          <div class="item-num"><label>數量<input class="n" inputmode="numeric" value=${x.qty} onInput=${(e) => line(x.key, { qty: digits(e.target.value).slice(0, 5) })} /></label><label>單價<input class="n" inputmode="numeric" value=${x.cost} onInput=${(e) => line(x.key, { cost: amt(e.target.value, 7) })} /></label><b class="n">${money((toNum(x.qty) || 0) * (toNum(x.cost) || 0))}</b><button class="x" aria-label=${`刪掉 ${x.name || '這一項'}`} onClick=${() => change({ items: f.items.filter((y) => y.key !== x.key) })}>✕</button></div>${/\.\d*[1-9]/.test(x.cost) && html`<p class="fine2 alert">單價只算整數，這一項是 ${money((toNum(x.qty) || 0) * toNum(x.cost))}。差的錢用下面的「加運費」「扣折扣」補。</p>`}
+          ${linked ? html`<p class="fine2">${x.slip && norm(x.slip) !== norm(linked.name) ? `單子上寫「${x.slip}」，` : ''}加到現有庫存（目前 ${linked.qty} 個）<button class="plain" onClick=${() => line(x.key, { partId: '', maybe: '', name: x.slip || x.name })}>改成新料件</button></p>`
             : maybe ? html`<p class="fine2">跟「${maybe.name}」是同一個嗎？<button class="plain" onClick=${() => line(x.key, { partId: maybe.id, name: maybe.name, maybe: '' })}>是，加進去</button></p>`
               : x.name.trim() && html`<p class="fine2">新料件，分類「${guessCat(x.name)}」</p>`}</div>`; })}
         <${Fees} list=${f.extras} onChange=${(extras) => change({ extras })}><button class="plain" onClick=${() => change({ items: [...f.items, blank()] })}>再加一項</button></${Fees}>
@@ -208,6 +213,14 @@ function FeeDialog({ x, onClose }) {
 }
 const totalLog = (x, total) => logged('total', `總金額 ${money(x.total)} 改成 ${money(total)}`);
 
+// 作廢以後進價變回多少。後面還有別張算數的進貨單就不動；前面那張也作廢了，就再往前找
+const costBefore = (x, id) => {
+  const line = (y) => y.items.filter((i) => i.partId === id && i.cost).pop(), mine = line(x), had = S.purchases.filter((y) => y.id !== x.id && line(y)).sort((a, b) => b.createdAt - a.createdAt);
+  if (!mine || mine.was === undefined || S.byPart.get(id).cost !== mine.cost || had.some((y) => !y.voided && y.createdAt > x.createdAt)) return {};
+  let was = mine.was;
+  for (const y of had) if (y.createdAt < x.createdAt) { if (!y.voided || line(y).cost !== was) break; was = line(y).was ?? null; }
+  return { cost: was };
+};
 function Purchase({ x }) {
   const [img, setImg] = useState(null), [big, setBig] = useState(false), [fees, setFees] = useState(false);
   const edit = (patch, msg = '已儲存') => save([up('purchases', x.id, patch)], msg);
@@ -217,12 +230,12 @@ function Purchase({ x }) {
     const r = await ask({ still: due, title: '這張單付款了？', body: `${money(x.total)} 會記在今天的支出。`, ok: '付款了', check: '從錢櫃拿現金付' }); if (r) edit({ paidAt: nowT(), payBy: r.tick ? 'cash' : 'bank', before: null }, '已記成付款'); };
   const show = async () => { setImg(''); try { setImg((await backend.photo(x.id)) || 'none'); } catch { setImg('none'); } };
   const cancel = async () => {
-    const short = x.items.filter((it) => S.byPart.has(it.partId) && S.byPart.get(it.partId).qty < it.qty).length;
+    const short = [...new Set(x.items.map((it) => it.partId))].filter((id) => S.byPart.has(id) && S.byPart.get(id).qty < x.items.reduce((a, it) => a + (it.partId === id ? it.qty : 0), 0)).length;
     const old = x.paidAt && x.payBy !== 'bank' && counted(x.paidAt);
     const r = await ask({ still: () => !S.purchases.find((y) => y.id === x.id)?.voided, title: '作廢這張進貨單？', body: `這 ${x.items.length} 項會從庫存扣回去，報表也不會再算。建錯單、重複進貨時才用。${short ? `其中 ${short} 項已經用掉或賣掉了，作廢後庫存會變成負的，要再盤點。` : ''}`, ok: '作廢', red: true, check: old ? `廠商退了 ${money(x.total)} 現金，放回錢櫃` : '', tick: false });
     if (!r) return;
     const ops = [up('purchases', x.id, { voided: true, gone: gone(), paidAt: null, ...(old && r.tick ? { backAt: nowT() } : {}) })];
-    for (const it of x.items) if (S.byPart.has(it.partId)) ops.push(up('parts', it.partId, { qty: inc(-it.qty), ...(it.was != null && S.byPart.get(it.partId).cost === it.cost ? { cost: it.was } : {}) }), partMove(it.partId, { kind: 'void', delta: -it.qty, vendor: vendorName(x), purchaseId: x.id }));
+    for (const it of x.items) if (S.byPart.has(it.partId)) ops.push(up('parts', it.partId, { qty: inc(-it.qty), ...costBefore(x, it.partId) }), partMove(it.partId, { kind: 'void', delta: -it.qty, vendor: vendorName(x), purchaseId: x.id }));
     save(ops, '已作廢，庫存已扣回');
   };
   // 運費、折扣存成料件了：從庫存拿掉，改算進總金額。這張單才建的料件一起刪掉
@@ -248,7 +261,7 @@ function Purchase({ x }) {
         <${Row} label="單號"><${Auto} class="n" value=${x.no} maxlength="40" onSave=${(no) => edit({ no })} /></${Row}>
         <${Row} label="單子日期"><input type="date" value=${x.date} onChange=${(e) => { const date = notLater(e.target.value); edit({ date, at: dayAt(date, 12) }); }} /></${Row}>
         ${x.paidAt && html`<${Row} group label="怎麼付的"><${PayBy} out value=${x.payBy} onPick=${(payBy) => edit({ payBy })} /></${Row}>`}
-        ${x.paidAt && html`<${Row} label="付款日" hint="報表的支出算在這一天"><input type="date" value=${ymd(x.paidAt)} max=${ymd()} onChange=${(e) => { if (e.target.value) edit({ paidAt: payDay(e.target.value) }); }} /></${Row}>`}
+        ${x.paidAt && html`<${Row} label="付款日" hint="報表的支出算在這一天"><input type="date" value=${ymd(x.paidAt)} max=${ymd()} onChange=${(e) => { if (e.target.value) edit({ paidAt: paidOn(x, notLater(e.target.value)), paidFirst: x.paidFirst || x.paidAt }); }} /></${Row}>`}
         <${Row} label="備註"><${Auto} area value=${x.note} maxlength="500" onSave=${(note) => edit({ note })} /></${Row}></div>
       ${x.photo && html`<div class="sec"><h3>進貨單照片${img == null && html`<button class="btn small line" onClick=${show}>打開</button>`}</h3>${img === '' ? html`<p class="fine">讀取中…</p>` : img === 'none' ? html`<p class="fine">照片讀不到，檢查一下網路。</p>` : img && html`<button class=${cx('shot', big && 'open')} aria-label="放大照片" onClick=${() => setBig(!big)}><img src=${img} alt="進貨單照片" /></button>`}</div>`}
     </div>

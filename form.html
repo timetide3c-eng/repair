@@ -94,15 +94,15 @@ footer a { color: #fff; } .own { font-size: 13px; line-height: 1.7; }
 fieldset > small { clear: both; display: block; padding-top: 8px; font-size: 15px; color: var(--red); font-weight: 600; }
 .strip { margin: 0 -12px; padding: 8px 14px; background: var(--amber); font-size: 14px; font-weight: 600; text-align: center; }
 </style>
-<link rel="stylesheet" href="look-board.css?v=24">
-<link rel="stylesheet" href="look-meter.css?v=24">
+<link rel="stylesheet" href="look-board.css?v=25">
+<link rel="stylesheet" href="look-meter.css?v=25">
 </head>
 <body>
 <p class="strip idle" id="idle" role="alert" hidden>還在填嗎？點一下畫面，不然 15 秒後會清空</p>
 <p class="strip" id="strip" hidden>示範版，資料不會真的送出去</p>
 <div class="wrap" id="wrap">
   <header>
-    <a id="home" href="./" aria-label="回首頁"><img data-shop="logo" src="logo.svg" alt="拾機" width="92" height="52"></a>
+    <a id="home" href="./#guest" aria-label="回客人專區"><img data-shop="logo" src="logo.svg" alt="拾機" width="92" height="52"></a>
     <p data-shop="name">拾機手機<br>現場快速維修</p>
     <a class="mine" id="mine" href="my.html">我的紀錄</a>
   </header>
@@ -111,16 +111,16 @@ fieldset > small { clear: both; display: block; padding-top: 8px; font-size: 15p
       <div><h1 id="title" tabindex="-1">維修單</h1><p id="lead">不用登入，填完跟店員報末三碼</p></div>
       <div class="tail"><b class="none" id="tail" aria-live="polite">000</b><small>你的末三碼</small></div>
     </div>
-    <form class="paper" id="form" novalidate>
+    <form class="paper" id="form" novalidate onsubmit="return false">
       <label class="row"><span>姓名</span><span><input name="name" maxlength="30" autocomplete="name" placeholder="怎麼稱呼你"><small class="bad" data-err="name" hidden></small></span></label>
-      <label class="row"><span>電話</span><span><input class="num" name="phone" type="tel" inputmode="numeric" maxlength="16" autocomplete="tel-national" placeholder="0912-345-678"><small class="bad" data-err="phone" hidden></small><small>請填自己的號碼，維修紀錄會留在這支號碼下</small></span></label>
-      <label class="row"><span>聯絡電話</span><span><input class="num" name="contact" type="tel" inputmode="numeric" maxlength="16" autocomplete="off" placeholder="選填"><small class="bad" data-err="contact" hidden></small><small>手機放在店裡時打得通的號碼，家人、朋友的都可以。修好會打這支</small></span></label>
+      <label class="row"><span>電話</span><span><input class="num" name="phone" type="tel" inputmode="numeric" maxlength="24" autocomplete="tel-national" placeholder="0912-345-678"><small class="bad" data-err="phone" hidden></small><small>請填自己的號碼，維修紀錄會留在這支號碼下</small></span></label>
+      <label class="row"><span>聯絡電話</span><span><input class="num" name="contact" type="tel" inputmode="numeric" maxlength="24" autocomplete="off" placeholder="選填"><small class="bad" data-err="contact" hidden></small><small>手機放在店裡時打得通的號碼，家人、朋友的都可以。修好會打這支</small></span></label>
       <label class="row"><span>LINE ID</span><span><input name="line" maxlength="40" autocomplete="off" autocapitalize="off" placeholder="選填"></span></label>
       <fieldset id="where" hidden><legend>送到哪一家店</legend><div class="chips" id="stores"></div><small class="bad" data-err="store" hidden></small></fieldset>
       <fieldset><legend>手機品牌</legend><div class="chips" id="brands"></div><small class="bad" data-err="brand" hidden></small></fieldset>
       <label class="row"><span>型號</span><span><input name="model" maxlength="40" autocomplete="off" list="models" placeholder="例：iPhone 13 Pro"><small>不確定可以空著，店員會幫你看</small></span></label>
       <datalist id="models"></datalist>
-      <label class="row"><span>IMEI</span><span><input class="num" name="imei" inputmode="numeric" maxlength="24" autocomplete="off" placeholder="選填，15 碼"><small class="bad" data-err="imei" hidden></small><small>在要修的手機撥 *#06# 就會出現，查不到可以空著</small></span></label>
+      <label class="row"><span>IMEI</span><span><input class="num" name="imei" inputmode="numeric" maxlength="60" autocomplete="off" placeholder="選填，15 碼"><small class="bad" data-err="imei" hidden></small><small>在要修的手機撥 *#06# 就會出現，查不到可以空著</small></span></label>
       <label class="row"><span>螢幕密碼</span><span><input name="passcode" maxlength="30" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="選填，修好要測試"><small>只有本店看得到，取件後會清掉。圖形鎖請直接跟店員說</small></span></label>
       <fieldset><legend>哪裡壞了 <span>可以選好幾個</span></legend><div class="chips" id="issues"></div></fieldset>
       <label class="row"><span>說明</span><span><textarea name="desc" maxlength="480" placeholder="例：昨天摔到，右上角點了沒反應"></textarea><small class="bad" data-err="issues" hidden></small></span></label>
@@ -140,9 +140,16 @@ fieldset > small { clear: both; display: block; padding-top: 8px; font-size: 15p
   <footer id="shop" hidden></footer>
   <footer class="own">系統由拾機提供 © 2026 拾機手機現場快速維修，未經同意不得複製、轉售</footer>
 </div>
+<script>/* 系統太舊（iOS 13.3 以前）看不懂下面的程式，或程式沒下載完：講清楚，不要停在空白。這一段要寫成舊手機也看得懂的樣子 */
+(function () {
+  function tell(t) { var p = document.createElement('p'); p.id = 'late'; p.setAttribute('role', 'alert'); p.style.cssText = 'margin:0;padding:16px;background:#F2AC1E;color:#15242D;font-size:18px;font-weight:700;line-height:1.5'; p.appendChild(document.createTextNode(t)); document.body.insertBefore(p, document.body.firstChild); }
+  try { new Function('a?.b ?? c'); } catch (e) { tell('這支手機的系統太舊，這一頁用不了。請直接跟店員說，或換一支手機打開。'); return; }
+  setTimeout(function () { if (!window.appReady) tell('這一頁還沒開完整，可能是網路太慢。等一下還是這樣的話，重新整理一次，或直接跟店員說。'); }, 12000);
+})();</script>
 <script type="module">
-import { BASE, BRANDS, FIREBASE, ISSUES, MODELS, keyOf, pageUrl } from './config.js?v=24';
-import { dressed } from './shop.js?v=24';
+import { BRANDS, FIREBASE, GUESS, ISSUES, MODELS, keyOf, pageUrl } from './config.js?v=25';
+import { dressed } from './shop.js?v=25';
+import { randomId, sendIn } from './inbox.js?v=25';
 
 const ask = new URLSearchParams(location.search), DEMO = ask.has('demo') || !!window.SHIJI_DEMO;
 const COUNTER = ask.has('counter'); // 店裡的平板給客人填：不連到別頁、不記住上一位打過的字，填完自動清空
@@ -150,21 +157,26 @@ const $ = (id) => document.getElementById(id);
 const form = $('form');
 const numbers = (v) => (v.normalize ? v.normalize('NFKC') : v).replace(/\D/g, '');
 const tidy = (v) => { const d = numbers(v); return d.length >= 11 ? d.replace(/^(00)?8860?/, '0') : d; }, phoneOf = () => tidy(form.phone.value), PHONE = /^(09\d{8}|0[1-8]\d{7,8})$/;
-const randomId = () => { const a = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'; return [...crypto.getRandomValues(new Uint8Array(20))].map((n) => a[n % a.length]).join(''); };
-let id = randomId(), unsure = false, places = [], at = null; // places：有分店的時候可以選的店。at：這張單就是給這一家的
+const imeiOf = (v) => { const t = v.normalize ? v.normalize('NFKC') : v; return (t.match(/\d{14,16}/) || [])[0] || numbers(t.replace(/imei\s*\d?\D/i, '')); }; // 貼「IMEI1 3569…」的，那個 1 不要算進去
+let id = randomId(), places = [], at = null; // places：有分店的時候可以選的店。at：這張單就是給這一家的
 
 // 從「我的紀錄」過來的客人，姓名和電話幫他帶過來
 let me = null;
 try { me = COUNTER ? null : JSON.parse(sessionStorage.getItem(keyOf('shiji-me'))); } catch (e) {}
 if (me) { form.name.value = (me.name || '').slice(0, 30); form.phone.value = me.phone || ''; }
-$('mine').href = pageUrl('my.html', DEMO ? 'demo' : ''); $('home').href = pageUrl('', DEMO ? 'demo' : '');
+// 填到一半去看別頁、手機把分頁關掉，回來還在（螢幕密碼不留）；送出或關掉分頁就沒了
+const KEEP = keyOf('shiji-form'), FIELDS = ['name', 'phone', 'contact', 'line', 'model', 'imei', 'desc'];
+const hold = () => { if (COUNTER) return; try { sessionStorage.setItem(KEEP, JSON.stringify({ ...Object.fromEntries(FIELDS.map((k) => [k, form[k].value])), brand: form.brand.value, issues: [...form.querySelectorAll('[name=issues]:checked')].map((i) => i.value) })); } catch (e) {} };
+let kept = null;
+try { kept = COUNTER ? null : JSON.parse(sessionStorage.getItem(KEEP)); } catch (e) {}
+if (kept) FIELDS.forEach((k) => { form[k].value = kept[k] || form[k].value; });
+$('mine').href = pageUrl('my.html', DEMO ? 'demo' : ''); $('home').href = pageUrl('', DEMO ? 'demo' : '') + '#guest';
 if (COUNTER) { $('wrap').classList.add('counter'); $('mine').hidden = true; $('home').removeAttribute('href'); form.autocomplete = 'off'; form.querySelectorAll('input, textarea').forEach((i) => { i.autocomplete = 'off'; }); }
 
 const chip = (type, name, text, on) => { const l = document.createElement('label'), i = document.createElement('input'), s = document.createElement('span'); i.type = type; i.name = name; i.value = text; i.checked = on; s.textContent = text; l.append(i, s); return l; };
-BRANDS.forEach((b) => $('brands').append(chip('radio', 'brand', b, false)));
-ISSUES.forEach((b) => $('issues').append(chip('checkbox', 'issues', b, false)));
+BRANDS.forEach((b) => $('brands').append(chip('radio', 'brand', b, kept?.brand === b)));
+ISSUES.forEach((b) => $('issues').append(chip('checkbox', 'issues', b, !!kept?.issues?.includes(b))));
 // 先打型號的話，品牌自動點好：打「三星 A54」就是 Samsung
-const GUESS = [['iPhone', /i ?phone|蘋果|哀鳳/i], ['Samsung', /三星|samsung|galaxy/i], ['OPPO', /oppo|reno/i], ['Google Pixel', /pixel/i], ['小米', /小米|紅米|redmi|poco/i], ['vivo', /vivo/i], ['realme', /realme/i], ['ASUS', /asus|華碩|zenfone|rog/i], ['Sony', /sony|xperia/i], ['平板', /ipad|平板/i]];
 form.model.addEventListener('input', () => { if (form.brand.value) return; const hit = GUESS.find(([, re]) => re.test(form.model.value)); if (hit) { form.querySelector(`[name=brand][value="${hit[0]}"]`).checked = true; setModels(); } });
 const setModels = () => {
   $('models').textContent = '';
@@ -176,28 +188,16 @@ $('brands').addEventListener('change', setModels);
 
 const showTail = () => { const p = phoneOf(), t = p.length >= 9 ? p.slice(-3) : ''; $('tail').textContent = t || '000'; $('tail').classList.toggle('none', !t); };
 form.phone.addEventListener('input', showTail);
-form.addEventListener('input', (e) => { const err = form.querySelector(`[data-err="${e.target.name === 'desc' ? 'issues' : e.target.name}"]`); if (err) err.hidden = true; });
-showTail();
+form.addEventListener('input', (e) => { const err = form.querySelector(`[data-err="${e.target.name === 'desc' ? 'issues' : e.target.name}"]`); if (err) err.hidden = true; if (e.target.name === 'desc' && form.desc.value.length >= 480) say('issues', '最多 480 個字，再多的沒有放進來，到店裡再跟店員說'); hold(); });
+showTail(); addEventListener('pageshow', showTail); // 按上一頁回來，瀏覽器會自己把字填回去
 
 // 租用的店停用了：不要讓客人白填
-function closed() { $('fail').textContent = '這家店暫時不能在線上填單，請直接跟店員說。'; $('fail').hidden = false; $('send').disabled = true; $('send').hidden = true; }
+function closed() { $('fail').textContent = '這家店暫時不能在線上填單，請直接跟店員說。'; $('fail').hidden = false; $('send').disabled = true; $('send').hidden = true; $('strip').textContent = $('fail').textContent; $('strip').hidden = false; }
 const say = (name, text) => { const el = form.querySelector(`[data-err="${name}"]`); el.textContent = text; el.hidden = false; };
 
 async function send(data) {
-  if (DEMO) { (await import('./demo.js?v=24')).demoIntake({ id, ...data }); return; }
-  const root = ['projects', FIREBASE.projectId, 'databases/(default)/documents'].join('/');
-  const fields = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, { stringValue: v }]));
-  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 20000);
-  let res;
-  try {
-    res = await fetch(`https://firestore.googleapis.com/v1/${root}:commit?key=${FIREBASE.apiKey}`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: stop.signal,
-      body: JSON.stringify({ writes: [{ update: { name: [root, ...BASE, 'intakes', id].join('/'), fields }, updateTransforms: [{ fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } }] }),
-    });
-  } catch (e) { unsure = true; throw e; } finally { clearTimeout(timer); }
-  // 上一次其實有送到、只是沒收到回覆時，再送會被擋下來，這種情況算成功
-  if (res.ok || res.status === 409 || (unsure && res.status === 403)) return;
-  throw Object.assign(new Error('HTTP ' + res.status), { shut: BASE.length > 0 && res.status === 403 });
+  if (DEMO) { (await import('./demo.js?v=25')).demoIntake({ id, ...data }); return; }
+  return sendIn('intakes', id, data);
 }
 
 form.addEventListener('submit', async (e) => {
@@ -206,7 +206,7 @@ form.addEventListener('submit', async (e) => {
   const data = {
     name: form.name.value.trim(), phone: phoneOf(), line: form.line.value.trim(), brand: form.brand.value, model: form.model.value.trim(),
     issues: [...form.querySelectorAll('[name=issues]:checked')].map((i) => i.value).join('、'), desc: form.desc.value.trim(),
-    imei: numbers(form.imei.value), passcode: form.passcode.value.trim(),
+    imei: imeiOf(form.imei.value), passcode: form.passcode.value.trim(),
     ...(places.length && { store: at ? at.id || '總店' : form.store?.value || '' }),
   };
   let first = null;
@@ -234,15 +234,17 @@ form.addEventListener('submit', async (e) => {
 });
 
 function finish(data, contact) {
+  const told = data.issues || form.desc.value.trim();
   form.classList.add('tear');
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   scrollTo(0, 0);
   setTimeout(() => {
     form.hidden = true; form.classList.remove('tear');
+    form.reset(); try { sessionStorage.removeItem(KEEP); } catch (e) {} // 按上一頁不會又看到填好的，再送一次就變兩張
     $('wrap').classList.add('done');
     $('title').textContent = '已送出'; $('lead').textContent = '跟店員報這三碼就可以了';
     const dl = document.createElement('dl');
-    for (const [k, v] of [['姓名', data.name], ...(contact ? [['聯絡電話', contact]] : []), ['手機', [data.model.toLowerCase().startsWith(data.brand.toLowerCase()) || data.brand === '其他' ? '' : data.brand, data.model].filter(Boolean).join(' ') || data.brand], ['狀況', data.issues || form.desc.value.trim()]]) {
+    for (const [k, v] of [['姓名', data.name], ...(contact ? [['聯絡電話', contact]] : []), ['手機', [data.model.toLowerCase().startsWith(data.brand.toLowerCase()) || data.brand === '其他' ? '' : data.brand, data.model].filter(Boolean).join(' ') || data.brand], ['狀況', told]]) {
       const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = k; dd.textContent = v; dl.append(dt, dd);
     }
     const p = document.createElement('p'); p.textContent = '有寫錯的話，直接跟店員說就能改。' + (COUNTER ? '這一頁 30 秒後會自動清空。' : me ? '' : '收件後店員會給你查詢碼，可以在「我的紀錄」看進度、花費和保固。');
@@ -252,7 +254,7 @@ function finish(data, contact) {
     $('after').textContent = ''; $('after').append(dl, p, again);
     if (DEMO && !COUNTER) { const a = document.createElement('a'); a.href = pageUrl('admin.html', 'demo'); a.textContent = '到後台看這張單'; a.style.marginLeft = '20px'; $('after').append(a); }
     $('after').hidden = false;
-    id = randomId(); unsure = false;
+    id = randomId();
     $('title').focus({ preventScroll: true });
   }, calm ? 0 : 480);
 }
@@ -280,6 +282,7 @@ if (!DEMO && !FIREBASE.projectId) { $('fail').textContent = '線上填單還在�
   $('stores').append(...places.map((x) => { const l = chip('radio', 'store', x.id || '總店', false); l.querySelector('span').textContent = x.name; return l; }));
   $('where').hidden = false;
 }).catch(() => {});
+window.appReady = true; document.getElementById('late')?.remove();
 </script>
 </body>
 </html>

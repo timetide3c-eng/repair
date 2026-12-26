@@ -1,26 +1,31 @@
 // stock.js：料件庫存
-import { Auto, BackBar, Chips, Head, Missing, Modal, NumberDialog, PART_CATS, Pane, Row, S, Slip, ask, backend, can, canStock, copy, cx, digits, elsewhere, finder, go, gone, guessCat, html, inc, keyOf, midnight, money, norm, now, nowT, partMove, put, replace, save, showTime, storeName, tagOf, toNum, toast, up, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=24';
-import { PayChips, SnapButton, purchaseOps } from './purchases.js?v=24';
-import { MoveText, NgDialog } from './ng.js?v=24';
-import { SendPart, mayMove } from './stores.js?v=24';
-import { LabelButton, partTag } from './label.js?v=24';
-import { FindScan } from './tickets.js?v=24';
+import { Auto, BackBar, Chips, Head, Missing, Modal, NumberDialog, PART_CATS, Pane, Row, S, Slip, amt, ask, backend, can, canStock, copy, cx, digits, elsewhere, finder, go, gone, guessCat, html, inc, keyOf, midnight, money, norm, now, nowT, partMove, put, replace, save, showTime, storeName, tagOf, toNum, toast, up, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=25';
+import { PayChips, SnapButton, purchaseOps } from './purchases.js?v=25';
+import { MoveText, NgDialog } from './ng.js?v=25';
+import { SendPart, mayMove } from './stores.js?v=25';
+import { MallSec } from './shelf.js?v=25';
+import { LabelButton, partTag } from './label.js?v=25';
+import { FindScan } from './tickets.js?v=25';
 
 // ═════════ 料件庫存 ═════════
 
 export const isLow = (p) => p.qty <= (p.min ?? 0) && (p.min > 0 || p.qty <= 0);
-// 近 7 天、30 天用掉幾個：修手機用的加上賣掉的，退回庫存、作廢的扣掉。left：照這個速度還能撐幾天
-// 剛開始用系統的店紀錄還不滿 30 天，就照有紀錄的那幾天算，至少算 7 天，才不會用一個就說快用完
+// 近 7 天、30 天用掉幾個：修手機用的加上賣掉的。退回、作廢、在單子上標 NG 的，從那一張單扣掉。left：照這個速度還能撐幾天
+// 每一種料件照它自己有紀錄的天數算（最多 30 天，至少 7 天）：剛開店、剛開始賣的新東西才不會算太慢
 export function usageOf(moves, t = nowT()) {
-  const today = midnight(t), out = new Map(), start = moves.reduce((a, m) => Math.min(a, m.at || t), t), span = Math.min(30, Math.max(7, Math.round((today - midnight(start)) / 864e5) + 1));
+  const today = midnight(t), out = new Map(), jobs = new Map(), first = new Map(), worn = new Set((S.whole.returns || []).filter((r) => r.worn).map((r) => r.id));
   for (const m of moves) {
-    const ago = Math.round((today - midnight(m.at || t)) / 864e5);
-    if (ago >= 30 || !['use', 'sale', 'back', 'void'].includes(m.kind) || !(m.ticketId || m.saleId)) continue;
-    const u = out.get(m.partId) || { d7: 0, d30: 0 };
-    u.d30 -= m.delta; if (ago < 7) u.d7 -= m.delta;
-    out.set(m.partId, u);
+    const day = midnight(m.at || t), ago = Math.round((today - day) / 864e5), job = m.ticketId || m.saleId;
+    if (!(first.get(m.partId) <= day)) first.set(m.partId, day);
+    const n = ['use', 'sale', 'back', 'void'].includes(m.kind) ? m.delta : m.kind === 'ng' && !m.delta && !worn.has(m.returnId) ? m.qty || 0 : 0;
+    if (ago >= 30 || !job || !n) continue;
+    const u = jobs.get(m.partId + job) || { id: m.partId, d7: 0, d30: 0 };
+    u.d30 -= n; if (ago < 7) u.d7 -= n;
+    jobs.set(m.partId + job, u);
   }
-  for (const u of out.values()) { u.d7 = Math.max(0, u.d7); u.d30 = Math.max(u.d7, u.d30); u.rate = u.d30 / span; }
+  // 一張單一張單分開算，不到 0 的當 0：今天退回以前用的，才不會扣到別張單
+  for (const x of jobs.values()) { const u = out.get(x.id) || { d7: 0, d30: 0 }, d7 = Math.max(0, x.d7); u.d7 += d7; u.d30 += Math.max(d7, x.d30); out.set(x.id, u); }
+  for (const [id, u] of out) u.rate = u.d30 / Math.min(30, Math.max(7, Math.round((today - first.get(id)) / 864e5) + 1));
   return out;
 }
 const NONE = { d7: 0, d30: 0, rate: 0 };
@@ -82,7 +87,7 @@ export function NewPart() {
   const [f, setF] = useState({ name: '', cat: '', fit: '', qty: '', min: '', cost: '', price: '', place: '', vendor: '', pay: '' });
   const [err, setErr] = useState('');
   const change = (k) => (e) => { setErr(''); setF({ ...f, [k]: e.target.value }); };
-  const n = (k) => (e) => { setErr(''); setF({ ...f, [k]: digits(e.target.value) }); };
+  const n = (k) => (e) => { setErr(''); setF({ ...f, [k]: k === 'qty' || k === 'min' ? digits(e.target.value) : amt(e.target.value) }); };
   const worth = (toNum(f.qty) || 0) * (toNum(f.cost) || 0);
   const submit = () => {
     const name = f.name.trim();
@@ -105,7 +110,7 @@ export function NewPart() {
       <${Row} group label="分類"><${Chips} options=${PART_CATS} value=${f.cat || (f.name ? guessCat(f.name) : '')} onPick=${(cat) => setF({ ...f, cat })} /></${Row}>
       <${Row} label="適用機型"><input maxlength="120" placeholder="例：iPhone 12、iPhone 12 Pro" value=${f.fit} onInput=${change('fit')} /></${Row}>
       <${Row} label="現有數量"><input class="n" inputmode="numeric" placeholder="0" value=${f.qty} onInput=${n('qty')} /></${Row}>
-      <${Row} label="剩幾個就提醒"><input class="n" inputmode="numeric" value=${f.min} onInput=${n('min')} /></${Row}>
+      <${Row} label="剩幾個提醒"><input class="n" inputmode="numeric" value=${f.min} onInput=${n('min')} /></${Row}>
       ${can('cost') && html`<${Row} label="進價"><input class="n" inputmode="numeric" value=${f.cost} onInput=${n('cost')} /></${Row}>`}
       ${worth > 0 && html`<${Row} group label="這批的錢" hint=${{ [PAID[0]]: `支出 ${money(worth)} 會記在今天，從錢櫃扣`, [PAID[1]]: `支出 ${money(worth)} 會記在今天`, [PAID[2]]: '付款那天才算支出', [PAID[3]]: '不算支出' }[f.pay]}><${Chips} options=${PAID} value=${f.pay} onPick=${(pay) => { setErr(''); setF({ ...f, pay }); }} /></${Row}>`}
       <${Row} label=${(f.cat || guessCat(f.name)) === '配件' ? '售價' : '維修報價'}><input class="n" inputmode="numeric" placeholder="選填，報價時參考" value=${f.price} onInput=${n('price')} /></${Row}>
@@ -137,19 +142,20 @@ export function Part({ p }) {
         <${Row} label="名稱"><${Auto} value=${p.name} maxlength="80" onSave=${(name) => name && edit({ name })} /></${Row}>
         <${Row} label="分類"><select value=${p.cat} onChange=${(e) => edit({ cat: e.target.value })}>${PART_CATS.map((c) => html`<option key=${c}>${c}</option>`)}</select></${Row}>
         <${Row} label="適用機型"><${Auto} value=${p.fit} maxlength="120" placeholder="填了，用料時會優先跳出來" onSave=${(fit) => edit({ fit })} /></${Row}>
-        <${Row} label="剩幾個就提醒"><${Auto} number value=${p.min} placeholder="0" onSave=${(min) => edit({ min: min || 0 })} /></${Row}>
+        <${Row} label="剩幾個提醒"><${Auto} number value=${p.min} placeholder="0" onSave=${(min) => edit({ min: min || 0 })} /></${Row}>
         ${cost && html`<${Row} label="進價"><${Auto} number value=${p.cost} onSave=${(v) => edit({ cost: v })} /></${Row}>`}
         <${Row} label=${p.cat === '配件' ? '售價' : '維修報價'}><${Auto} number value=${p.price} placeholder="選填" onSave=${(price) => edit({ price })} /></${Row}>
         <${Row} label="放哪裡"><${Auto} value=${p.place} maxlength="30" placeholder="例：A1 抽屜" onSave=${(place) => edit({ place })} /></${Row}>
         <${Row} label="廠商"><${Auto} value=${vendorName(p)} maxlength="40" list="vendors" placeholder="選填" onSave=${(name) => { const v = vendorOps(name); save([...v.ops, up('parts', p.id, { vendorId: v.id, vendor: v.name })], '已儲存'); }} /></${Row}>
         <${Row} label="備註"><${Auto} area value=${p.note} maxlength="500" onSave=${(note) => edit({ note })} /></${Row}></fieldset></div>
+      <${MallSec} k="p" x=${p} />
       <div class="sec"><h3>進出紀錄</h3>${log.length === 0 ? html`<p class="fine">還沒有進出紀錄。</p>` : html`<ul class="log">${log.slice(0, more ? 400 : 12).map((m) => html`<li key=${m.id}><span class="n">${showTime(m.at)}</span><span><${MoveText} m=${m} /></span></li>`)}</ul>${log.length > 12 && !more && html`<p class="fine"><button class="plain" onClick=${() => setMore(true)}>看全部 ${log.length} 筆</button></p>`}`}</div>
     </div>
     ${can('void') && html`<div class="foot"><span></span><button class="plain red" onClick=${remove}>刪除這個料件</button></div>`}
     ${dlg === 'in' && html`<${StockIn} p=${p} onClose=${() => setDlg('')} />`}
     ${dlg === 'send' && html`<${SendPart} p=${p} onClose=${() => setDlg('')} />`}
     ${dlg === 'ng' && html`<${NgDialog} p=${p} max=${p.qty} onClose=${() => setDlg('')} />`}
-    ${dlg === 'count' && html`<${NumberDialog} title="盤點修正" label="實際數到幾個" start=${p.qty} ok="改成這個數量" onClose=${() => setDlg('')}
+    ${dlg === 'count' && html`<${NumberDialog} title="盤點修正" label="實際數到幾個" start=${Math.max(0, p.qty)} ok="改成這個數量" onClose=${() => setDlg('')}
       extra=${() => !cost && html`<p style="padding-top:10px">新到的貨不要在這裡加，拍單子給老闆入庫。不然老闆再入一次，庫存會多算。</p>`} onDone=${(n) => { setDlg(''); if (n !== p.qty) save([up('parts', p.id, { qty: inc(n - p.qty) }), partMove(p.id, { kind: 'count', delta: n - p.qty })], `庫存改成 ${n} 個`); }} />`}`;
 }
 
@@ -165,7 +171,7 @@ export function StockIn({ p, onClose }) {
   };
   return html`<${Modal} title=${`進貨：${p.name}`} onClose=${onClose} end=${html`<button class="btn full" disabled=${!n} onClick=${done}>加進庫存</button>`}>
     <label><p style="margin-bottom:8px">進了幾個</p><input class="big-in" inputmode="numeric" autofocus value=${f.qty} onInput=${(e) => change({ qty: digits(e.target.value).slice(0, 5) })} onKeyDown=${(e) => e.key === 'Enter' && done()} /></label>
-    <div class="rows" style="padding:12px 0"><${Row} label="單價" hint="會更新成這個料件的進價"><input class="n" inputmode="numeric" value=${f.cost} onInput=${(e) => change({ cost: e.target.value })} /></${Row}>
+    <div class="rows" style="padding:12px 0"><${Row} label="單價" hint="會更新成這個料件的進價"><input class="n" inputmode="numeric" value=${f.cost} onInput=${(e) => change({ cost: amt(e.target.value) })} /></${Row}>
       <${Row} label="廠商"><input list="vendors" maxlength="40" placeholder="選填" value=${f.vendor} onInput=${(e) => change({ vendor: e.target.value })} /></${Row}>
       <${Row} group label="付款"><${PayChips} f=${f} change=${change} /></${Row}></div></${Modal}>`;
 }

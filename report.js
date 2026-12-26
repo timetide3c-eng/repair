@@ -1,9 +1,9 @@
 // report.js：財務報表（日報、週報、月報）。有「看財務報表」權限的人才看得到，數字都從 money.js 來。
-import { ALL, Head, S, csv, cx, html, midnight, money, multi, myStores, nowT, payName, setStore, short, showDate, tw, useMemo, useState, wall, ymd, can, isCare, partsCost } from './core.js?v=24';
-import { GROUPS, allMoney, bizDay, closeOf, counts, drawerNow, gapText, moneyOf, splitText, tally } from './money.js?v=24';
-import { CloseList, DrawerBox, DrawerDialogs, MoneyRow, crew } from './drawer.js?v=24';
-import { exportAll } from './restore.js?v=24';
-import { backupDue } from './settings.js?v=24';
+import { ALL, Head, S, csv, cx, html, midnight, money, multi, myStores, nowT, payName, setStore, short, showDate, tw, useMemo, useState, wall, ymd, can, isCare, partsCost } from './core.js?v=25';
+import { GROUPS, allMoney, bizDay, closeOf, counts, drawerNow, gapText, moneyOf, splitText, tally } from './money.js?v=25';
+import { CloseList, DrawerBox, DrawerDialogs, MoneyRow, crew } from './drawer.js?v=25';
+import { exportAll } from './restore.js?v=25';
+import { backupDue } from './settings.js?v=25';
 
 export function periodOf(kind, day) {
   const d = wall(day), y = d.getUTCFullYear(), m = d.getUTCMonth(), n = d.getUTCDate(), w = (d.getUTCDay() + 6) % 7;
@@ -20,16 +20,16 @@ const WD = '日一二三四五六';
 const labelOf = (kind, { from, to }) => (kind === 'day' ? `${showDate(from)}（${WD[wall(from).getUTCDay()]}）` : kind === 'week' ? `${showDate(from)} 到 ${showDate(to - 1)}` : `${wall(from).getUTCFullYear()} 年 ${wall(from).getUTCMonth() + 1} 月`);
 
 export function Report() {
-  const [kind, setKind] = useState('day'), [day, setDay] = useState(() => midnight(nowT())), [dlg, setDlg] = useState(''), [max, setMax] = useState(40);
+  const [kind, setKind] = useState('day'), [picked, setDay] = useState(null), day = picked ?? midnight(nowT()), [dlg, setDlg] = useState(''), [max, setMax] = useState(40);
   const all = allMoney(), p = periodOf(kind, day), nowIn = nowT() >= p.from && nowT() < p.to, today = kind === 'day' && nowIn, every = multi() && S.store === ALL; // every：每一家店一起看，錢櫃是分開的，不加在一起
   const r = useMemo(() => tally(p.from, p.to), [all, p.from, p.to]);
   // 日報只看一天會有正有負，旁邊直接寫那一週、那個月加起來是多少
-  const wide = useMemo(() => ['week', 'month'].map((k) => { const q = periodOf(k, p.from); return [k, tally(q.from, q.to).left, nowT() >= q.from && nowT() < q.to]; }), [all, p.from]);
+  const wide = useMemo(() => ['week', 'month'].map((k) => { const q = periodOf(k, p.from); return [k, tally(q.from, q.to).left, nowT() >= q.from && nowT() < q.to]; }), [all, p.from, ymd()]);
   const owed = S.purchases.filter((x) => !x.voided && !x.paidAt && x.at < p.to), list = r.rows.filter((e) => !e.quiet), side = all.filter((e) => e.only && e.t >= p.from && e.t < p.to);
   const seen = counts(), used = seen.length > 0 && seen[seen.length - 1].at < p.to; // 開始用錢櫃之後，才分得出現金和轉帳
   const closes = seen.filter((c) => c.kind === 'close' && midnight(c.date) >= p.from && midnight(c.date) < p.to), done = kind === 'day' && !every && (today ? closeOf(bizDay()) : closes[0]);
   const care = kind === 'day' ? [] : S.tickets.filter((t) => isCare(t) && t.createdAt >= p.from && t.createdAt < p.to), worn = S.returns.filter((x) => x.worn && x.createdAt >= p.from && x.createdAt < p.to).reduce((a, x) => a + x.qty, 0), carePaid = care.reduce((a, t) => a + partsCost(t), 0); // 出保固
-  const move = (n) => { setDay(shift(kind, day, n)); setMax(40); };
+  const move = (n) => { const to = shift(kind, day, n), q = periodOf(kind, to); setDay(nowT() >= q.from && nowT() < q.to ? null : to); setMax(40); }; // null：今天。開著過了半夜會自己換
   const Line = ({ name, v, strong, n }) => (v || strong ? html`<div class=${cx('sumline', strong && 'strong')}><span>${name}${n ? html` <small class="n">${n}</small>` : ''}</span><b class="n">${money(v)}</b></div>` : null);
   const lines = (side) => GROUPS[side].map(([g, name, unit]) => html`<${Line} key=${g} name=${name} n=${r.n[g] ? `${r.n[g]} ${unit}` : ''} v=${r.v[g]} />`);
   const sold = list.filter((e) => e.in > 0 && !e.more).length;
@@ -44,7 +44,7 @@ export function Report() {
   return html`<section class="list wide-page"><${Head} title="財務報表" action=${html`<button class="btn" onClick=${() => setDlg('spend')}>記雜支</button>`} />
     ${backupDue() && html`<p class="sum" style="align-items:center">${backupDue()}<button class="plain" onClick=${exportAll}>下載完整備份</button></p>`}
     <div class="period"><div class="tabs">${[['day', '日報'], ['week', '週報'], ['month', '月報']].map(([k, n]) => html`<button key=${k} aria-pressed=${kind === k ? 'true' : 'false'} onClick=${() => { setKind(k); setMax(40); }}>${n}</button>`)}</div>
-      <div class="stepper"><button aria-label="往前" onClick=${() => move(-1)}>‹</button><strong>${labelOf(kind, p)}</strong><button aria-label="往後" disabled=${nowIn} onClick=${() => move(1)}>›</button>${!nowIn && html`<button class="plain" onClick=${() => setDay(midnight(nowT()))}>回到${{ day: '今天', week: '這週', month: '這個月' }[kind]}</button>`}</div></div>
+      <div class="stepper"><button aria-label="往前" onClick=${() => move(-1)}>‹</button><strong>${labelOf(kind, p)}</strong><button aria-label="往後" disabled=${nowIn} onClick=${() => move(1)}>›</button>${!nowIn && html`<button class="plain" onClick=${() => setDay(null)}>回到${{ day: '今天', week: '這週', month: '這個月' }[kind]}</button>`}</div></div>
     <div class="cols">
       <div class="sheet"><div class="top" data-tint=${face.tint}><div class="top-row"><span class="big mid">${money(face.v)}</span><div class="who"><h2>${face.name}</h2><p>${face.sub}</p></div></div>
           ${kind === 'day' && html`<p class="wide"><span>${today ? '今天' : '當天'}收入 <b class="n">${money(r.in)}</b>${sold ? `，${sold} 筆` : ''}</span>${wide.map(([k, left, cur]) => html`<button key=${k} onClick=${() => { setKind(k); setMax(40); }}>${{ week: cur ? '這週' : '那一週', month: cur ? '這個月' : '那個月' }[k]}結餘 <b class=${cx('n', left < 0 && 'alert')}>${money(left)}</b></button>`)}</p>`}</div>

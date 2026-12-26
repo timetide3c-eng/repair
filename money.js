@@ -1,13 +1,13 @@
 // money.js：錢的進出。報表和交班都從這裡算，兩邊的數字才會一樣。
-import { ALL, OPEN, PAY_NAMES, S, backend, can, customerOf, dayAt, device, dueOf, gotOf, hereStore, isCash, midnight, money, multi, myName, now, nowT, payName, paysOf, put, storeAt, stores, up, vendorName, ymd } from './core.js?v=24';
-import { saleName } from './sales.js?v=24';
-import { phoneName } from './phones.js?v=24';
+import { ALL, OPEN, PAY_NAMES, S, backend, can, customerOf, dayAt, device, dueOf, gotOf, hereStore, inStore, isCash, midnight, money, multi, myName, myStores, now, nowT, payName, paysOf, put, storeAt, up, vendorName, ymd } from './core.js?v=25';
+import { saleName } from './sales.js?v=25';
+import { phoneName } from './phones.js?v=25';
 
 // 只知道日期的：當天記的用記的時間，事後補記的算那天中午。日期打到未來的，當作記的那天
 // 之後把日期改晚，記的時間也要跟著改成現在，不然會當成打到未來
 export const redate = (date, made) => (date && made && date > ymd(made) ? { madeAt: nowT() } : {});
 const dayOf = (date, made) => (date && (!made || date <= ymd(made)) ? date : ymd(made));
-const when = (date, made) => (made && ymd(made) <= date ? made : dayAt(date, 12));
+export const when = (date, made) => (made && ymd(made) <= date ? made : dayAt(date, 12));
 
 const NONE = [];
 let seen = [], list = [], part = {};
@@ -24,7 +24,7 @@ export function everyMoney() {
     const it = { what: device(t), href: '#/t/' + t.id }, who = customerOf(t).name;
     if (t.deposit) add(t, { ...it, who, g: 'deposit', kind: '收訂金', t: t.depositAt || t.createdAt, in: t.deposit, by: t.depositBy });
     const pays = paysOf(t);
-    for (const p of pays) add(t, { ...it, who, more: true, g: p.kind === 'deposit' ? 'deposit' : 'fix', kind: { deposit: '加收訂金', refund: '退款給客人' }[p.kind] || (p.t === t.closedAt ? '維修' : '維修尾款'), t: p.t, in: p.amount, by: p.by, note: p.note || '' });
+    for (const p of pays) add(t, { ...it, who, more: true, g: p.kind === 'deposit' ? 'deposit' : 'fix', kind: { deposit: p.amount < 0 ? '退訂金' : '加收訂金', refund: '退款給客人' }[p.kind] || (p.t === t.closedAt ? '維修' : '維修尾款'), t: p.t, in: p.amount, by: p.by, note: p.note || '' });
     if (!OPEN.includes(t.status) && t.closedAt) {
       const tail = t.paid ?? dueOf(t), before = gotOf({ ...t, pays: pays.filter((p) => p.t < t.closedAt) });
       add(t, { ...it, who, g: 'fix', kind: t.status === 'returned' ? (tail < 0 ? '退訂金' : '未修退回') : before ? '維修尾款' : '維修', t: t.closedAt, in: tail, by: t.payBy, quiet: !tail && !!before, note: t.deposit && t.price ? `總價 ${money(t.price)}，先收過訂金 ${money(t.deposit)}` : '' });
@@ -53,7 +53,7 @@ export function everyMoney() {
   return (list = out.sort((a, b) => b.t - a.t || b.at - a.at));
 }
 // 現在這家店的。全部一起看就是每一家的
-export const moneyOf = (id) => { const rows = everyMoney(); return !multi() || id === ALL ? rows : (part[id] ||= rows.filter((e) => e.store === id)); };
+export const moneyOf = (id) => { const rows = everyMoney(); return !multi() || (id === ALL && S.role === 'owner') ? rows : (part[id] ||= rows.filter(id === ALL ? inStore : (e) => e.store === id)); };
 export const allMoney = () => moneyOf(S.store);
 
 export const GROUPS = {
@@ -66,6 +66,8 @@ const marked = new Map(); // 這台寫過的記號。另一台算出來不一樣
 export function mirrorOps() {
   const want = new Map(), ops = [], write = (id, v, op) => { if (marked.get(id) === v) return; marked.set(id, v); ops.push(op); };
   for (const e of everyMoney()) if (e.key && !e.bank && e.out !== e.in) want.set(e.key, e);
+  // 該有的樣子跟這台上次寫的不一樣了（有人又改了怎麼付），下一次才會再寫
+  for (const [id, v] of marked) { const e = want.get(id); if ((e ? `${e.at}${e.store}` : 0) !== v) marked.delete(id); }
   for (const c of S.all.cash) {
     const e = want.get(c.id);
     if (!e) write(c.id, 0, up('cash', c.id, { deleted: true }));
@@ -116,7 +118,7 @@ export function settle(c) {
   const id = c.store || '', last = tallies(id).find((x) => x.at < c.at), d = flow(id, last ? last.at : midnight(c.at) - 1, c.at), due = c.start + d.change;
   return { ...c, cashIn: d.in, cashOut: d.out, added: d.add, due, off: c.count - due, bankIn: d.bankIn, bankBy: d.bankBy };
 }
-export const counts = (id = S.store) => (multi() && id === ALL ? stores().flatMap((x) => counts(x.id)).sort((a, b) => b.at - a.at) : tallies(id).map(settle));
+export const counts = (id = S.store) => (multi() && id === ALL ? myStores().flatMap((x) => counts(x.id)).sort((a, b) => b.at - a.at) : tallies(id).map(settle));
 export const closeOf = (date) => counts().find((c) => c.kind === 'close' && c.date === date);
 // 半夜五點前打烊，算前一天的
 export const bizDay = () => ymd(nowT() - 5 * 36e5);
@@ -134,4 +136,12 @@ export const gapText = (off) => (off == null ? '' : off === 0 ? '剛剛好' : of
 // 只動錢櫃的進出：放零錢、老闆收走、退現金給客人
 export const cashOp = (kind, amount, note, cat = '') => put('drawer', backend.newId(), { kind, amount, note, cat, date: ymd(), by: myName(), madeAt: nowT(), createdAt: now() });
 // 這筆現金已經算進之前的交班了嗎？算過的話，作廢時錢要從現在的錢櫃拿
+// 這個時間點的現金，已經不算在現在的錢櫃裡了（交過班，或還沒開始用錢櫃以前的）
+export const passed = (at, id = hereStore()) => at <= (tallies(id)[0]?.at ?? midnight(nowT()) - 1);
+// 交班以後才補記、改過的帳：照現在的帳重算那一班該有多少。跟當時一樣就是 null
+export function recount(c) {
+  if (c.kind !== 'close' || c.due == null || !can('cost')) return null;
+  const id = c.store || '', last = tallies(id).find((x) => x.at < c.at), due = c.start + flow(id, last ? last.at : midnight(c.at) - 1, c.at).change;
+  return due === c.due || (last ? last.keep : 0) !== c.start ? null : { due, off: c.count - due };
+}
 export const counted = (at) => { const base = tallies(hereStore())[0]; return !!base && at <= base.at; };

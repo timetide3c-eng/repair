@@ -2,7 +2,7 @@
 // 行情表：Dennis and AIs 每月整理的台灣二手 iPhone 開價（中位、區間）和店家收購價，一次抓整張，記一天。
 // 網拍：BigGo 比價網搜尋結果裡同一款、同容量的開價，記半天。它太忙會擋，過幾秒再試一次就好，不要一直試。
 // 兩邊都不給別的網站直接讀，透過 Jina Reader（免費，不用帳號）轉成文字。哪天改版讀不到，還是可以按連結自己看
-import { Chips, Modal, S, device, html, keyOf, money, showDate, useEffect, useState } from './core.js?v=24';
+import { Chips, Modal, S, device, html, keyOf, money, showDate, useEffect, useState } from './core.js?v=25';
 
 const READER = 'https://r.jina.ai/', TABLE = 'https://dennisandais.com/mac-iphone-used-price-guide/';
 const searchPage = (h) => `https://biggo.com.tw/s/${encodeURIComponent(`${device(h)} ${(h.storage || '').replace(/GB$/, 'G')} ${h.kind === '全新' ? '全新' : '二手'}`.replace(/\s+/g, ' ').trim())}/`;
@@ -20,17 +20,17 @@ export function sameModel(h) {
   if (!core) return () => false;
   const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), se = apple && /^se\s*([23])$/.exec(core);
   const body = se ? `se\\s*(?:${se[1]}(?![\\d])|[（(]?\\s*第\\s*(?:${se[1]}|${'一二三'[se[1] - 1]})\\s*代|${se[1] === '3' ? '2022' : '2020'})` : core.split(/\s+/).flatMap((x) => x.match(/\d+|\D+/g)).map(esc).join('\\s*') + TAIL + (/\d$/.test(core) ? '|\\d)' : ')');
-  const want = new RegExp(apple ? `iphone\\s*${body}` : `(?<![a-z\\d])${body}`), key = core.replace(/\s/g, '');
+  const want = new RegExp(apple ? `iphone\\s*${body}` : `(?:^|[^a-z\\d])${body}`), key = core.replace(/\s/g, '');
   return (title) => {
     const t = title.toLowerCase().replace(/５/g, '5');
     if (!want.test(t)) return false;
     if (!apple) return true;
-    const all = [...t.matchAll(/(?:iphone\s*(\d{1,2}|se|x[sr]?|air|duo)|(?<![\d.])(1[0-9]))\s*(pro\s*max|pro|plus|mini|max|e(?![a-z]))?/g)].filter((m) => m[1] || m[3]).map((m) => ((m[1] || m[2]) + (m[3] || '')).replace(/\s/g, ''));
+    const all = [...t.matchAll(/(?:iphone\s*(\d{1,2}|se|x[sr]?|air|duo)|(1[0-9]))\s*(pro\s*max|pro|plus|mini|max|e(?![a-z]))?/g)].filter((m) => (m[1] || m[3]) && (m[1] || !/[\d.]/.test(t[m.index - 1] || ''))).map((m) => ((m[1] || m[2]) + (m[3] || '')).replace(/\s/g, ''));
     return all.every((x) => key.startsWith(x) && (x === key || !/^\d+$/.test(x) || key === x) || (se && x === 'se'));
   };
 }
 const capsIn = (t) => new Set([...String(t).matchAll(/(\d{1,4})\s*(tb|t|gb|g)(?![a-z])/gi)].map((m) => +m[1] * (/t/i.test(m[2]) ? 1024 : 1)).filter((n) => n >= 32));
-const JUNK = /破裂|故障|零件|不開機|手機殼|保護殼|保護貼|玻璃貼|總成|維修|模型|樣品|展示用|收購|回收|徵|空盒|螢幕更換|換過螢幕|無法|有鎖|卡貼|租/, USED = /二手|中古|福利|認證|整新|整備|展示機|[ABC]\s?\+*\s*級|\d{2}\s*新|使用痕跡/i;
+const JUNK = /破裂|故障|零件|不開機|手機殼|保護殼|保護貼|玻璃貼|總成|維修|模型|樣品|展示用|收購|回收|徵|空盒|螢幕更換|換過螢幕|無法|有鎖|卡貼|租/, USED = /二手|中古|福利|認證|整新|整備|展示機|[ABC]\s?\+*\s*級|(?:^|[^a-z\d])[6-9]\d\s*新(?!機|品|款)|使用痕跡/i;
 const num = (s) => +String(s ?? '').replace(/\D/g, '');
 // 網頁文字裡每一筆：品名、價錢，挑出同一款、同容量、同新舊的
 export function pricesIn(text, h) {

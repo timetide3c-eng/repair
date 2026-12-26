@@ -1,14 +1,17 @@
 // demo.js：示範模式（admin.html?demo）。全部是假資料，只存在這個瀏覽器，不會連到真的資料庫。
-import { TENANT, keyOf, shopKey } from './config.js?v=24';
-import { DEMO_NAME, DEMO_STORES } from './shop.js?v=24';
-import { HIDDEN, cut, hideCosts } from './costs.js?v=24';
-import { PERMS, accountOf, sees } from './pass.js?v=24';
+import { SELL_WORDS, SHOP_NAME, TENANT, keyOf, shopKey } from './config.js?v=25';
+import { mark, markOf } from './idphoto.js?v=25';
+import { DEMO_NAME, DEMO_STORES } from './shop.js?v=25';
+import { HIDDEN, cut, hideCosts } from './costs.js?v=25';
+import { PERMS, accountOf, sees } from './pass.js?v=25';
 
 const TWO = /[?&]stores/.test(location.search); // ?demo&stores：兩家店的樣子
-const KEY = shopKey(TWO ? 'shiji-demo-7-two' : 'shiji-demo-7'), INTAKE_KEY = shopKey(TWO ? 'shiji-demo-intakes-two' : 'shiji-demo-intakes'), WHO = shopKey('shiji-demo-who');
+const KEY = shopKey(TWO ? 'shiji-demo-8-two' : 'shiji-demo-8'), BOX = Object.fromEntries(['intakes', 'sells', 'orders', 'idpics', 'shelf', 'mallpics'].map((k) => [k, shopKey(`shiji-demo-${k}${TWO ? '-two' : ''}`)])), WHO = shopKey('shiji-demo-who');
 // ?demo&staff：看員工登入後的樣子，?demo&staff=cost,void 可以指定權限。?demo&door=google、first、login：看進門的畫面
 const ASK = new URLSearchParams(location.search), STAFF = ASK.has('staff'), DAY = 864e5;
 const DEMO_PASS = 'demo1234';
+// 商城的示範商品：編號、顏色、說明
+const WARES = { h1: ['phone', '#5B4B6E', '螢幕、電池都是原裝，右下角有一點小碰傷。附充電線，保固 90 天。'], h2: ['phone', '#23303C', '功能全部測過正常，電池健康度 84%。'], h5: ['phone', '#2E3338', '福利品，幾乎沒用過，盒子配件都在。'], p15: ['glass', '#DCE8EE', '滿版 9H 玻璃貼，店裡免費幫你貼。'], p17: ['cable', '#EDEBE6', '編織線，快充 60W。'] };
 // 租用的店（?demo&s=代號）：&lease=soon、late、read、shut 看快到期、過期、只能看、鎖住的樣子
 const LEASE = { name: DEMO_NAME, fee: 500, pay: '轉帳後把末五碼傳 LINE 給拾機：timetide_3c', until: new Date().setHours(23, 59, 59, 0) + ({ soon: 5, late: -3, read: -12, shut: -70 }[ASK.get('lease')] ?? 38) * DAY };
 const at = (days, h = 14, m = 0) => { const d = new Date(Date.now() - days * DAY); d.setHours(h, m, 0, 0); return Math.min(d.getTime(), Date.now() - 6e4); };
@@ -83,6 +86,7 @@ function seed() {
     P('h4', 'iPhone', 'iPhone 12', '128GB', '白色', '二手', 79, '', 5200, 7500, 48, { status: 'hold', note: '林小姐訂，付 1000' }),
     P('h5', 'Samsung', 'Galaxy S24', '256GB', '鈷藍黑', '福利品', 97, '', 13800, 16900, 36),
     P('h6', 'iPhone', 'iPhone 11', '64GB', '黑色', '二手', 76, '', 2800, 4500, 90, { status: 'sold', soldAt: at(20), soldPrice: 4300, customerId: 'c6', warrantyDays: 90 }),
+    P('h10', 'iPhone', 'iPhone 11 Pro', '64GB', '夜幕綠', '二手', 71, '', 2200, 5500, 45, { status: 'fix', todo: '換螢幕、換電池' }),
     P('h7', 'iPhone', 'iPhone X', '64GB', '太空灰', '零件機', null, '', 600, 1000, 60, { note: '螢幕好、主機板壞' }),
     P('h8', 'iPhone', 'iPhone 13 Pro', '256GB', '石墨色', '二手', 86, '', 12000, 15800, 52, { status: 'sold', soldAt: at(6, 17), soldPrice: 15800, payBy: 'bank', customerId: 'c10', warrantyDays: 90 }),
     P('h9', 'Samsung', 'Galaxy A55', '128GB', '冰藍', '福利品', 95, '', 7000, 9800, 47, { status: 'sold', soldAt: at(15, 19), soldPrice: 9500, customerId: 'c12', warrantyDays: 90 }),
@@ -120,6 +124,8 @@ function seed() {
     keep = count - take; from = t;
   }
   const db = { customers, parts, tickets, phones, vendors, purchases, sales, returns, moves, expenses, drawer, closes, staff: [{ id: '店長', name: '店長', role: 'owner', addedAt: at(300), savedAt: at(6) }, { id: '小幫手', name: '小幫手', role: 'staff', cost: false, report: false, stock: true, void: false, off: false, addedAt: at(90) }, { id: 'n-demo', name: '阿華' }], shop: { tel: '', line: '', ig: TENANT ? '' : 'timetide_3c', addr: '', hours: '' } };
+  for (const [id, [, , text]] of Object.entries(WARES)) Object.assign([...db.phones, ...db.parts].find((x) => x.id === id), { mall: { on: true, text, pics: [`demo-${id}`], thumb: demoWare(id, 320), t: at(id[0] === 'h' ? 3 : 8), by: '店長' } });
+  db.shop.mall = true;
   if (TWO) split(db);
   // 跟正式版一樣，成本拆出來另外放
   db.costs = [];
@@ -149,21 +155,22 @@ const INK = { path: 'M60 119l17 7l11 -4l1 -12l-6 -17l-7 -15l-3 -10l6 1l14 9l18 1
 
 export function createBackend() {
   let db = read(KEY) || seed();
-  let mem = read(INTAKE_KEY);
-  const photos = {}, kept = { shots: {}, signs: { 'demo-1': { id: 'demo-1', ...INK } }, buys: { h1: { id: 'h1', name: '黃小龍', idNo: 'A123456789', phone: '0900000555', addr: '新北市板橋區示範路 1 號', ticks: '看過證件，是本人、滿 18 歲、他自己解得開螢幕鎖、已經登出 Apple ID、Google 帳號', proof: '盒子', price: 15500, payBy: 'bank', title: 'iPhone 14 Pro 256GB　深紫色', imei: '356938035643809', words: '', t: Date.now() - 12 * 864e5, by: '店長', ...INK } } }; // 照片、簽名、賣家資料只放在記憶體，重新整理就回到示範的
-  if (!mem) {
-    mem = [{ id: 'i1', name: '蔡小姐', phone: '0900000752', line: '', brand: 'iPhone', model: 'iPhone 14', issues: '螢幕破裂、背蓋破裂', desc: '從機車上掉下去', createdAt: Date.now() - 4 * 6e4 }];
-    write(INTAKE_KEY, mem);
-  }
+  const inbox = {};
+  const photos = {}, kept = { idpics: {}, shots: {}, signs: { 'demo-1': { id: 'demo-1', ...INK } }, buys: { h1: { id: 'h1', name: '黃小龍', idNo: 'A123456789', phone: '0900000555', addr: '新北市板橋區示範路 1 號', ticks: '看過證件，是本人、滿 18 歲、他自己解得開螢幕鎖、已經登出 Apple ID、Google 帳號', proof: '盒子', price: 15500, payBy: 'bank', title: 'iPhone 14 Pro 256GB　深紫色', imei: '356938035643809', words: '', t: Date.now() - 12 * 864e5, by: '店長', ...INK } } }; // 照片、簽名、賣家資料只放在記憶體，重新整理就回到示範的
+  const first = {
+    intakes: () => [{ id: 'i1', name: '蔡小姐', phone: '0900000752', line: '', brand: 'iPhone', model: 'iPhone 14', issues: '螢幕破裂、背蓋破裂', desc: '從機車上掉下去', createdAt: Date.now() - 4 * 6e4 }],
+    sells: () => [{ id: 'demo-sell', name: '劉大同', phone: '0900000246', addr: '新北市板橋區示範路 8 號 3 樓', model: 'iPhone 12 128GB 白色', price: 3500, words: SELL_WORDS, ...INK, createdAt: Date.now() - 9 * 6e4 }],
+    orders: () => [],
+  };
+  const box = (k) => { const v = read(BOX[k]); if (v) inbox[k] = v; else if (!inbox[k]) write(BOX[k], (inbox[k] = first[k]())); return inbox[k]; };
   write(KEY, db);
   const subs = {};
   const fire = (name) => (subs[name] || []).forEach((f) => f());
   const on = (name, f) => { (subs[name] ||= []).push(f); f(); return () => { subs[name] = subs[name].filter((x) => x !== f); }; };
-  const intakes = () => { const v = read(INTAKE_KEY); if (v) mem = v; return mem; };
-  addEventListener('storage', (e) => { if (e.key === INTAKE_KEY) fire('intakes'); });
+  const INS = ['intakes', 'sells', 'orders'];
+  addEventListener('storage', (e) => { for (const k of INS) if (e.key === BOX[k]) fire(k); });
   // 示範版的客人頁和後台可能在同一個畫面裡切換，storage 事件不會通知自己，所以回到畫面時再看一次
-  addEventListener('focus', () => fire('intakes'));
-  addEventListener('hashchange', () => fire('intakes'));
+  for (const ev of ['focus', 'hashchange']) addEventListener(ev, () => INS.forEach(fire));
 
   let tell = () => {}, me = null;
   const wait = () => new Promise((ok) => setTimeout(ok, 120));
@@ -205,7 +212,7 @@ export function createBackend() {
     unsent: async () => 0,
     reach: async () => true,
     async leave(all, why) { keep.set(''); try { if (why) sessionStorage.setItem(keyOf('shiji-why'), why); } catch {} location.reload(); },
-    reset() { try { for (const k of [KEY, INTAKE_KEY]) localStorage.removeItem(k); sessionStorage.clear(); } catch {} location.reload(); },
+    reset() { try { for (const k of [KEY, ...Object.values(BOX)]) localStorage.removeItem(k); sessionStorage.clear(); } catch {} location.reload(); },
     async hire(id, data, password) {
       await wait();
       if (db.staff.some((x) => x.id === id)) throw Object.assign(new Error('taken'), { code: 'already-exists' });
@@ -216,15 +223,18 @@ export function createBackend() {
     watchList: (name, cb) => on(name, () => cb([...db[name]])),
     tidy: async () => {},
     watchAll: (name, cb) => on(name, () => { const all = db[name].map((r) => ({ ...r })); cb(all.filter((r) => !r.deleted), { all, live: true }); }),
-    watchIntakes: (cb) => on('intakes', () => cb([...intakes()])),
+    watchInbox: (k, cb) => on(k, () => cb([...box(k)])),
     watchShop: (cb) => on('shop', () => cb({ ...db.shop, ...(TENANT && !db.shop.name && { name: DEMO_NAME }) })),
     watchLease: (cb) => on('lease', () => cb(LEASE)),
     photo: async (id) => photos[id] || '',
     shot: async (id) => kept.shots[id]?.img || '',
+    mallPic: async (id) => demoWarePic(id),
+    shelfNow: async () => read(BOX.shelf)?.find((x) => x.id === '99') || null,
     signature: async (id) => kept.signs[id] || null,
     joined: async (phone) => (phone === '0900000678' ? Date.now() - 2 * DAY : null),
     visitors: async () => [],
-    async saveSeller(id, data) { await wait(); kept.buys[id] = { id, ...data }; },
+    async saveSeller(id, data, pics = {}) { await wait(); kept.buys[id] = { id, ...data }; for (const [k, img] of Object.entries(pics)) kept.idpics[`${id}-${k}`] = { img }; },
+    idPic: async (id) => { await wait(); return kept.idpics[id]?.img || read(BOX.idpics)?.[id] || (id.startsWith('demo-sell') ? demoCard(id.endsWith('-b')) : ''); },
     async seller(id) { await wait(); return kept.buys[id] || null; },
     whole: async (name) => (kept[name] ? Object.values(kept[name]) : db[name] || []).map((r) => ({ ...r })),
     // 示範版不會把照片送出去，固定回這一張
@@ -248,10 +258,12 @@ export function createBackend() {
       for (const { op, path, data } of hideCosts(ops, sees(me, 'cost'))) {
         const [col, id] = path;
         if (col === 'photos') { photos[id] = data.img; continue; }
+        if (col === 'shelf') { const list = (read(BOX.shelf) || []).filter((x) => x.id !== id); if (op !== 'delete') list.push(apply({ id }, data)); write(BOX.shelf, list); continue; }
+        if (col === 'mallpics') { const list = Object.entries(read(BOX.mallpics) || {}).filter(([k]) => k !== id); if (op !== 'delete') list.push([id, data.img]); write(BOX.mallpics, Object.fromEntries(list.slice(-8))); continue; }
         if (kept[col]) { if (op === 'delete') delete kept[col][id]; else kept[col][id] = apply({ id }, data); continue; }
-        if (['keys', 'knocks', 'cards'].includes(col)) continue;
+        if (['keys', 'knocks', 'cards', 'buyers'].includes(col)) continue;
         if (col === 'config') { db.shop = apply(op === 'merge' ? { ...db.shop } : {}, data); touched.add('shop'); continue; }
-        if (col === 'intakes') { mem = intakes().filter((x) => x.id !== id); write(INTAKE_KEY, mem); touched.add('intakes'); continue; }
+        if (INS.includes(col)) { inbox[col] = op === 'delete' ? box(col).filter((x) => x.id !== id) : box(col).map((x) => (x.id === id ? apply({ ...x }, data) : x)); write(BOX[col], inbox[col]); touched.add(col); continue; }
         const list = db[col]; const i = list.findIndex((r) => r.id === id);
         if (op === 'delete') { if (i >= 0) list.splice(i, 1); } else if (op === 'set') {
           const row = apply({ id, updatedAt: Date.now() }, data);
@@ -270,26 +282,63 @@ export function createBackend() {
   };
 }
 
-// 客人填單頁在示範模式下送出的單，存在這裡給示範後台看
-export function demoIntake(data) {
-  const list = read(INTAKE_KEY) || [];
-  list.push({ ...data, createdAt: Date.now() });
-  write(INTAKE_KEY, list);
+// 客人的頁面在示範模式下送出的，存在這裡給示範後台看
+const drop = (k, data) => { const list = read(BOX[k]) || []; list.push({ ...data, createdAt: Date.now() }); write(BOX[k], list); };
+export const demoIntake = (data) => drop('intakes', data);
+export function demoSell(data, shots) {
+  write(BOX.idpics, Object.fromEntries(Object.entries(shots).map(([k, img]) => [`${data.id}-${k}`, img]))); // 只留最近一份的照片，瀏覽器放不下太多
+  drop('sells', data);
+}
+// 商城：後台整理過就用後台的，沒開過後台就用示範的
+export function demoShelf() {
+  const kept = (read(BOX.shelf) || []).filter((x) => x.id !== '99').sort((a, b) => a.id - b.id);
+  if (kept.length) return kept.flatMap((x) => JSON.parse(x.json));
+  const { phones, parts } = seed();
+  return Object.entries(WARES).map(([id]) => { const h = phones.find((x) => x.id === id), x = h || parts.find((y) => y.id === id); return { id: `${h ? 'h' : 'p'}-${id}`, k: h ? '手機' : x.cat, name: h ? [x.model, x.storage].join(' ') : x.name, sub: h ? [x.color, x.kind, x.battery && `電池 ${x.battery}%`].filter(Boolean).join('，') : x.fit || '', price: x.price, text: x.mall.text, pics: x.mall.pics, thumb: x.mall.thumb, left: h ? 1 : 4 }; });
+}
+export const demoWarePic = async (id) => read(BOX.mallpics)?.[id] || (WARES[id.slice(5)] ? demoWare(id.slice(5), 900) : '');
+export const demoOrder = (data) => drop('orders', data);
+// 示範的商品圖：畫一支手機、一片玻璃貼、一條線
+function demoWare(id, N) {
+  const [kind, color] = WARES[id], cv = document.createElement('canvas'), c = cv.getContext('2d'), u = N / 100, box = (x, y, w, h, r, fill) => { c.fillStyle = fill; c.beginPath(); c.roundRect(x * u, y * u, w * u, h * u, r * u); c.fill(); };
+  cv.width = cv.height = N;
+  c.fillStyle = '#F1F0EC'; c.fillRect(0, 0, N, N); box(0, 78, 100, 22, 0, '#E2DFD8');
+  if (kind === 'phone') { box(30, 12, 40, 76, 7, color); box(33, 15, 17, 17, 5, 'rgba(255,255,255,.16)'); for (const [x, y] of [[37.5, 19.5], [45.5, 27.5]]) { c.fillStyle = '#0E1216'; c.beginPath(); c.arc(x * u, y * u, 3.3 * u, 0, 7); c.fill(); } }
+  if (kind === 'glass') { box(30, 12, 40, 76, 7, '#9FB6C2'); box(32, 14, 36, 72, 5, color); c.strokeStyle = '#fff'; c.lineWidth = 1.6 * u; c.beginPath(); c.moveTo(38 * u, 40 * u); c.lineTo(54 * u, 20 * u); c.moveTo(40 * u, 56 * u); c.lineTo(62 * u, 28 * u); c.stroke(); }
+  if (kind === 'cable') { c.strokeStyle = '#33383D'; c.lineWidth = 4 * u; c.beginPath(); c.arc(50 * u, 48 * u, 24 * u, 0.6, 6.6); c.stroke(); box(66, 66, 9, 16, 2, '#33383D'); box(68, 80, 5, 7, 1, '#A9B0B6'); }
+  return cv.toDataURL('image/jpeg', 0.7);
+}
+// 示範的證件：一看就知道是假的
+function demoCard(back) {
+  const cv = document.createElement('canvas'), c = cv.getContext('2d'), text = (t, x, y, size, color = '#2B2430') => { c.font = `700 ${size}px sans-serif`; c.fillStyle = color; c.fillText(t, x, y); };
+  cv.width = 856; cv.height = 540;
+  c.fillStyle = '#EEE6EE'; c.fillRect(0, 0, 856, 540); c.fillStyle = '#D9CADC'; c.fillRect(0, 0, 856, 96);
+  text('示範用的假證件', 36, 64, 40);
+  if (back) { text('反面', 720, 64, 34); text('住址', 36, 220, 30, '#6A5C70'); text('新北市板橋區示範路 8 號 3 樓', 130, 220, 34); } else {
+    [['姓名', '劉大同'], ['出生', '民國 80 年 1 月 1 日'], ['號碼', 'A123456789']].forEach(([a, b], i) => { text(a, 36, 190 + i * 100, 30, '#6A5C70'); text(b, 130, 190 + i * 100, 40); });
+    c.fillStyle = '#B9C2CC'; c.fillRect(600, 140, 210, 270); c.fillStyle = '#7D8894'; c.beginPath(); c.arc(705, 235, 52, 0, 7); c.fill(); c.fillRect(635, 310, 140, 100);
+  }
+  mark(c, 856, 540, markOf(TENANT ? DEMO_NAME : SHOP_NAME));
+  return cv.toDataURL('image/jpeg', 0.7);
 }
 
-// 「我的紀錄」頁的示範：隨便填電話和密碼，看到的都是示範客人陳志豪
+// 客人登入的示範：隨便填電話和密碼。「我的紀錄」看到的都是示範客人陳志豪；從商城登入的當成新客人，只有自己的預訂
 export function demoMember() {
-  let who = '';
-  const d = 864e5, t = Date.now();
+  const W = shopKey('shiji-demo-me'), t = Date.now(), d = 864e5, seen = new Set(), wait = () => new Promise((ok) => setTimeout(ok, 400));
+  const who = () => { try { return JSON.parse(sessionStorage.getItem(W)); } catch { return null; } }, be = (w) => { try { sessionStorage.setItem(W, JSON.stringify(w)); } catch {} return w; };
   const sample = { name: '陳志豪', spent: 1970, rows: [
     { k: 'fix', at: t - 36e5, title: 'iPhone 13 Pro', text: '螢幕破裂、觸控失靈', st: '維修中', open: true, amount: 6500, due: 5500, until: null },
     { k: 'buy', at: t - 72e5, title: 'iPhone 13／14 滿版玻璃貼', text: '', st: '', open: false, amount: 390, until: null },
     { k: 'buy', at: t - 23 * d, title: 'Type-C 快充線 1 米', text: '', st: '', open: false, amount: 290, until: null },
     { k: 'fix', at: t - 24 * d, title: 'iPhone 13 Pro', text: '電池不耐用', st: '已取件', open: false, amount: 1290, until: t + 157 * d }] };
   return {
-    who: async () => who,
-    async enter(phone) { await new Promise((ok) => setTimeout(ok, 400)); return (who = phone); },
-    async leave() { who = ''; },
-    watch(phone, cb) { setTimeout(() => cb({ ...sample, phone }), 0); return () => {}; },
+    who: async () => who(),
+    async enter(phone, password, { open } = {}) { await wait(); return be({ phone, self: !!open }); },
+    async leave() { be(null); },
+    card(phone, cb) { setTimeout(() => cb({ ...sample, phone }), 0); return () => {}; },
+    orders({ phone }, cb) { const go = () => cb((read(BOX.orders) || []).filter((o) => o.phone === phone).sort((a, b) => b.createdAt - a.createdAt)); setTimeout(go, 0); seen.add(go); addEventListener('storage', go); return () => { seen.delete(go); removeEventListener('storage', go); }; },
+    async cancel(id) { await wait(); write(BOX.orders, (read(BOX.orders) || []).filter((o) => o.id !== id)); seen.forEach((f) => f()); },
+    list: async ({ phone }) => (read(BOX.orders) || []).filter((o) => o.phone === phone),
+    token: async () => '',
   };
 }

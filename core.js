@@ -1,9 +1,9 @@
 // core.js：後台各頁共用的工具、資料狀態、動作和小元件。
-import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=24';
-import { SHOP_NAME, SHORT, BRANDS, ISSUES, MODELS, FIREBASE, OWNED, RENT, TENANT, keyOf, pageUrl, shopKey } from './config.js?v=24';
-import { sees } from './pass.js?v=24';
-import { firstOf, okLogo } from './shop.js?v=24';
-export { html, render, useState, useEffect, useMemo, useRef, SHOP_NAME, SHORT, BRANDS, ISSUES, MODELS, FIREBASE, OWNED, RENT, TENANT, keyOf, pageUrl, shopKey };
+import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=25';
+import { SHOP_NAME, SHORT, BRANDS, GUESS, ISSUES, MODELS, FIREBASE, OWNED, RENT, SELL_WORDS, TENANT, keyOf, pageUrl, shopKey } from './config.js?v=25';
+import { sees } from './pass.js?v=25';
+import { firstOf, okLogo } from './shop.js?v=25';
+export { html, render, useState, useEffect, useMemo, useRef, SHOP_NAME, SHORT, BRANDS, GUESS, ISSUES, MODELS, FIREBASE, OWNED, RENT, SELL_WORDS, TENANT, keyOf, pageUrl, shopKey };
 
 export const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO;
 export const READY = DEMO || !!FIREBASE.projectId;
@@ -34,6 +34,8 @@ export function finder(kw) {
 }
 export const money = (n) => (n < 0 ? '-$' : '$') + Math.abs(Math.round(Number(n) || 0)).toLocaleString('en-US');
 export const toNum = (s) => { const d = digits(String(s ?? '').normalize('NFKC').replace(/\.\d*\s*$/, '')); return d === '' ? null : Number(d.slice(0, 9)); };
+// 打金額用的：只留數字和小數點，貼上「$1,200.00」也對。小數算錢的時候不算（toNum）
+export const amt = (s, max = 8) => { const [a, ...b] = String(s ?? '').normalize('NFKC').replace(/[^\d.]/g, '').split('.'); return a.slice(0, max) + (b.length ? '.' + b.join('').slice(0, 2) : ''); };
 export const pad = (n) => String(n).padStart(2, '0');
 // 日期一律用台灣時間算。人在日本、手機時區不一樣，帳和報表也不會跑掉，兩台裝置算出來的才會一樣
 const TW = 8 * 36e5;
@@ -101,7 +103,8 @@ export const MOVE = { first: '建檔', in: '進貨', come: '別家店調來', ou
 export const S = {
   step: '', me: null, role: '', door: {}, tickets: null, parts: null, phones: null, customers: null,
   vendors: null, purchases: null, returns: null, moves: null, sales: null, drawer: null, closes: null, cash: null, expenses: [],
-  intakes: [], staff: [], shop: {}, paper: null, toast: null, ask: null, dirty: null, waiting: 0, stuck: false, error: '', off: 0, slow: 0, cold: false,
+  intakes: [], sells: [], orders: [], staff: [], // 客人剛送出、還沒處理的：維修單、回收同意書、商城預訂
+  shop: {}, paper: null, toast: null, ask: null, dirty: null, waiting: 0, stuck: false, error: '', off: 0, slow: 0, cold: false,
   route: readRoute(), ui: document.documentElement.dataset.ui || 'slip', byCustomer: new Map(), byPart: new Map(), byVendor: new Map(),
   whole: {}, // 連刪掉的都在裡面
   lease: null, // 租用的店：租到哪一天
@@ -145,8 +148,9 @@ export const hooks = { saved: () => {}, store: () => {} };
 export const LATE = 7;
 export const KEEP = 60;
 export const locked = () => !!S.lease && (S.lease.off || S.lease.shut || nowT() > S.lease.until + LATE * 864e5);
+const DOOR = new Set(['keys', 'knocks', 'guests', 'buyers', 'gates', 'devices', 'secrets', 'proofs', 'tries', 'sessions', 'staff']); // 誰能進門：到期以後還是可以改
 export function save(ops, msg, undo) {
-  if (locked()) return toast('租約到期了，現在只能看，不能改', { bad: true });
+  if (locked() && !ops.every((o) => DOOR.has(o.path[0]))) return toast('租約到期了，現在只能看，不能改', { bad: true });
   set({ waiting: S.waiting + 1 });
   clearTimeout(stuckTimer);
   stuckTimer = setTimeout(() => S.waiting > 0 && set({ stuck: true }), 4000);
@@ -176,7 +180,7 @@ export const ask = ({ still, ...opts }) => new Promise((ok) => set({ ask: { ...o
 // 只有一家店的時候，下面這些都等於沒有。店的名單在 config/shop 的 stores。
 // 第一家（總店）的編號是空的：以前的資料沒有寫是哪一家，就是總店的。客戶、廠商、員工每家店共用，其他的分開
 export const ALL = '*';
-const SPLIT = new Set(['tickets', 'parts', 'phones', 'purchases', 'returns', 'moves', 'sales', 'drawer', 'closes', 'expenses', 'cash', 'intakes']);
+const SPLIT = new Set(['tickets', 'parts', 'phones', 'purchases', 'returns', 'moves', 'sales', 'drawer', 'closes', 'expenses', 'cash', 'intakes', 'sells', 'orders']);
 export const stores = () => (S.shop.stores?.length > 1 ? S.shop.stores : []);
 export const multi = () => stores().length > 0;
 export const storeOf = (id) => stores().find((x) => x.id === (id || ''));
@@ -184,7 +188,9 @@ export const storeName = (id) => storeOf(id)?.name || '';
 // 這個人能用哪幾家。沒有特別指定就是全部；關掉的店只有老闆還看得到
 export const myStores = () => stores().filter((x) => (S.role === 'owner' || !x.off) && (S.role === 'owner' || !S.me?.stores?.length || S.me.stores.includes(x.id)));
 export const splitUp = (col) => multi() && SPLIT.has(col);
-export const inStore = (x) => !multi() || S.store === ALL || (x.store || '') === S.store;
+// 「全部一起看」也只看得到他能用的那幾家
+const some = () => S.role !== 'owner' && (S.me?.stores?.length > 0 || stores().some((x) => x.off));
+export const inStore = (x) => !multi() || (S.store === ALL ? !some() || myStores().some((s) => s.id === (x.store || '')) : (x.store || '') === S.store);
 // 別家店也有的同一種料件
 export const elsewhere = (p) => (multi() ? S.all.parts.filter((x) => (x.store || '') !== (p.store || '') && x.qty > 0 && !storeOf(x.store)?.off && norm(x.name) === norm(p.name)) : []);
 export const sameStore = (a, b) => !multi() || (a.store || '') === (b.store || '');
@@ -212,7 +218,8 @@ export const put = (col, id, data) => {
 };
 // 進銷存紀錄：每一次庫存變動都寫一行，之後查得到是誰、為了什麼
 // 記在料件自己那家店：轉過店的單拿掉料件，是還給原本那家
-export const partMove = (partId, data) => { const p = S.byPart.get(partId); return put('moves', backend.newId(), { partId, name: p?.name || '', ...(p && { store: p.store || '' }), ...data, by: myName(), at: now() }); };
+export const anyPart = (id) => S.byPart.get(id) || (S.whole.parts || []).find((p) => p.id === id); // 刪掉的也算：數量照樣要對，之後才救得回來
+export const partMove = (partId, data) => { const p = anyPart(partId); return put('moves', backend.newId(), { partId, name: p?.name || '', ...(p && { store: p.store || '' }), ...data, by: myName(), at: now() }); };
 // note：這一步順便記下來的事（改了什麼金額、原本收多少）
 export const gone = () => ({ t: nowT(), by: myName() }); // 刪除、作廢時記下是誰、什麼時候
 export const logged = (s, note) => push({ s, t: nowT(), by: myName(), ...(note && { note }) });
@@ -252,6 +259,7 @@ export function nextNo(store = hereStore()) {
 export function moveOp(t, to, { note, at = nowT(), ...extra } = {}) {
   const data = { status: to, log: logged(to, note), ...extra };
   if (to === 'ready') data.readyAt = at;
+  if (t.told && !['closed', 'returned'].includes(to)) data.told = null; // 上次通知的不算了
   if (to === 'closed' || to === 'returned') { data.closedAt = at; data.passcode = ''; } else if (t.closedAt) {
     // 重開不會動到收過的錢：結案時收的（或退的）搬到 pays，還是算在那一天，再結案只收差額
     const paid = t.paid ?? dueOf(t);
@@ -265,6 +273,9 @@ export function moveOp(t, to, { note, at = nowT(), ...extra } = {}) {
 // 一次用料加一行，拿掉也是補一行負的，兩台同時改才不會蓋掉對方的；同一種料畫面上合在一起看
 export const partsOf = (t) => [...(t.parts || []).reduce((m, p) => m.set(p.id, m.has(p.id) ? { ...m.get(p.id), qty: m.get(p.id).qty + p.qty } : { ...p }), new Map()).values()].filter((p) => p.qty > 0);
 const partLine = (p, qty) => ({ id: p.id, name: p.name, cost: p.cost ?? null, qty, k: backend.newId().slice(0, 6) });
+// 連點兩下只算一次：第一下做完那一行就不見了，下面那行會跳上來，第二下會按到別行
+let tapped = 0, page = '';
+export const single = (f) => () => { const t = Date.now(); if (t - tapped > 700 || page !== location.hash) { tapped = t; page = location.hash; f(); } };
 export const lessPart = (t, p, n) => up('tickets', t.id, { parts: push(partLine(p, -n)) });
 // listed：單子上本來就寫了，只扣庫存（倒回備份時拿掉的單又救回來）
 export function takePartOps(t, part, qty, listed) {
@@ -273,7 +284,7 @@ export function takePartOps(t, part, qty, listed) {
 export function returnPartOps(t, items) {
   if (!items.length) return [];
   const ops = [up('tickets', t.id, { parts: push(...items.map((p) => partLine(p, -p.qty))) })];
-  for (const p of items) if (S.byPart.has(p.id)) ops.push(up('parts', p.id, { qty: inc(p.qty) }), partMove(p.id, { kind: 'back', delta: p.qty, ticketId: t.id, ticketNo: t.no }));
+  for (const p of items) if (anyPart(p.id)) ops.push(up('parts', p.id, { qty: inc(p.qty) }), partMove(p.id, { kind: 'back', delta: p.qty, ticketId: t.id, ticketNo: t.no }));
   return ops;
 }
 
@@ -304,11 +315,11 @@ export function likeness(a, b) {
   for (const [g, c] of A) hit += Math.min(c, B.get(g) || 0);
   return (2 * hit) / (a.length + b.length - 2);
 }
-const codes = (t) => (String(t).toLowerCase().match(/[a-z]*\d+[a-z]*/g) || []).sort().join();
+const codes = (t) => (String(t).toLowerCase().match(/pro|max|plus|mini|ultra|[a-z]*\d+[a-z]*/g) || []).sort().join();
 // 單子上的品名對到庫存裡哪一個。sure：確定同一個；否則只是「看起來像」，要人點過才算
 export function matchPart(name) {
   const k = norm(name);
-  const same = S.parts.find((p) => norm(p.name) === k || (p.alias || []).includes(k));
+  const same = S.parts.find((p) => norm(p.name) === k) || S.parts.find((p) => p.alias?.includes(k)); // 名字一樣的優先
   if (same) return { part: same, sure: true };
   let best = null, top = 0.7;
   for (const p of S.parts) { const v = likeness(p.name, name); if (v > top && codes(p.name) === codes(name)) { top = v; best = p; } }
@@ -318,10 +329,16 @@ export function matchPart(name) {
 // 找客戶：電話一樣就是同一個人
 export const findByPhone = (phone) => (phone ? (S.customers || []).find((c) => c.phone === phone) : null);
 // 這位客人不用這支電話了（換電話、合併、刪客人）：紀錄和密碼一起拿掉。還有另一份資料用同一支，就把帳號交給那一份，紀錄重新整理
+// 在商城自己設密碼訂的（self）：帳號清掉以後誰都能用這支電話再開一個，記號不拿掉的話，他會看到前一個人訂的
+export const unself = (phone) => (S.all.orders || []).filter((o) => o.phone === phone && o.self).map((o) => up('orders', o.id, { self: { $del: true } }));
+// 預訂處理完了：在商城自己設的帳號也一起拿掉（還有別筆就先留著），電話才不會一直留在資料庫
+export const orderDone = (id) => { const o = (S.all.orders || []).find((x) => x.id === id), more = o?.self && S.all.orders.some((x) => x.id !== id && x.self && x.phone === o.phone); return [{ op: 'delete', path: ['orders', id] }, ...(o?.self && !more ? [{ op: 'delete', path: ['buyers', o.phone] }] : [])]; };
+// 他忘記自己在商城設的密碼，或電話被別人先拿去設了：清掉就能再設
+export const freshBuyer = (phone) => [...['buyers', 'knocks'].map((t) => ({ op: 'delete', path: [t, phone] })), ...unself(phone)];
 export function dropPhone(phone, but) {
   if (!okPhone(phone)) return [];
   const left = S.customers.filter((x) => x.id !== but && x.phone === phone), me = S.customers.find((x) => x.id === but);
-  if (!left.length) return ['cards', 'keys', 'knocks'].map((col) => ({ op: 'delete', path: [col, phone] }));
+  if (!left.length) return [...['cards', 'keys', 'knocks', 'buyers'].map((col) => ({ op: 'delete', path: [col, phone] })), ...unself(phone)];
   return left.some((x) => x.code || x.set) || !(me?.code || me?.set) ? [] : [up('customers', left[0].id, { code: me.code || '', codeAt: me.codeAt || null, set: !!me.set, cardSig: '' })];
 }
 // 帳號重來：下次印單子、傳訊息的時候會有新的查詢碼
@@ -365,7 +382,7 @@ export function searchTickets(kw, from = S.tickets) {
 export function readRoute() {
   const [path, qs = ''] = (location.hash.replace(/^#\/?/, '') || 't').split('?');
   const [tab, id] = path.split('/');
-  return { tab: /^[tpknivlhcrsd]$/.test(tab) ? tab : 't', id: id || '', q: new URLSearchParams(qs) };
+  return { tab: /^[tpknivlhmcrsd]$/.test(tab) ? tab : 't', id: id || '', q: new URLSearchParams(qs) };
 }
 export let depth = 0, listY = 0;
 export const go = (path) => { location.hash = '#/' + path; };
@@ -413,6 +430,7 @@ export const ICON = {
   t: html`<path d="M5 3h14v18l-2.3-1.6L14.3 21 12 19.4 9.7 21l-2.4-1.6L5 21z"/><path d="M9 8h6M9 12h6"/>`,
   p: html`<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 12h18M10 8h4M10 16h4"/>`,
   h: html`<rect x="6.5" y="2.5" width="11" height="19" rx="2.4"/><path d="M10.5 18.5h3"/>`,
+  m: html`<path d="M4 9.6 5.6 4h12.8L20 9.6V20H4z"/><path d="M4 9.6a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0M9.7 20v-4.8h4.6V20"/>`,
   c: html`<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.8-4 3.7-6 7.5-6s6.7 2 7.5 6"/>`,
   d: html`<path d="M3.5 11h17v8.5h-17z"/><path d="M6.5 11V5h11v6M10 15.2h4"/>`,
   r: html`<path d="M4 4v16h16"/><path d="M8 16v-4M12.5 16V8M17 16v-6"/>`,
@@ -428,12 +446,12 @@ export function Logo({ home, big, full, alt = '' }) {
 }
 
 export function Nav({ tab }) {
-  const items = [['t', '維修單'], ['p', '料件'], ['h', '手機'], ['c', '客戶'], can('report') ? ['r', '報表'] : ['d', '交班'], ['s', '設定']];
-  const here = 'pknivl'.includes(tab) ? 'p' : tab === 'd' && can('report') ? 'r' : tab, fresh = S.intakes.length;
+  const items = [['t', '維修單'], ['p', '料件'], ['h', '手機'], ['m', '商城'], ['c', '客戶'], can('report') ? ['r', '報表'] : ['d', '交班'], ['s', '設定']];
+  const here = 'pknivl'.includes(tab) ? 'p' : tab === 'd' && can('report') ? 'r' : tab, fresh = { t: S.intakes.length, h: S.sells.length, m: S.orders.filter((x) => x.status !== 'kept').length };
   return html`<nav class="nav" aria-label="主選單">
     <${Logo} home alt="1" />
     ${items.map(([k, name]) => html`<a key=${k} href=${'#/' + k} class=${k === 's' ? 'last' : ''} aria-current=${here === k ? 'page' : null}>
-      <${Icon} of=${k} />${name}${k === 't' && fresh > 0 && html`<span class="dot" aria-label=${`${fresh} 件待確認`}>${fresh}</span>`}</a>`)}
+      <${Icon} of=${k} />${name}${fresh[k] > 0 && html`<span class="dot" aria-label=${`${fresh[k]} 件待確認`}>${fresh[k]}</span>`}</a>`)}
     <button class="now" onClick=${() => quit()}><b>${myName()}</b>換人</button>
   </nav>`;
 }
@@ -460,9 +478,10 @@ export function Head({ title, action, kw, setKw, hint, tabs, tab, setTab, sub, s
   </div>`;
 }
 
-export const Slip = ({ href, on, tint, stub, zh, sub, title, right, children }) => html`<a class="slip" data-tint=${tint} href=${href} aria-current=${on ? 'true' : null}>
-  <span class="stub"><b class=${zh ? 'zh' : ''}>${stub}</b>${sub && html`<small>${sub}</small>`}</span>
-  <span class="in"><span class="l1"><strong>${title}</strong>${right && html`<span class="n">${right}</span>`}</span>${children}</span></a>`;
+const dated = (x) => (typeof x === 'string' && /^(\d{4})\/(\d+\/\d+)$/.exec(x)) || [0, '', x]; // 去年以前的日期，年份另外放一行，不然那一格放不下
+export const Slip = ({ href, on, tint, stub, zh, sub, title, right, children }) => { const [, y, d] = dated(stub), [, sy, sd] = dated(sub); return html`<a class="slip" data-tint=${tint} href=${href} aria-current=${on ? 'true' : null}>
+  <span class="stub"><b class=${zh ? 'zh' : ''}>${d}</b>${y && html`<small>${y}</small>`}${sy && html`<small>${sy}</small>`}${sd && html`<small>${sd}</small>`}</span>
+  <span class="in"><span class="l1"><strong>${title}</strong>${right && html`<span class="n">${right}</span>`}</span>${children}</span></a>`; };
 
 export function Pane({ id, empty, children }) {
   const ref = useRef();
@@ -502,6 +521,7 @@ export const Chips = ({ options, value, onPick, multi, names }) => html`<div cla
 // 錢怎麼收、怎麼付。只有現金會進出錢櫃，沒選過的都當現金
 export const PayBy = ({ value, onPick, out }) => html`<div class="payby"><${Chips} options=${out ? ['cash', 'bank'] : Object.keys(PAY_NAMES)} value=${isCash(value) ? 'cash' : value} onPick=${(v) => v && onPick(v)} names=${payName} /></div>`;
 
+export const Loading = () => html`<p class="boot">讀取資料中…</p>`; // 剛重新整理，客人送來的那幾份還沒到
 export function Modal({ title, onClose, children, end, wide }) {
   const ref = useRef(), down = useRef(null);
   useEffect(() => { const d = ref.current; d.showModal(); return () => d.open && d.close(); }, []);
@@ -529,7 +549,7 @@ export const NumberDialog = ({ title, ok, label, start = '', extra, onDone, onCl
   const n = toNum(v);
   const done = () => n != null && onDone(n);
   return html`<${Modal} title=${title} onClose=${onClose} end=${html`<button class="btn full" disabled=${n == null} onClick=${done}>${ok}</button>`}>
-    <label><p style="margin-bottom:8px">${label}</p><input class="big-in" inputmode="numeric" autofocus value=${v} onInput=${(e) => setV(digits(e.target.value))} onKeyDown=${(e) => e.key === 'Enter' && done()} aria-label=${label} /></label>
+    <label><p style="margin-bottom:8px">${label}</p><input class="big-in" inputmode="numeric" autofocus value=${v} onInput=${(e) => setV(amt(e.target.value))} onKeyDown=${(e) => e.key === 'Enter' && done()} aria-label=${label} /></label>
     ${extra && extra(n)}</${Modal}>`;
 };
 
@@ -547,7 +567,7 @@ export function Who({ f, change, line = true }) {
     <${Row} label="電話" hint=${picked ? `老客戶，修過 ${past} 次` : ph && !okPhone(ph) ? '還沒打完' : ''}>
       <input class="n" type="tel" inputmode="numeric" autocomplete="off" placeholder="打末三碼可以找老客戶" value=${showPhone(ph)} onInput=${(e) => { const phone = cleanPhone(e.target.value); const same = findByPhone(phone); change(same ? { phone, customerId: same.id, name: same.name || f.name, line: same.line || f.line } : { phone, customerId: '' }); }} /></${Row}>
     ${hits.length > 0 && html`<div class="hits">${hits.map((c) => html`<button type="button" key=${c.id} onClick=${() => change({ customerId: c.id, phone: c.phone, name: c.name, line: c.line || '' })}><span>${c.name || '沒留姓名'}</span><small class="n">${showPhone(c.phone)}</small></button>`)}</div>`}
-    <${Row} label="姓名"><input autocomplete="off" placeholder="怎麼稱呼" maxlength="30" value=${f.name} onInput=${(e) => change({ name: e.target.value })} /></${Row}>
+    <${Row} label="姓名" hint=${picked?.name && f.name.trim() && f.name.trim() !== picked.name ? `這支電話原本是「${picked.name}」，存了以前的單也會一起改成新的名字` : ''}><input autocomplete="off" placeholder="怎麼稱呼" maxlength="30" value=${f.name} onInput=${(e) => change({ name: e.target.value })} /></${Row}>
     ${line && html`<${Row} label="LINE"><input autocomplete="off" placeholder="選填" maxlength="40" value=${f.line} onInput=${(e) => change({ line: e.target.value })} /></${Row}>`}
   </div>`;
 }

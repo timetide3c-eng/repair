@@ -1,5 +1,5 @@
 // rent.js：拾機老闆管租用的店：開一家店、收月費、停用。只有拾機老闆的 Google 進得去，每次打開都要登入一次。
-import { AskBox, Auto, BackBar, Chips, DEMO, KEEP, LATE, Logo, Modal, OWNED, RENT, Row, S, Slip, ToastBox, ask, copy, dayAt, digits, html, midnight, money, nowT, payName, render, set, setBackend, showDate, siteUrl, toNum, toast, useEffect, useState, useStore, wall, ymd } from './core.js?v=24';
+import { AskBox, Auto, BackBar, Chips, DEMO, KEEP, LATE, Logo, Modal, OWNED, RENT, Row, S, Slip, ToastBox, amt, ask, copy, dayAt, html, midnight, money, nowT, payName, render, set, setBackend, showDate, siteUrl, toNum, toast, useEffect, useState, useStore, wall, ymd } from './core.js?v=25';
 
 // 看得到的只有「哪一家店、租到哪一天、收過多少」，店家自己的客戶和帳這裡看不到（firestore-rent.rules）。
 
@@ -13,7 +13,7 @@ export const months = (t, n) => { const d = wall(t), y = d.getUTCFullYear(), m =
 // ═════════ 資料 ═════════
 
 async function real() {
-  const fb = await import('./lib-firebase.js?v=24'), { apiKey, authDomain, projectId, appId } = RENT;
+  const fb = await import('./lib-firebase.js?v=25'), { apiKey, authDomain, projectId, appId } = RENT;
   const app = fb.initializeApp({ apiKey, authDomain, projectId, appId }, 'rent'), db = fb.initializeFirestore(app, { ignoreUndefinedProperties: true });
   const auth = fb.initializeAuth(app, { persistence: fb.inMemoryPersistence, popupRedirectResolver: fb.browserPopupRedirectResolver });
   const plain = (d) => ({ id: d.id, ...Object.fromEntries(Object.entries(d.data({ serverTimestamps: 'estimate' })).map(([k, v]) => [k, v instanceof fb.Timestamp ? v.toMillis() : v])) });
@@ -117,7 +117,7 @@ function NewShop({ onClose }) {
       <${Row} label="老闆的 Gmail" bad=${owner && badMail} hint=${owner && badMail ? '好像沒打完' : '他第一次進後台要用這個 Google 帳號'}><input type="email" inputmode="email" autocapitalize="none" autocorrect="off" maxlength="80" placeholder="name@gmail.com" value=${f.owner} onInput=${change('owner')} /></${Row}>
       <${Row} label="怎麼聯絡"><input maxlength="60" placeholder="電話或 LINE，只有你看得到" value=${f.contact} onInput=${change('contact')} /></${Row}>
       <${Row} group label="試用"><${Chips} options=${[7, 14, 30]} names=${(n) => `${n} 天`} value=${f.days} onPick=${(days) => setF({ ...f, days: days || f.days })} /></${Row}>
-      <${Row} label="月費"><input inputmode="numeric" placeholder="之後再填也可以" value=${f.fee} onInput=${(e) => setF({ ...f, fee: digits(e.target.value).slice(0, 6) })} /></${Row}>
+      <${Row} label="月費"><input inputmode="numeric" placeholder="之後再填也可以" value=${f.fee} onInput=${(e) => setF({ ...f, fee: amt(e.target.value, 6) })} /></${Row}>
       <${Row} label="代號" bad=${badId || taken} hint=${taken ? '這個代號有人用了' : badId ? '2 到 16 個英文或數字' : '會出現在他的網址裡，開好以後不能改'}><input autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="16" value=${f.id} onInput=${change('id')} /></${Row}></div>
     <p class="fine">試用到 ${showDate(until)}。店名、LOGO、電話他自己在後台改。</p></${Modal}>`;
 }
@@ -125,7 +125,7 @@ function NewShop({ onClose }) {
 function Paid({ x, onClose }) {
   const [n, setN] = useState(1), [amount, setAmount] = useState(String(x.fee || '')), [by, setBy] = useState('bank'), [own, setOwn] = useState(false);
   // 還沒過期太久，就從原本到期那天接下去；過期很久的從今天開始算
-  const left = stateOf(x).left, base = left < -LATE || x.off || x.shut ? midnight(nowT()) - 1000 : x.until, until = endOf(months(base, n)), got = toNum(amount);
+  const left = stateOf(x).left, base = x.until < nowT() && (left < -LATE || x.off || x.shut) ? midnight(nowT()) - 1000 : x.until, until = endOf(months(base, n)), got = toNum(amount);
   const done = async () => {
     onClose();
     const next = { until, off: false, shut: false }, rec = { t: nowT(), n, amount: got || 0, by, from: x.until, until, ...(x.trial && { trial: true }) };
@@ -133,7 +133,7 @@ function Paid({ x, onClose }) {
   };
   return html`<${Modal} title=${`${x.name}續租`} onClose=${onClose} end=${html`<button class="btn full" disabled=${got == null} onClick=${done}>收到了，續到 ${showDate(until)}</button>`}>
     <p style="margin-bottom:8px">續幾個月</p><${Chips} options=${[1, 3, 6, 12]} names=${(v) => `${v} 個月`} value=${n} onPick=${(v) => { if (!v) return; setN(v); if (!own && x.fee) setAmount(String(x.fee * v)); }} />
-    <label><p style="margin:16px 0 8px">收了多少</p><input class="big-in" inputmode="numeric" value=${amount} onInput=${(e) => { setOwn(true); setAmount(digits(e.target.value).slice(0, 7)); }} /></label>
+    <label><p style="margin:16px 0 8px">收了多少</p><input class="big-in" inputmode="numeric" value=${amount} onInput=${(e) => { setOwn(true); setAmount(amt(e.target.value, 7)); }} /></label>
     <p style="margin:16px 0 8px">怎麼收的</p><${Chips} options=${['bank', 'cash']} names=${payName} value=${by} onPick=${(v) => v && setBy(v)} />
     <p class="fine" style="padding-top:14px">${base === x.until ? `從 ${showDate(x.until)} 接下去算。` : '他停了一陣子，從今天開始算。'}</p></${Modal}>`;
 }
@@ -155,7 +155,7 @@ function Shop({ x }) {
         <${Row} label="怎麼聯絡"><${Auto} value=${r.contact} maxlength="60" placeholder="電話或 LINE" onSave=${(contact) => note(x, { contact })} /></${Row}>
         <${Row} label="備註"><${Auto} area value=${r.note} maxlength="300" placeholder="只有你看得到" onSave=${(v) => note(x, { note: v })} /></${Row}>
         <${Row} label="店名" hint="這裡是你看的。客人看到的店名他自己在設定裡改"><${Auto} value=${x.name} maxlength="20" onSave=${(name) => (name ? edit(x, { name }) : false)} /></${Row}>
-        <${Row} label="老闆的 Google" hint="他換信箱或換人接手才改。改了以後，他忘記密碼要用新的這個重設"><${Auto} value=${x.owner} maxlength="80" onSave=${(v) => { const owner = v.trim().toLowerCase(); return /^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/.test(owner) ? edit(x, { owner }) : false; }} /></${Row}></div></div>
+        <${Row} label="老闆的 Google" hint="他換信箱或換人接手才改。換人接手的話，新老闆第一次登入以後，要到「設定」的「員工」把原本老闆的帳號刪掉，他才進不來"><${Auto} value=${x.owner} maxlength="80" onSave=${(v) => { const owner = v.trim().toLowerCase(); return /^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/.test(owner) ? edit(x, { owner }) : false; }} /></${Row}></div></div>
     <div class="sheet links"><div class="sec"><h3>他的網址<button class="btn small" onClick=${() => setDlg('hello')}>傳給他</button></h3>${[['後台', u.admin], ['客人填維修單', u.form], ['客人查紀錄', u.my], ['首頁，上面三個都從這裡進去', u.home]].map(([name, url]) => html`<p key=${name}><small>${name}</small><a class="n" href=${url} target="_blank" rel="noopener">${url.replace(/^https?:\/\//, '')}</a></p>`)}
       <p class="fine" style="border:0;padding-bottom:14px">${deal === undefined ? '' : deal ? `${showDate(deal.at)} ${deal.who} 同意了租用約定。` : '他還沒設定帳號，也還沒同意租用約定。'}</p></div></div>
     <div class="sheet pays"><div class="sec"><h3>收過的月費</h3>${pays.length ? pays.map((p, i) => html`<div class="pay" key=${p.t}><span>${showDate(p.t)}　${p.n} 個月，${payName(p.by)}<br /><small>續到 ${showDate(p.until)}</small></span><span><b class="n">${money(p.amount)}</b>${i === 0 && html` <button class="plain" onClick=${undo}>拿掉</button>`}</span></div>`) : html`<p class="fine" style="padding-bottom:14px">還沒收過。</p>`}</div></div>

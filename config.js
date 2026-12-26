@@ -19,7 +19,7 @@ export const RENT = {
 };
 
 // 網址後面的 ?s=代號：是哪一家租用的店。沒有就是拾機自己
-const s = new URLSearchParams(location.search).get('s');
+const at = new URLSearchParams(location.search), s = at.get('s') ?? at.get('S');
 export const TENANT = s == null ? '' : s.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16) || '-';
 export const { recaptcha: RECAPTCHA_KEY, ...FIREBASE } = TENANT ? RENT : OWN;
 export const BASE = TENANT ? ['shops', TENANT] : []; // 這家店的資料放在資料庫的哪一層
@@ -58,3 +58,8 @@ export const MODELS = {
     'iPhone SE 3', 'iPhone SE 2', 'iPhone XS Max', 'iPhone XS', 'iPhone XR', 'iPhone X', 'iPhone 8 Plus', 'iPhone 8',
   ],
 };
+// 先打型號的話，品牌自動點好：打「三星 A54」就是 Samsung
+export const GUESS = [['iPhone', /i ?phone|蘋果|哀鳳/i], ['Samsung', /三星|samsung|galaxy/i], ['OPPO', /oppo|reno/i], ['Google Pixel', /pixel/i], ['小米', /小米|紅米|redmi|poco/i], ['vivo', /vivo/i], ['realme', /realme/i], ['ASUS', /asus|華碩|zenfone|rog/i], ['Sony', /sony|xperia/i], ['平板', /ipad|平板/i]];
+
+// 客人賣手機給店裡，自己填的「手機回收同意書」。老闆在「設定」可以改；客人簽的當下看到什麼，就跟著那一份存什麼
+export const SELL_WORDS = ['這支手機是我本人的，來源正當，不是偷來、撿到或騙來的，也沒有分期沒繳完。', '我滿 18 歲。', '我同意照跟店家談好的價錢賣掉。收到錢以後，手機就歸店家，之後不會要求拿回來。', '手機裡的資料我自己備份好了，Apple ID、Google 帳號會登出，店家可以全部清除。', '上面寫的如果不是真的，我願意退還價錢，並負擔店家的損失和法律責任。', '我同意店家留存我的姓名、電話、住址和身分證正反面照片，只用來證明手機的來源，保存 5 年，警察或法院依法來查才會提供。沒有成交的話，7 天內刪掉。要查詢、更正或刪除，可以跟店家說。'].join('\n');

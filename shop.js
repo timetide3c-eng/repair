@@ -1,7 +1,9 @@
 // shop.js：店家資訊（電話、LINE、IG、地址、營業時間、分店），老闆在後台「設定」填了才會出現。首頁、填單頁、我的紀錄共用
 // 租用的店：頁面上的店名和 LOGO 也在這裡換成他們的
-import { BASE, FIREBASE, TENANT, keyOf } from './config.js?v=24';
+import { BASE, FIREBASE, TENANT, keyOf } from './config.js?v=25';
 
+// iOS 15.3 以前沒有 <dialog>：當成固定在畫面上的一塊
+if (!document.createElement('dialog').showModal) Object.assign(Object.getPrototypeOf(document.createElement('dialog')), { showModal() { this.open = true; this.setAttribute('open', ''); this.style.cssText += ';display:block;position:fixed;z-index:90;left:0;right:0;bottom:0;top:auto;overflow:auto;max-height:92vh;box-shadow:0 0 0 100vh rgba(8,22,29,.66)'; }, close() { this.open = false; this.remove(); } });
 const kept = keyOf('shiji-shop-ui'), BRAND = keyOf('shiji-brand');
 function look(ui) {
   const d = document.documentElement, u = ['board', 'meter'].includes(ui) ? ui : 'slip';
@@ -66,7 +68,7 @@ export async function getShop() {
 // 給客人的頁面用的。stores 只有還在營業的分店，只有一家店的話是空的。closed：租約到期，不能填單
 export async function shopInfo(box, demo) {
   let s = {};
-  if (demo) s = { ...(TENANT ? { name: DEMO_NAME } : { ig: 'timetide_3c' }), ...(/[?&]stores/.test(location.search) && { stores: DEMO_STORES }) };
+  if (demo) s = { mall: true, ...(TENANT ? { name: DEMO_NAME } : { ig: 'timetide_3c' }), ...(/[?&]stores/.test(location.search) && { stores: DEMO_STORES }) };
   else {
     s = await getShop();
     if (s.gone) return { ...s, stores: [] };
@@ -81,8 +83,8 @@ export async function shopInfo(box, demo) {
   // 有分店的時候一家一段，總店用上面「店家資訊」的
   for (const x of s.stores) { const own = x.id ? x : s; lines.push([Object.assign(document.createElement('b'), { textContent: x.name })]); if (own.tel) lines.push(['電話 ', call(own.tel)]); if (own.addr) lines.push([where(own.addr)]); if (own.hours || s.hours) lines.push([own.hours || s.hours]); }
   if (s.tel && !s.stores.length) lines.push(['電話 ', call(s.tel)]);
-  if (s.line) lines.push(['LINE ', link('https://line.me/R/ti/p/~' + encodeURIComponent(s.line), s.line)]);
-  if (s.ig) lines.push(['IG ', link('https://www.instagram.com/' + encodeURIComponent(s.ig.replace(/^@/, '')), s.ig)]);
+  if (s.line) lines.push(['LINE ', link('https://line.me/R/ti/p/' + (s.line.trim()[0] === '@' ? '' : '~') + encodeURIComponent(s.line.trim()), s.line)]);
+  if (s.ig) lines.push(['IG ', link('https://www.instagram.com/' + encodeURIComponent(s.ig.replace(/^.*instagram\.com\//i, '').replace(/^@/, '').split(/[/?#]/)[0]), s.ig)]);
   if (s.addr && !s.stores.length) lines.push([where(s.addr)]);
   if (s.hours && !s.stores.length) lines.push([s.hours]);
   box.textContent = '';
