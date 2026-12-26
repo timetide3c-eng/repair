@@ -54,8 +54,8 @@ footer { padding: 20px 6px 0; color: #D5E5EB; font-size: 15px; line-height: 1.8;
 footer p { margin: 0; } footer a { color: #fff; } .own { font-size: 13px; line-height: 1.7; }
 .strip { margin: 0 -12px; padding: 8px 14px; background: var(--amber); font-size: 14px; font-weight: 600; text-align: center; }
 </style>
-<link rel="stylesheet" href="look-board.css?v=21">
-<link rel="stylesheet" href="look-meter.css?v=21">
+<link rel="stylesheet" href="look-board.css?v=22">
+<link rel="stylesheet" href="look-meter.css?v=22">
 </head>
 <body>
 <p class="strip" id="strip" hidden>示範版，都是假資料</p>
@@ -70,8 +70,8 @@ footer p { margin: 0; } footer a { color: #fff; } .own { font-size: 13px; line-h
   <footer class="own">系統由拾機提供 © 2026 拾機手機現場快速維修，未經同意不得複製、轉售</footer>
 </div>
 <script type="module">
-import { pageUrl } from './config.js?v=21';
-import { dressed } from './shop.js?v=21';
+import { pageUrl } from './config.js?v=22';
+import { dressed } from './shop.js?v=22';
 const demo = new URLSearchParams(location.search).has('demo');
 if (demo) document.getElementById('strip').hidden = false;
 const tag = /^#\/[thp]\/[\w-]+$/.test(location.hash) ? location.hash : ''; // 還沒登入過的裝置掃到標籤：按「店家後台」，登入後一樣打開那一筆

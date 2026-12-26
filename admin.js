@@ -1,25 +1,25 @@
 // admin.js：版面、進門、開始同步資料
-import { HIDDEN, JOINED, dropCosts, joinCosts, leaked } from './costs.js?v=21';
-import { DEMO_NAME, getShop, keepBrand, lastBrand, tabIcon } from './shop.js?v=21';
-import { ALL, AskBox, DEMO, Logo, ModelLists, Nav, READY, S, TENANT, ToastBox, backend, can, cx, hooks, html, inStore, keyOf, locked, multi, myStores, pageUrl, render, set, setBackend, short, splitUp, toast, useStore } from './core.js?v=21';
-import { mirrorOps } from './money.js?v=21';
-import { PrintRoom } from './paper.js?v=21';
-import { oldShotOps } from './check.js?v=21';
-import { oldSellerOps } from './seller.js?v=21';
-import { Tickets } from './tickets.js?v=21';
-import { Parts } from './stock.js?v=21';
-import { Purchases, Vendors } from './purchases.js?v=21';
-import { Ledger, Returns } from './ng.js?v=21';
-import { Sales } from './sales.js?v=21';
-import { Phones } from './phones.js?v=21';
-import { Customers } from './customers.js?v=21';
-import { refreshCards, sweepOld } from './cards.js?v=21';
-import { gateOf } from './stores.js?v=21';
-import { Gone, Shut, leaseOf, leaseStrip, lockGate } from './lease.js?v=21';
-import { Daily } from './drawer.js?v=21';
-import { Report } from './report.js?v=21';
-import { Door, dozed, watchIdle } from './door.js?v=21';
-import { Settings } from './settings.js?v=21';
+import { HIDDEN, JOINED, dropCosts, joinCosts, leaked } from './costs.js?v=22';
+import { DEMO_NAME, getShop, keepBrand, lastBrand, tabIcon } from './shop.js?v=22';
+import { ALL, AskBox, DEMO, Logo, ModelLists, Nav, READY, S, TENANT, ToastBox, backend, can, cx, hooks, html, inStore, keyOf, locked, multi, myStores, pageUrl, render, set, setBackend, short, splitUp, toast, useStore } from './core.js?v=22';
+import { mirrorOps } from './money.js?v=22';
+import { PrintRoom } from './paper.js?v=22';
+import { oldShotOps } from './check.js?v=22';
+import { oldSellerOps } from './seller.js?v=22';
+import { Tickets } from './tickets.js?v=22';
+import { Parts } from './stock.js?v=22';
+import { Purchases, Vendors } from './purchases.js?v=22';
+import { Ledger, Returns } from './ng.js?v=22';
+import { Sales } from './sales.js?v=22';
+import { Phones } from './phones.js?v=22';
+import { Customers } from './customers.js?v=22';
+import { refreshCards, sweepOld } from './cards.js?v=22';
+import { gateOf } from './stores.js?v=22';
+import { Gone, Shut, leaseOf, leaseStrip, lockGate } from './lease.js?v=22';
+import { Daily } from './drawer.js?v=22';
+import { Report } from './report.js?v=22';
+import { Door, dozed, watchIdle } from './door.js?v=22';
+import { Settings } from './settings.js?v=22';
 
 const spell = (ms) => (ms < 72e5 ? `${Math.round(ms / 6e4)} 分鐘` : ms < 1728e5 ? `${Math.round(ms / 36e5)} 小時` : `${Math.round(ms / 864e5)} 天`);
 function App() {
@@ -162,7 +162,7 @@ if (TENANT) {
   if (READY && !DEMO) getShop().then((s) => (s.gone || (s.shut && S.step !== 'in') ? set({ step: 'gone', shop: { ...S.shop, name: s.name || '', logo: s.logo || '' } }) : set({ shop: { ...S.shop, name: s.name || '', logo: s.logo || '' } }))).catch(() => {});
 }
 
-const { createBackend } = await (DEMO ? import('./demo.js?v=21') : import('./data.js?v=21'));
+const { createBackend } = await (DEMO ? import('./demo.js?v=22') : import('./data.js?v=22'));
 if (READY) {
   const b = createBackend(), send = b.commit;
   // 租約到期的店，自動整理的那些也不用送，送了也會被擋下來

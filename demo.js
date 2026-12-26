@@ -1,8 +1,8 @@
 // demo.js：示範模式（admin.html?demo）。全部是假資料，只存在這個瀏覽器，不會連到真的資料庫。
-import { TENANT, keyOf, shopKey } from './config.js?v=21';
-import { DEMO_NAME, DEMO_STORES } from './shop.js?v=21';
-import { HIDDEN, cut, hideCosts } from './costs.js?v=21';
-import { PERMS, accountOf, sees } from './pass.js?v=21';
+import { TENANT, keyOf, shopKey } from './config.js?v=22';
+import { DEMO_NAME, DEMO_STORES } from './shop.js?v=22';
+import { HIDDEN, cut, hideCosts } from './costs.js?v=22';
+import { PERMS, accountOf, sees } from './pass.js?v=22';
 
 const TWO = /[?&]stores/.test(location.search); // ?demo&stores：兩家店的樣子
 const KEY = shopKey(TWO ? 'shiji-demo-7-two' : 'shiji-demo-7'), INTAKE_KEY = shopKey(TWO ? 'shiji-demo-intakes-two' : 'shiji-demo-intakes'), WHO = shopKey('shiji-demo-who');
@@ -228,6 +228,7 @@ export function createBackend() {
     async seller(id) { await wait(); return kept.buys[id] || null; },
     whole: async (name) => (kept[name] ? Object.values(kept[name]) : db[name] || []).map((r) => ({ ...r })),
     // 示範版不會把照片送出去，固定回這一張
+    readPhone: () => new Promise((ok) => setTimeout(() => ok({ brand: 'iPhone', model: 'iPhone 15 Pro', code: 'MTUX3ZP/A', storage: '256 GB', color: null, os: '27.2', battery: 88, cycles: 402, imei: null, serial: 'DEMO12345X', parts: [{ name: '螢幕', state: '未知零件' }] }), 900)),
     readSlip: () => new Promise((ok) => setTimeout(() => ok({ vendor: '示範電子零件行', no: 'DM43518', date: ymd(Date.now() - 3 * 864e5), total: 1450, items: [
       { name: '三星 A55 5G 總成', spec: 'OLED 帶框 黑色', qty: 1, price: 1150 }, { name: '三星 S22 Ultra 開機音量側鍵', spec: '紅色', qty: 1, price: 50 }, { name: 'iPhone 13 電池', spec: null, qty: 1, price: 200 }, { name: '三星 T380 開機音量側鍵', spec: '黑色', qty: 1, price: 50 }] }), 1300)),
     newId: () => Math.random().toString(36).slice(2, 12),

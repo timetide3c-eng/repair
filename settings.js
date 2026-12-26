@@ -1,19 +1,19 @@
 // settings.js：設定、匯出、立牌
-import { ALL, Auto, Chips, DEMO, Head, MOVE, OWNED, RENT, Row, S, STATUS, TENANT, WARRANTY, ask, backend, copy, csv, customerOf, daysAgo, device, dueOf, extraOf, gotOf, html, keyOf, multi, myName, nowT, partsCost, partsOf, payName, quit, save, set, shopAt, short, showDate, showPhone, showTime, siteUrl, storeName, stores, toast, useState, vendorName, ymd, isCare } from './core.js?v=21';
-import { settle } from './money.js?v=21';
-import { PaperSettings, standOut, useQr } from './paper.js?v=21';
-import { TAG } from './label.js?v=21';
-import { AGREE, agreeText, keepDays } from './check.js?v=21';
-import { DEED, deedText } from './seller.js?v=21';
-import { eachOf } from './ng.js?v=21';
-import { saleName } from './sales.js?v=21';
-import { batteryText } from './phones.js?v=21';
-import { StoresBox } from './stores.js?v=21';
-import { BrandBox, LeaseBox } from './lease.js?v=21';
-import { idleMinutes, setIdle } from './door.js?v=21';
-import { People, permText } from './people.js?v=21';
-import { Trail } from './trail.js?v=21';
-import { Restore, exportAll } from './restore.js?v=21';
+import { ALL, Auto, Chips, DEMO, Head, MOVE, OWNED, RENT, Row, S, STATUS, TENANT, WARRANTY, ask, backend, copy, csv, customerOf, daysAgo, device, dueOf, extraOf, gotOf, html, keyOf, multi, myName, nowT, partsCost, partsOf, payName, quit, save, set, shopAt, short, showDate, showPhone, showTime, siteUrl, storeName, stores, toast, useState, vendorName, ymd, isCare } from './core.js?v=22';
+import { settle } from './money.js?v=22';
+import { PaperSettings, standOut, useQr } from './paper.js?v=22';
+import { TAG } from './label.js?v=22';
+import { AGREE, agreeText, keepDays } from './check.js?v=22';
+import { DEED, deedText } from './seller.js?v=22';
+import { eachOf } from './ng.js?v=22';
+import { saleName } from './sales.js?v=22';
+import { batteryText } from './phones.js?v=22';
+import { StoresBox } from './stores.js?v=22';
+import { BrandBox, LeaseBox } from './lease.js?v=22';
+import { idleMinutes, setIdle } from './door.js?v=22';
+import { People, permText } from './people.js?v=22';
+import { Trail } from './trail.js?v=22';
+import { Restore, exportAll } from './restore.js?v=22';
 
 // ═════════ 設定 ═════════
 
@@ -74,7 +74,7 @@ export function Settings() {
 const EXPORTS = {
   tickets: ['維修單', () => S.tickets, [['單號', (t) => t.no], ['狀態', (t) => STATUS[t.status]?.name], ['收件', (t) => ymd(t.createdAt)], ['結案', (t) => t.closedAt && ymd(t.closedAt)], ['姓名', (t) => customerOf(t).name], ['電話', (t) => showPhone(customerOf(t).phone)], ['聯絡電話', (t) => t.contact && showPhone(t.contact)], ['手機', device], ['顏色', (t) => t.color], ['IMEI', (t) => t.imei, 1], ['故障', (t) => (t.issues || []).join('、')], ['說明', (t) => t.desc], ['備註', (t) => t.note], ['用料', (t) => partsOf(t).map((p) => `${p.name}×${p.qty}`).join('、')], ['報價', (t) => t.price], ['訂金', (t) => t.deposit], ['已收', (t) => gotOf(t) + (t.closedAt ? t.paid ?? dueOf(t) : 0)], ['還欠', (t) => t.owe], ['怎麼收的', (t) => (t.closedAt ? payName(t.payBy) : '')], ['成本', (t) => partsCost(t) + extraOf(t)], ['保固天數', (t) => t.warrantyDays], ['出保固，原單', (t) => (isCare(t) ? t.redo.no : '')]]],
   parts: ['料件', () => S.parts, [['名稱', (p) => p.name], ['分類', (p) => p.cat], ['適用機型', (p) => p.fit], ['數量', (p) => p.qty], ['剩幾個提醒', (p) => p.min], ['進價', (p) => p.cost], ['維修報價', (p) => p.price], ['位置', (p) => p.place], ['廠商', (p) => p.vendor], ['備註', (p) => p.note]]],
-  phones: ['手機', () => S.phones, [['狀態', (h) => ({ stock: '在庫', hold: '保留中', sold: '已售出' })[h.status]], ['型號', device], ['容量', (h) => h.storage], ['顏色', (h) => h.color], ['版本', (h) => h.ver], ['新舊', (h) => h.kind], ['機況', (h) => h.look], ['電池', batteryText], ['系統', (h) => h.os], ['IMEI', (h) => h.imei, 1], ['進價', (h) => h.cost], ['標價', (h) => h.price], ['進貨日', (h) => h.inAt], ['來源', (h) => h.source], ['售出日', (h) => h.soldAt && ymd(h.soldAt)], ['售價', (h) => h.soldPrice], ['買家', (h) => customerOf(h).name], ['買家電話', (h) => showPhone(customerOf(h).phone)], ['備註', (h) => h.note]]],
+  phones: ['手機', () => S.phones, [['狀態', (h) => ({ stock: '在庫', hold: '保留中', sold: '已售出' })[h.status]], ['型號', device], ['容量', (h) => h.storage], ['顏色', (h) => h.color], ['版本', (h) => h.ver], ['新舊', (h) => h.kind], ['機況', (h) => h.look], ['電池', batteryText], ['系統', (h) => h.os], ['循環次數', (h) => h.cycles], ['換過的零件', (h) => h.swapped], ['序號', (h) => h.serial, 1], ['IMEI', (h) => h.imei, 1], ['進價', (h) => h.cost], ['標價', (h) => h.price], ['進貨日', (h) => h.inAt], ['來源', (h) => h.source], ['售出日', (h) => h.soldAt && ymd(h.soldAt)], ['售價', (h) => h.soldPrice], ['買家', (h) => customerOf(h).name], ['買家電話', (h) => showPhone(customerOf(h).phone)], ['備註', (h) => h.note]]],
   sales: ['銷售', () => S.sales, [['時間', (x) => `${ymd(x.createdAt)} ${showTime(x.createdAt).split(' ')[1]}`], ['狀態', (x) => (x.voided ? '已作廢' : '')], ['品項', saleName], ['金額', (x) => x.total], ['怎麼收的', (x) => payName(x.payBy)], ['成本', (x) => x.items.reduce((a, i) => a + i.qty * (i.cost || 0), 0)], ['客人', (x) => customerOf(x).name], ['電話', (x) => showPhone(customerOf(x).phone)], ['經手', (x) => x.by]]],
   purchases: ['進貨單', () => S.purchases.flatMap((x) => [...x.items, ...(x.extras || []).map((e) => ({ name: e.name, qty: 1, cost: e.amount }))].map((i) => ({ x, i }))), [['日期', (r) => r.x.date], ['廠商', (r) => vendorName(r.x)], ['單號', (r) => r.x.no], ['狀態', (r) => (r.x.voided ? '已作廢' : r.x.paidAt ? '已付' : '還沒付')], ['品項', (r) => r.i.name], ['數量', (r) => r.i.qty], ['單價', (r) => r.i.cost], ['小計', (r) => r.i.qty * (r.i.cost || 0)]]],
   returns: ['NG', () => S.returns, [['日期', (r) => ymd(r.createdAt)], ['品項', (r) => r.name], ['數量', (r) => r.qty], ['單價', (r) => r.cost], ['廠商', vendorName], ['問題', (r) => r.reason], ['維修單', (r) => r.ticketNo], ['結果', (r) => ({ wait: '待退', swap: '換新', refund: '退錢', scrap: '報廢' })[r.status]], ['退款', (r) => r.refund], ['處理日', (r) => r.doneAt && ymd(r.doneAt)]]],

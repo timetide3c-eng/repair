@@ -1,8 +1,8 @@
 // people.js：員工帳號、准許的 Google 帳號、驗證過的裝置。只有老闆看得到這幾塊
-import { PERMS, accountOf, badAccount, badPassword, sees } from './pass.js?v=21';
-import { Auto, Modal, Row, S, ask, backend, html, multi, now, put, save, showTime, storeName, stores, toast, up, useEffect, useState } from './core.js?v=21';
-import { StorePick } from './stores.js?v=21';
-import { Secret } from './door.js?v=21';
+import { PERMS, accountOf, badAccount, badPassword, sees } from './pass.js?v=22';
+import { Auto, Modal, Row, S, ask, backend, html, multi, now, put, save, showTime, storeName, stores, toast, up, useEffect, useState } from './core.js?v=22';
+import { StorePick } from './stores.js?v=22';
+import { Secret } from './door.js?v=22';
 
 export const permText = (s) => (s.role === 'owner' ? '老闆，全部都可以' : PERMS.filter(([k]) => sees(s, k)).map((x) => x[1]).join('、') || '收件、修機、賣東西、交班');
 

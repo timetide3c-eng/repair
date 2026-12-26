@@ -1,5 +1,5 @@
 // camera.js：在網頁裡直接開鏡頭。拍進貨單、拍收件照片、掃 IMEI 條碼、掃自己印的標籤都用這個
-import { cx, html, imeiLooksWrong, useEffect, useRef, useState } from './core.js?v=21';
+import { cx, html, imeiLooksWrong, useEffect, useRef, useState } from './core.js?v=22';
 
 const WHY = {
   NotAllowedError: '相機被擋住了。到瀏覽器的網站設定，把這個網站的「相機」改成允許，再按一次。',
@@ -27,7 +27,7 @@ async function readCodes(cv, own) {
     } catch { builtin = null; }
   }
   if (builtin && !own) { try { return (await builtin.detect(cv)).map((c) => ({ text: c.rawValue, y: c.boundingBox.y })); } catch { builtin = null; } }
-  const { scanImage } = await import('./lib-scan.js?v=21');
+  const { scanImage } = await import('./lib-scan.js?v=22');
   return scanImage(cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, cv.width, cv.height));
 }
 // 條碼裡是不是 IMEI：15 碼（後面可能多兩碼版本號），而且檢查碼要對
@@ -67,9 +67,24 @@ function grab(v, cv, look) {
 const TOUCH = matchMedia('(pointer: coarse)').matches;
 const rest = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
+// 從一張照片找條碼，由上到下。tries：換幾種看法，不一定有條碼的照片不用看太久
+export async function codesIn(file, read, tries = LOOKS.length + 1) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    const cv = document.createElement('canvas'), seen = new Map();
+    for (const look of [[2400, 0], ...LOOKS].slice(0, tries)) {
+      draw(cv, img, 0, 0, img.naturalWidth, img.naturalHeight, look);
+      for (const c of await readCodes(cv, true)) for (const n of read(c.text)) if (!seen.has(n)) seen.set(n, c.y / cv.height);
+      if (seen.size > 1) break;
+    }
+    return [...seen].sort((a, b) => a[1] - b[1]).map((x) => x[0]);
+  } finally { URL.revokeObjectURL(url); }
+}
+
 // scan：掃條碼，讀到就呼叫 onCode（read 決定哪些算數，沒給就是只認 IMEI）。沒有 scan：拍一張照片，呼叫 onFile
-// roll：可以連拍，已經拍好的排在下面，按「好了」（onDone）才算數
-export function Lens({ title, hint, scan, read = imeisIn, onFile, onCode, onClose, roll, onDrop, onDone }) {
+// roll：可以連拍，已經拍好的排在下面，按「存這幾張」（ok 可以換字，onDone）才算數
+export function Lens({ title, hint, scan, read = imeisIn, onFile, onCode, onClose, roll, onDrop, onDone, ok = (n) => `存這 ${n} 張` }) {
   const box = useRef(), video = useRef(), stream = useRef(null);
   const [state, setState] = useState('open'), [why, setWhy] = useState(''), [tip, setTip] = useState(''), [can, setCan] = useState({}), [near, setNear] = useState(false), [lamp, setLamp] = useState(false), [many, setMany] = useState(null), [busy, setBusy] = useState(false);
   const track = () => stream.current?.getVideoTracks()[0];
@@ -153,24 +168,16 @@ export function Lens({ title, hint, scan, read = imeisIn, onFile, onCode, onClos
     if (roll) { for (const f of e.target.files) await onFile(f); e.target.value = ''; return; }
     if (!scan) return onFile(file);
     setBusy(true); setTip('正在看這張照片…');
-    const url = URL.createObjectURL(file);
     try {
-      const img = new Image(); img.src = url; await img.decode();
-      const cv = document.createElement('canvas'), seen = new Map();
-      for (const look of [[2400, 0], ...LOOKS]) {
-        draw(cv, img, 0, 0, img.naturalWidth, img.naturalHeight, look);
-        for (const c of await readCodes(cv, true)) for (const n of read(c.text)) if (!seen.has(n)) seen.set(n, c.y / cv.height);
-        if (seen.size > 1) break;
-      }
-      const list = [...seen].sort((a, b) => a[1] - b[1]).map((x) => x[0]);
+      const list = await codesIn(file, read);
       if (list.length) found(list); else setTip(read === imeisIn ? '這張照片裡找不到 IMEI 條碼，拍近一點再試。' : '這張照片裡找不到標籤，拍近一點再試。');
     } catch (err) { console.warn('photo', err); setTip('這張照片打不開，換一張試試。'); }
-    URL.revokeObjectURL(url); setBusy(false);
+    setBusy(false);
   };
   // 選相簿的不能有 capture，空的也不行（手機一看到就直接開相機）。給 null 會變成空的，要給 undefined
   const file = (text, direct, line) => html`<label class=${cx('btn', line && 'line', 'snap')}><input type="file" accept="image/*" capture=${direct ? 'environment' : undefined} multiple=${!!roll && !direct} onChange=${pick} />${text}</label>`;
 
-  const taken = roll && roll.length > 0 && html`<div class="roll"><div>${roll.map((src, i) => html`<button type="button" key=${i} aria-label=${`拿掉第 ${i + 1} 張`} onClick=${() => onDrop(i)}><img src=${src} alt="" /><span aria-hidden="true">✕</span></button>`)}</div><button type="button" class="btn amber" onClick=${onDone}>存這 ${roll.length} 張</button></div>`;
+  const taken = roll && roll.length > 0 && html`<div class="roll"><div>${roll.map((src, i) => html`<button type="button" key=${i} aria-label=${`拿掉第 ${i + 1} 張`} onClick=${() => onDrop(i)}><img src=${src} alt="" /><span aria-hidden="true">✕</span></button>`)}</div><button type="button" class="btn amber" onClick=${onDone}>${ok(roll.length)}</button></div>`;
   return html`<dialog ref=${box} class="lens" aria-label=${title} onCancel=${(e) => { e.preventDefault(); onClose(); }}>
     <header><h2>${title}</h2><button type="button" class="x" aria-label="關閉" onClick=${onClose}>✕</button></header>
     ${many ? html`<div class="off"><p>讀到 ${many.length} 組 IMEI，要用哪一組？<small>雙卡手機會有兩組，通常用上面那一組。</small></p>${many.map((n, i) => html`<button type="button" key=${n} class="btn full" onClick=${() => onCode(n)}><span class="n">${n}</span>${i === 0 ? '（上面）' : ''}</button>`)}<button type="button" class="btn line full" onClick=${() => setMany(null)}>重掃</button></div>`

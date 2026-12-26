@@ -1,8 +1,8 @@
 // seller.js：跟客人收二手機。賣家是誰、看過證件沒有、讓渡書。
-import { Chips, Row, S, ask, backend, can, cleanPhone, cx, html, money, myName, nowT, okPhone, payName, save, shopAt, showPhone, showTime, toast, up, useState } from './core.js?v=21';
-import { deedOut } from './paper.js?v=21';
-import { SignView } from './check.js?v=21';
-import { phoneName } from './phones.js?v=21';
+import { Chips, Row, S, ask, backend, can, cleanPhone, cx, html, money, myName, nowT, okPhone, payName, save, shopAt, showPhone, showTime, toast, up, useState } from './core.js?v=22';
+import { deedOut } from './paper.js?v=22';
+import { SignView } from './check.js?v=22';
+import { phoneName } from './phones.js?v=22';
 
 // 這些是賣家的個資，放在 buys，只有老闆讀得到。寫的時候直接送到資料庫，不經過這台裝置的快取，所以一定要有網路。
 

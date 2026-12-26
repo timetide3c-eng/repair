@@ -1,12 +1,13 @@
 // phones.js：手機庫存
-import { Auto, BRANDS, BackBar, Chips, Head, KINDS, MODELS, Missing, Modal, ModelInput, Pane, PayBy, Row, S, STORAGE, Slip, WARRANTY, Who, ask, backend, can, canStock, customerOf, customerOps, cx, daysAgo, device, digits, finder, go, gone, html, imeiLooksWrong, isCash, logged, money, notLater, now, nowT, okPhone, payName, put, replace, save, showDate, showPhone, tagOf, toNum, toast, up, useRef, useState, warrantyText, ymd } from './core.js?v=21';
-import { cashOp, counted, redate } from './money.js?v=21';
-import { ScanButton } from './camera.js?v=21';
-import { PrintButton, phoneSlip } from './paper.js?v=21';
-import { LabelButton, phoneTag } from './label.js?v=21';
-import { SellerForm, SellerSec, blankSeller, saveSeller, sellerFail, sellerOk, sellerWrong } from './seller.js?v=21';
-import { FindScan } from './tickets.js?v=21';
-import { SendPhone, mayMovePhone } from './stores.js?v=21';
+import { Auto, BRANDS, BackBar, Chips, Head, KINDS, MODELS, Missing, Modal, ModelInput, Pane, PayBy, Row, S, STORAGE, Slip, WARRANTY, Who, ask, backend, can, canStock, customerOf, customerOps, cx, daysAgo, device, digits, finder, go, gone, html, imeiLooksWrong, isCash, logged, money, notLater, now, nowT, okPhone, payName, put, replace, save, showDate, showPhone, tagOf, toNum, toast, up, useEffect, useRef, useState, warrantyText, ymd } from './core.js?v=22';
+import { cashOp, counted, redate } from './money.js?v=22';
+import { ScanButton } from './camera.js?v=22';
+import { PhoneSnap, readPhotos, takeKept } from './readphone.js?v=22';
+import { PrintButton, phoneSlip } from './paper.js?v=22';
+import { LabelButton, phoneTag } from './label.js?v=22';
+import { SellerForm, SellerSec, blankSeller, saveSeller, sellerFail, sellerOk, sellerWrong } from './seller.js?v=22';
+import { FindScan } from './tickets.js?v=22';
+import { SendPhone, mayMovePhone } from './stores.js?v=22';
 
 // ═════════ 手機庫存 ═════════
 
@@ -29,8 +30,8 @@ export function Phones({ id, q }) {
   const instock = rows.filter((h) => h.status !== 'sold');
   const current = all.find((h) => h.id === id), cost = can('cost');
   return html`<section class="list">
-    <${Head} title="手機庫存" kw=${kw} setKw=${setKw} hint="型號、顏色、IMEI、買家" scan=${html`<${FindScan} kind="h" onText=${setKw} />`} tab=${tab} setTab=${(t) => { setTab(t); setMax(60); }}
-      action=${canStock() && html`<a class="btn" href="#/h/new">新增手機</a>`} tabs=${[['stock', '在庫', num('stock')], ['hold', '保留中', num('hold')], ['sold', '已售出', num('sold')]]} />
+    <${Head} title="手機" kw=${kw} setKw=${setKw} hint="型號、顏色、IMEI、買家" scan=${html`<${FindScan} kind="h" onText=${setKw} />`} tab=${tab} setTab=${(t) => { setTab(t); setMax(60); }}
+      action=${canStock() && html`<div class="acts"><${PhoneSnap} /><a class="btn line" href="#/h/new">手動</a></div>`} tabs=${[['stock', '在庫', num('stock')], ['hold', '保留中', num('hold')], ['sold', '已售出', num('sold')]]} />
     ${instock.length > 0 && html`<p class="sum"><span><b>${instock.length}</b> 支</span>${cost && instock.some((h) => h.cost) && html`<span>成本 <b>${money(instock.reduce((a, h) => a + (h.cost || 0), 0))}</b></span>`}<span>標價 <b>${money(instock.reduce((a, h) => a + (h.price || 0), 0))}</b></span>${cost && instock.some((h) => !h.cost) && html`<span>${instock.filter((h) => !h.cost).length} 支沒填進價</span>`}</p>`}
     <div class="slips" style=${instock.length ? '' : 'margin-top:12px'}>${rows.slice(0, max).map((h) => html`<${Slip} key=${h.id} href=${'#/h/' + h.id} on=${h.id === id} tint=${PHONE_TINT[h.status]} zh=${typeof h.battery !== 'number' || h.kind === '全新'} stub=${h.kind === '全新' ? '全新' : batteryText(h) || h.kind || '二手'} sub=${h.kind === '全新' || !batteryText(h) ? '' : '電池'}
       title=${phoneName(h)} right=${money(h.status === 'sold' ? h.soldPrice : h.price)}>
@@ -40,21 +41,36 @@ export function Phones({ id, q }) {
     ${rows.length === 0 && html`<div class="empty"><p>${k ? '找不到符合的手機。' : tab === 'stock' ? '目前沒有在庫的手機。' : tab === 'hold' ? '沒有保留中的手機。' : '還沒有賣出的紀錄。'}</p></div>`}
   </section>
   <${Pane} id=${id} empty="點左邊的手機看內容">
-    ${id === 'new' && canStock() ? html`<${NewPhone} key=${q.get('like') || 'new'} like=${all.find((h) => h.id === q.get('like'))} />` : current ? html`<${Phone} key=${id} h=${current} />` : html`<${Missing} what="這支手機" to="手機庫存" />`}
+    ${id === 'new' && canStock() ? html`<${NewPhone} key=${q.get('like') || q.get('s') || 'new'} shot=${!!q.get('s')} like=${all.find((h) => h.id === q.get('like'))} />` : current ? html`<${Phone} key=${id} h=${current} />` : html`<${Missing} what="這支手機" to="手機庫存" />`}
   </${Pane}>`;
 }
 
 const twin = (imei, id) => imei && S.all.phones.find((x) => x.imei === imei && x.id !== id && x.status !== 'sold');
-export function NewPhone({ like }) {
-  const [f, setF] = useState({ brand: like?.brand || 'iPhone', model: like?.model || '', storage: like?.storage || '', color: like?.color || '', kind: like?.kind || '二手', ver: like?.ver || '', os: '', look: '', battery: '', imei: '', cost: String(like?.cost ?? ''), price: String(like?.price ?? ''), source: like?.deed ? '' : like?.source || '', note: '', inAt: ymd(), costBy: 'cash' });
+// 拍照讀到的才有的欄位：循環次數、序號、換過的零件
+const EXTRA = [['cycles', '循環次數', { class: 'n', inputmode: 'numeric', maxlength: 5 }], ['swapped', '換過的零件', { maxlength: 80 }], ['serial', '序號', { class: 'n', maxlength: 20 }]];
+const GOT = { model: '型號', storage: '容量', color: '顏色', ver: '版本', battery: '電池', cycles: '循環次數', os: '系統', imei: 'IMEI', swapped: '換過的零件', serial: '序號' };
+export function NewPhone({ like, shot }) {
+  const [f, setF] = useState({ brand: like?.brand || 'iPhone', model: like?.model || '', storage: like?.storage || '', color: like?.color || '', kind: like?.kind || '二手', ver: like?.ver || '', os: '', look: '', battery: '', imei: '', cost: String(like?.cost ?? ''), price: String(like?.price ?? ''), source: like?.deed ? '' : like?.source || '', note: '', inAt: ymd(), costBy: 'cash', cycles: '', swapped: '', serial: '' });
   const [err, setErr] = useState(''), [from, setFrom] = useState('shop'), [who, setWho] = useState(blankSeller), [busy, setBusy] = useState(false), own = useRef(backend.newId());
+  const [reading, setReading] = useState(shot), [got, setGot] = useState(null);
   const change = (patch) => { setErr(''); setF((o) => ({ ...o, ...patch })); if (from === 'person') setWho((w) => (w.sign ? { ...w, sign: null } : w)); }; // 簽名之後又改手機或價錢，要重簽
+  const read = async (files) => {
+    setReading(true); setGot(null);
+    const { patch: { born, shared, ...patch }, fail } = await readPhotos(files, (x) => backend.readPhone(x)).catch((e) => { console.error(e); return { patch: {}, fail: '照片打不開，換一張試試。' }; });
+    const dup = twin(patch.imei);
+    setReading(false); setGot({ list: Object.keys(GOT).filter((k) => patch[k]).map((k) => GOT[k]), born, shared, fail });
+    change(patch);
+    if (born) setF((o) => ({ ...o, note: o.note.includes(born) ? o.note : [o.note, born].filter(Boolean).join('，') }));
+    if (dup) setErr(`這個 IMEI 已經在庫存裡了（${phoneName(dup)}）`);
+  };
+  useEffect(() => { if (!shot) return; const files = takeKept(); if (files?.length) read(files); else setReading(false); }, []);
   const submit = async () => {
+    if (reading) return;
     if (!f.model.trim()) return setErr('要有型號');
     const imei = digits(f.imei).length >= 14 ? digits(f.imei) : f.imei.trim();
     const dup = twin(imei);
     if (dup) return setErr(`這個 IMEI 已經在庫存裡了（${phoneName(dup)}）`);
-    const id = own.current, h = { ...f, model: f.model.trim(), color: f.color.trim(), source: f.source.trim(), note: f.note.trim(), imei, battery: batteryOf(f.battery), os: f.os.trim(), look: f.look.trim(), cost: toNum(f.cost), price: toNum(f.price), status: 'stock', madeAt: nowT(), createdAt: now() };
+    const id = own.current, h = { ...f, model: f.model.trim(), color: f.color.trim(), source: f.source.trim(), note: f.note.trim(), imei, battery: batteryOf(f.battery), os: f.os.trim(), look: f.look.trim(), cycles: toNum(f.cycles), swapped: f.swapped.trim(), serial: f.serial.trim(), cost: toNum(f.cost), price: toNum(f.price), status: 'stock', madeAt: nowT(), createdAt: now() };
     if (from === 'person') {
       const bad = sellerWrong(who, h.cost);
       if (bad) return setErr(bad === '付給賣家多少要填' ? '付給賣家多少要填在「進價」' : bad);
@@ -67,7 +83,8 @@ export function NewPhone({ like }) {
     replace('h/' + id);
   };
   return html`<${BackBar} to="手機庫存" />
-    <div class="sheet"><div class="top" data-tint="green"><h2>${like ? '再加一支同款' : '新增手機'}</h2></div><div class="sec">
+    <div class="sheet"><div class="top" data-tint="green"><h2>${like ? '再加一支同款' : '新增手機'}</h2></div>
+      ${reading ? html`<div class="note"><p role="status" style="margin:0">正在讀照片，大概要 10 到 20 秒…</p></div>` : got ? html`<div class=${cx('note', (got.fail || !got.list.length) && 'warn')}><p role="status">${got.list.length ? html`讀到了：${got.list.join('、')}。${got.shared ? '版本先選台版，料號 ZP/A 港版也可能是這一組。' : ''}${got.born ? `料號看起來是 ${got.born}。` : ''}對一下再存。` : got.fail ? '' : '照片裡沒讀到手機資料。要拍的是「設定」裡的畫面，字拍清楚一點。'}${got.fail}</p><div class="acts"><${PhoneSnap} small label="再拍" onFiles=${read} /></div></div>` : html`<div class="sec"><div class="acts" style="padding:4px 0 2px"><${PhoneSnap} small label="拍設定畫面，自動填" onFiles=${read} /></div></div>`}<div class="sec">
       <${Row} group label="品牌"><${Chips} options=${BRANDS} value=${f.brand} onPick=${(brand) => change({ brand })} /></${Row}>
       <${Row} label="型號"><${ModelInput} brand=${f.brand} maxlength="40" placeholder=${f.brand === 'iPhone' ? '例：iPhone 14 Pro' : '例：Galaxy S24'} value=${f.model} onInput=${(e) => change({ model: e.target.value })} /></${Row}>
       <${Row} group label="容量"><${Chips} options=${STORAGE} value=${f.storage} onPick=${(storage) => change({ storage })} /></${Row}>
@@ -76,6 +93,7 @@ export function NewPhone({ like }) {
       <${Row} group label="版本"><${Chips} options=${VERSIONS} value=${f.ver} onPick=${(ver) => change({ ver })} /></${Row}>
       <${Row} label="電池"><input maxlength="12" placeholder="例：88，換過的寫「副認0」" value=${f.battery} onInput=${(e) => change({ battery: e.target.value })} /></${Row}>
       <${Row} label="系統"><input class="n" maxlength="12" placeholder="例：26.2" value=${f.os} onInput=${(e) => change({ os: e.target.value })} /></${Row}>
+      ${EXTRA.filter(([k, name]) => f[k] || got?.list.includes(name)).map(([k, name, more]) => html`<${Row} key=${k} label=${name}><input ...${more} value=${f[k]} onInput=${(e) => change({ [k]: e.target.value })} /></${Row}>`)}
       <${Row} label="機況"><input maxlength="20" placeholder="例：漂亮、頂規副廠 OLED" value=${f.look} onInput=${(e) => change({ look: e.target.value })} /></${Row}>
       <${Row} group label="IMEI" bad=${true} hint=${imeiLooksWrong(f.imei) ? '檢查碼對不起來，可能打錯一碼' : ''}><span class="withbtn"><input class="n" aria-label="IMEI" inputmode="numeric" maxlength="24" placeholder="撥 *#06# 可以查" value=${f.imei} onInput=${(e) => change({ imei: e.target.value })} /><${ScanButton} onCode=${(imei) => { change({ imei }); const dup = twin(imei); if (dup) setErr(`這個 IMEI 已經在庫存裡了（${phoneName(dup)}）`); }} /></span></${Row}>
       ${can('cost') && html`<${Row} group label="進價"><input class="n" aria-label="進價" inputmode="numeric" value=${f.cost} onInput=${(e) => change({ cost: digits(e.target.value) })} />${toNum(f.cost) > 0 && html`<${PayBy} out value=${f.costBy} onPick=${(costBy) => change({ costBy })} />`}</${Row}>`}
@@ -120,6 +138,7 @@ export function Phone({ h }) {
         <${Row} label="新舊"><select value=${h.kind} onChange=${(e) => edit({ kind: e.target.value })}>${[...new Set([h.kind || '二手', ...KINDS])].map((x) => html`<option key=${x}>${x}</option>`)}</select></${Row}>
         <${Row} label="電池"><${Auto} value=${h.battery == null ? '' : String(h.battery)} maxlength="12" placeholder="例：88，換過的寫「副認0」" onSave=${(v) => edit({ battery: batteryOf(v) })} /></${Row}>
         <${Row} label="系統"><${Auto} class="n" value=${h.os} maxlength="12" placeholder="例：26.2" onSave=${(os) => edit({ os })} /></${Row}>
+        ${EXTRA.filter(([k]) => h[k] || h[k] === 0).map(([k, name, more]) => html`<${Row} key=${k} label=${name}><${Auto} ...${more} value=${h[k] == null ? '' : String(h[k])} onSave=${(v) => edit({ [k]: k === 'cycles' ? toNum(v) : v })} /></${Row}>`)}
         <${Row} label="機況"><${Auto} value=${h.look} maxlength="20" placeholder="例：漂亮、頂規副廠 OLED" onSave=${(look) => edit({ look })} /></${Row}>
         <${Row} group label="IMEI" bad=${true} hint=${imeiLooksWrong(h.imei) ? '檢查碼對不起來，可能打錯一碼' : ''}><span class="withbtn"><${Auto} class="n" aria-label="IMEI" value=${h.imei} maxlength="24" inputmode="numeric" placeholder="撥 *#06# 可以查" onSave=${(imei) => edit({ imei })} /><${ScanButton} onCode=${(imei) => { const dup = twin(imei, h.id); if (dup) toast(`這個 IMEI 已經在庫存裡了（${phoneName(dup)}），沒有存`, { bad: true }); else edit({ imei }, `IMEI 已填入 ${imei}`); }} /></span></${Row}>
         ${cost && html`<${Row} group label="進價"><${Auto} number aria-label="進價" value=${h.cost} onSave=${(v) => edit({ cost: v })} />${h.cost > 0 && html`<${PayBy} out value=${h.costBy} onPick=${(costBy) => edit({ costBy })} />`}</${Row}>`}

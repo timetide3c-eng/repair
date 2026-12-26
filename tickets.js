@@ -1,13 +1,13 @@
 // tickets.js：維修單清單、開單、內頁
-import { ALL, Auto, BRANDS, BackBar, Chips, FLOW, Head, ISSUES, MODELS, Missing, Modal, ModelInput, NumberDialog, OPEN, PAY_NAMES, Pane, PayBy, Row, S, STATUS, Slip, WARRANTY, Who, ask, backend, can, canStock, cleanPhone, copy, customerOf, customerOps, cx, daysAgo, daysLeft, device, digits, dueOf, elsewhere, extraOf, findByPhone, finder, go, gone, gotOf, html, imeiLooksWrong, inStore, inc, isCash, keyOf, lessPart, logged, money, moveOp, multi, myName, nextNo, norm, now, nowT, okPhone, partMove, partsCost, partsOf, payName, paysOf, push, put, replace, returnPartOps, sameStore, save, searchTickets, shopAt, showDate, showPhone, showTime, storeName, tagOf, tail, takePartOps, toNum, toast, up, useEffect, useMemo, useRef, useState, waited, warrantyEnd, warrantyText, ymd, isCare, isFree, reach, splitContact } from './core.js?v=21';
-import { allMoney, cashOp, counted } from './money.js?v=21';
-import { ScanButton, tagsIn } from './camera.js?v=21';
-import { TicketPrints } from './paper.js?v=21';
-import { CheckFirst, CheckSec, checkFirst } from './check.js?v=21';
-import { NgDialog } from './ng.js?v=21';
-import { checkSet, codeOf, isSet, linkOf } from './cards.js?v=21';
-import { CareHint, ClaimDialog, OldParts, PaidDialog, backToCare, careEnd } from './care.js?v=21';
-import { SendTicket, mayMove } from './stores.js?v=21';
+import { ALL, Auto, BRANDS, BackBar, Chips, FLOW, Head, ISSUES, MODELS, Missing, Modal, ModelInput, NumberDialog, OPEN, PAY_NAMES, Pane, PayBy, Row, S, STATUS, Slip, WARRANTY, Who, ask, backend, can, canStock, cleanPhone, copy, customerOf, customerOps, cx, daysAgo, daysLeft, device, digits, dueOf, elsewhere, extraOf, findByPhone, finder, go, gone, gotOf, html, imeiLooksWrong, inStore, inc, isCash, keyOf, lessPart, logged, money, moveOp, multi, myName, nextNo, norm, now, nowT, okPhone, partMove, partsCost, partsOf, payName, paysOf, push, put, replace, returnPartOps, sameStore, save, searchTickets, shopAt, showDate, showPhone, showTime, storeName, tagOf, tail, takePartOps, toNum, toast, up, useEffect, useMemo, useRef, useState, waited, warrantyEnd, warrantyText, ymd, isCare, isFree, reach, splitContact } from './core.js?v=22';
+import { allMoney, cashOp, counted } from './money.js?v=22';
+import { ScanButton, tagsIn } from './camera.js?v=22';
+import { TicketPrints } from './paper.js?v=22';
+import { CheckFirst, CheckSec, checkFirst } from './check.js?v=22';
+import { NgDialog } from './ng.js?v=22';
+import { checkSet, codeOf, isSet, linkOf } from './cards.js?v=22';
+import { CareHint, ClaimDialog, OldParts, PaidDialog, backToCare, careEnd } from './care.js?v=22';
+import { SendTicket, mayMove } from './stores.js?v=22';
 
 // ═════════ 維修單 ═════════
 

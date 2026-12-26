@@ -1,6 +1,6 @@
 // lease.js：租用的店才有的：租到哪一天、快到期的提醒、店名和 LOGO、第一次用的約定。拾機自己用的時候都不會出現
-import { okLogo } from './shop.js?v=21';
-import { Auto, KEEP, LATE, Logo, Modal, OWNED, Row, S, html, locked, midnight, money, nowT, quit, save, showDate, toast, useRef, useState } from './core.js?v=21';
+import { okLogo } from './shop.js?v=22';
+import { Auto, KEEP, LATE, Logo, Modal, OWNED, Row, S, html, locked, midnight, money, nowT, quit, save, showDate, toast, useRef, useState } from './core.js?v=22';
 
 
 // 租約現在怎麼樣。until 是最後那一天的半夜。soon 快到了、late 過期但還能用、read 只能看、shut 整個鎖住

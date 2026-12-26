@@ -6,10 +6,10 @@
 //
 // 省流量的做法：每台裝置會把看過的資料存一份在自己身上，下次打開只跟資料庫要
 // 「上次之後有變動的」。這樣資料累積到幾千筆，還是在免費額度內，搜尋也不用等網路。
-import { AI_MODELS, BASE, FIREBASE, RECAPTCHA_KEY, TENANT, keyOf } from './config.js?v=21';
-import * as fb from './lib-firebase.js?v=21';
-import { cut, hideCosts } from './costs.js?v=21';
-import { accountOf, deviceName, hashOf, sees } from './pass.js?v=21';
+import { AI_MODELS, BASE, FIREBASE, RECAPTCHA_KEY, TENANT, keyOf } from './config.js?v=22';
+import * as fb from './lib-firebase.js?v=22';
+import { cut, hideCosts } from './costs.js?v=22';
+import { accountOf, deviceName, hashOf, sees } from './pass.js?v=22';
 
 // ── 存在這台裝置上的快取（IndexedDB） ─────────────────────────────
 const local = (() => {
@@ -148,6 +148,31 @@ export function createBackend() {
   let left = [], seq = 0;
   const guestsOf = async (phone) => (await fb.getDocs(fb.query(listOf('guests'), fb.where('phone', '==', phone), fb.limit(200)))).docs.map(rowOf);
   const outbox = () => `${mine.dev}:out:${mine.uid}:`;
+  const kinds = () => { const { Schema } = fb; return { Schema, text: (description) => Schema.string({ nullable: true, description }), num: (description) => Schema.number({ nullable: true, description }) }; };
+  // 照片（或文字）給 Google Gemini 讀，照給的格式回來。幾個模型同時問：比較會讀的排前面，但是免費的有時候會塞車，
+  // 最多等 wait 毫秒，時間到就用已經回來的裡面最好的；都還沒回來就用第一個回來的
+  const look = (images, responseSchema, prompt, wait = 2e4) => {
+    if (!RECAPTCHA_KEY) return Promise.reject(Object.assign(new Error('off'), { code: 'ai/off' }));
+    appCheck ||= fb.initializeAppCheck(app, { provider: new fb.ReCaptchaEnterpriseProvider(RECAPTCHA_KEY), isTokenAutoRefreshEnabled: false });
+    const ai = fb.getAI(app, { backend: new fb.GoogleAIBackend() }), got = AI_MODELS.map(() => null), fails = [];
+    return new Promise((ok, no) => {
+      let late = false;
+      const settle = () => {
+        const best = got.findIndex((x) => x?.v);
+        if (best >= 0 && (late || got.slice(0, best).every(Boolean))) ok(got[best].v);
+        else if (got.every(Boolean)) no(fails.find((x) => /429|quota/i.test(x.message)) || fails[0]);
+      };
+      setTimeout(() => { late = true; settle(); }, wait);
+      AI_MODELS.forEach(async (model, i) => {
+        try {
+          const m = fb.getGenerativeModel(ai, { model, generationConfig: { responseMimeType: 'application/json', responseSchema, temperature: 0 } }, { timeout: 6e4 });
+          const res = await m.generateContent([...images.map((x) => ({ inlineData: { mimeType: 'image/jpeg', data: x.split(',')[1] } })), { text: prompt }]);
+          got[i] = { v: JSON.parse(res.response.text()) };
+        } catch (e) { console.warn(model, e); fails.push(e); got[i] = {}; }
+        settle();
+      });
+    });
+  };
   // 一組修改打包成一次送出
   const pack = (ops) => {
     const batch = fb.writeBatch(db);
@@ -531,12 +556,8 @@ export function createBackend() {
     },
 
     // 讀進貨單照片。只有按「拍照進貨」時才會呼叫，把那一張照片送給 Google Gemini
-    async readSlip(dataUrl) {
-      if (!RECAPTCHA_KEY) throw Object.assign(new Error('off'), { code: 'ai/off' });
-      appCheck ||= fb.initializeAppCheck(app, { provider: new fb.ReCaptchaEnterpriseProvider(RECAPTCHA_KEY), isTokenAutoRefreshEnabled: false });
-      const { Schema } = fb;
-      const text = (description) => Schema.string({ nullable: true, description });
-      const num = (description) => Schema.number({ nullable: true, description });
+    readSlip(dataUrl) {
+      const { Schema, text, num } = kinds();
       const responseSchema = Schema.object({ properties: {
         vendor: text('開這張單的廠商名稱，通常印在最上面。不是客戶、不是收件人'),
         no: text('單號'),
@@ -546,16 +567,25 @@ export function createBackend() {
         extras: Schema.array({ description: '不是商品的列：運費、運費補貼、折扣、折讓、稅、手續費。沒有就給空的', items: Schema.object({ properties: { name: Schema.string({ description: '名稱，照單子上的字' }), amount: num('金額。單子上寫負數，或是補貼、折扣這種要扣掉的，填負數；要另外加收的填正數') } }) }),
       } });
       const prompt = '這是台灣手機零件廠商開的銷售單或出貨單照片，可能是橫的、有皺摺、被手指擋到一部分。請把內容讀出來。每一列商品一筆，跨行的品名要接回同一筆。看不清楚或被擋住的欄位填 null，不要猜。如果單價被擋住但看得到金額和數量，用金額除以數量。運費、補貼、折扣、稅這種不是商品的列放到 extras，不要放在 items，負號要照單子保留。不要輸出客戶的姓名、電話、地址。';
-      const ai = fb.getAI(app, { backend: new fb.GoogleAIBackend() });
-      let last;
-      for (const model of AI_MODELS) {
-        try {
-          const m = fb.getGenerativeModel(ai, { model, generationConfig: { responseMimeType: 'application/json', responseSchema, temperature: 0 } });
-          const res = await m.generateContent([{ inlineData: { mimeType: 'image/jpeg', data: dataUrl.split(',')[1] } }, { text: prompt }]);
-          return JSON.parse(res.response.text());
-        } catch (e) { last = e; console.warn(model, e); }
-      }
-      throw last;
+      return look([dataUrl], responseSchema, prompt);
+    },
+    // 讀手機「設定」畫面的照片。只有按「拍照新增」時才會呼叫。有 IMEI 條碼的那張在裝置上就讀好了，不會送過來
+    readPhone(images) {
+      const { Schema, text, num } = kinds();
+      const responseSchema = Schema.object({ properties: {
+        brand: text('品牌，例如 iPhone、Samsung。畫面是 iPhone 的設定就填 iPhone'),
+        model: text('機型名稱，例如 iPhone 17 Pro、Galaxy S24。不要寫容量'),
+        code: text('機型型號（料號），照畫面上的字，例如 MG8G4ZP/A'),
+        storage: text('總容量，例如 256GB'),
+        color: text('顏色。畫面上有寫才填，不要從料號猜'),
+        os: text('系統版本，只要數字，例如 27.2.1'),
+        battery: num('電池的「最大容量」百分比，只要數字。右上角狀態列的電量不是這個'),
+        cycles: num('電池循環使用次數'),
+        imei: text('IMEI，15 個數字。有兩組填第一組'),
+        serial: text('序號'),
+        parts: Schema.array({ description: '「零件與維修」畫面列出來的零件。沒有這個畫面就給空的', items: Schema.object({ properties: { name: Schema.string({ description: '零件，例如 螢幕、電池、相機' }), state: text('畫面上寫的狀態，照字，例如 二手、未知零件、正品 Apple 零件') } }) }),
+      } });
+      return look(images, responseSchema, '這是同一支手機「設定」畫面的截圖，或是用另一支手機拍的照片（可能歪、有反光）。可能有好幾張：關於本機、電池健康度、零件與維修記錄。把看得到的填進對應的欄位，看不到、看不清楚的填 null，不要猜。不要輸出手機的名稱（通常有主人的名字）、電話號碼、EID。', 14e3);
     },
 
     newId: () => fb.doc(listOf('tickets')).id,
