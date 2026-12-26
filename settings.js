@@ -1,19 +1,19 @@
 // settings.js：設定、匯出、立牌
-import { ALL, Auto, Chips, DEMO, Head, MOVE, OWNED, RENT, Row, S, STATUS, TENANT, WARRANTY, ask, backend, copy, csv, customerOf, daysAgo, device, dueOf, extraOf, gotOf, html, keyOf, multi, myName, nowT, partsCost, partsOf, payName, quit, save, set, shopAt, short, showDate, showPhone, showTime, siteUrl, storeName, stores, toast, useState, vendorName, ymd } from './core.js?v=19';
-import { settle } from './money.js?v=19';
-import { PaperSettings, standOut, useQr } from './paper.js?v=19';
-import { TAG } from './label.js?v=19';
-import { AGREE, agreeText, keepDays } from './check.js?v=19';
-import { DEED, deedText } from './seller.js?v=19';
-import { eachOf } from './ng.js?v=19';
-import { saleName } from './sales.js?v=19';
-import { batteryText } from './phones.js?v=19';
-import { StoresBox } from './stores.js?v=19';
-import { BrandBox, LeaseBox } from './lease.js?v=19';
-import { idleMinutes, setIdle } from './door.js?v=19';
-import { People, permText } from './people.js?v=19';
-import { Trail } from './trail.js?v=19';
-import { Restore, exportAll } from './restore.js?v=19';
+import { ALL, Auto, Chips, DEMO, Head, MOVE, OWNED, RENT, Row, S, STATUS, TENANT, WARRANTY, ask, backend, copy, csv, customerOf, daysAgo, device, dueOf, extraOf, gotOf, html, keyOf, multi, myName, nowT, partsCost, partsOf, payName, quit, save, set, shopAt, short, showDate, showPhone, showTime, siteUrl, storeName, stores, toast, useState, vendorName, ymd } from './core.js?v=20';
+import { settle } from './money.js?v=20';
+import { PaperSettings, standOut, useQr } from './paper.js?v=20';
+import { TAG } from './label.js?v=20';
+import { AGREE, agreeText, keepDays } from './check.js?v=20';
+import { DEED, deedText } from './seller.js?v=20';
+import { eachOf } from './ng.js?v=20';
+import { saleName } from './sales.js?v=20';
+import { batteryText } from './phones.js?v=20';
+import { StoresBox } from './stores.js?v=20';
+import { BrandBox, LeaseBox } from './lease.js?v=20';
+import { idleMinutes, setIdle } from './door.js?v=20';
+import { People, permText } from './people.js?v=20';
+import { Trail } from './trail.js?v=20';
+import { Restore, exportAll } from './restore.js?v=20';
 
 // ═════════ 設定 ═════════
 

@@ -1,12 +1,12 @@
 // tickets.js：維修單清單、開單、內頁
-import { ALL, Auto, BRANDS, BackBar, Chips, FLOW, Head, ISSUES, MODELS, Missing, Modal, ModelInput, NumberDialog, OPEN, PAY_NAMES, Pane, PayBy, Row, S, STATUS, Slip, WARRANTY, Who, ask, backend, can, canStock, cleanPhone, copy, customerOf, customerOps, cx, daysAgo, daysLeft, device, digits, dueOf, elsewhere, extraOf, findByPhone, finder, go, gone, gotOf, html, imeiLooksWrong, inStore, inc, isCash, keyOf, lessPart, logged, money, moveOp, multi, myName, nextNo, norm, now, nowT, okPhone, partMove, partsCost, partsOf, payName, paysOf, push, put, replace, returnPartOps, sameStore, save, searchTickets, shopAt, showDate, showPhone, showTime, storeName, tagOf, tail, takePartOps, toNum, toast, up, useEffect, useMemo, useRef, useState, waited, warrantyEnd, warrantyText, ymd } from './core.js?v=19';
-import { allMoney, cashOp, counted } from './money.js?v=19';
-import { ScanButton, tagsIn } from './camera.js?v=19';
-import { TicketPrints } from './paper.js?v=19';
-import { CheckFirst, CheckSec, checkFirst } from './check.js?v=19';
-import { NgDialog } from './ng.js?v=19';
-import { checkSet, codeOf, isSet, linkOf } from './cards.js?v=19';
-import { SendTicket, mayMove } from './stores.js?v=19';
+import { ALL, Auto, BRANDS, BackBar, Chips, FLOW, Head, ISSUES, MODELS, Missing, Modal, ModelInput, NumberDialog, OPEN, PAY_NAMES, Pane, PayBy, Row, S, STATUS, Slip, WARRANTY, Who, ask, backend, can, canStock, cleanPhone, copy, customerOf, customerOps, cx, daysAgo, daysLeft, device, digits, dueOf, elsewhere, extraOf, findByPhone, finder, go, gone, gotOf, html, imeiLooksWrong, inStore, inc, isCash, keyOf, lessPart, logged, money, moveOp, multi, myName, nextNo, norm, now, nowT, okPhone, partMove, partsCost, partsOf, payName, paysOf, push, put, replace, returnPartOps, sameStore, save, searchTickets, shopAt, showDate, showPhone, showTime, storeName, tagOf, tail, takePartOps, toNum, toast, up, useEffect, useMemo, useRef, useState, waited, warrantyEnd, warrantyText, ymd } from './core.js?v=20';
+import { allMoney, cashOp, counted } from './money.js?v=20';
+import { ScanButton, tagsIn } from './camera.js?v=20';
+import { TicketPrints } from './paper.js?v=20';
+import { CheckFirst, CheckSec, checkFirst } from './check.js?v=20';
+import { NgDialog } from './ng.js?v=20';
+import { checkSet, codeOf, isSet, linkOf } from './cards.js?v=20';
+import { SendTicket, mayMove } from './stores.js?v=20';
 
 // ═════════ 維修單 ═════════
 

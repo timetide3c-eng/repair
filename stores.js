@@ -1,6 +1,6 @@
 // stores.js：分店。選哪一家店、調貨、轉到別家店修、設定裡的分店名單。只有一家店的時候都不會出現
-import { ALL, Auto, Chips, Modal, Row, S, STATUS, ask, backend, can, customerOf, device, go, html, inStore, inc, logged, movedTo, multi, myStores, norm, now, opened, partMove, put, save, setStore, storeName, storeOf, stores, tail, toNum, toast, up, useEffect, useState } from './core.js?v=19';
-import { phoneName } from './phones.js?v=19';
+import { ALL, Auto, Chips, Modal, Row, S, STATUS, ask, backend, can, customerOf, device, go, html, inStore, inc, logged, movedTo, multi, myStores, norm, now, opened, partMove, put, save, setStore, storeName, storeOf, stores, tail, toNum, toast, up, useEffect, useState } from './core.js?v=20';
+import { phoneName } from './phones.js?v=20';
 
 // ═════════ 選店 ═════════
 

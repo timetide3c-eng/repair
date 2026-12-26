@@ -1,12 +1,12 @@
 // phones.js：手機庫存
-import { Auto, BRANDS, BackBar, Chips, Head, KINDS, MODELS, Missing, Modal, ModelInput, Pane, PayBy, Row, S, STORAGE, Slip, WARRANTY, Who, ask, backend, can, canStock, customerOf, customerOps, cx, daysAgo, device, digits, finder, go, gone, html, imeiLooksWrong, isCash, logged, money, notLater, now, nowT, okPhone, payName, put, replace, save, showDate, showPhone, tagOf, toNum, toast, up, useRef, useState, warrantyText, ymd } from './core.js?v=19';
-import { cashOp, counted, redate } from './money.js?v=19';
-import { ScanButton } from './camera.js?v=19';
-import { PrintButton, phoneSlip } from './paper.js?v=19';
-import { LabelButton, phoneTag } from './label.js?v=19';
-import { SellerForm, SellerSec, blankSeller, saveSeller, sellerFail, sellerOk, sellerWrong } from './seller.js?v=19';
-import { FindScan } from './tickets.js?v=19';
-import { SendPhone, mayMovePhone } from './stores.js?v=19';
+import { Auto, BRANDS, BackBar, Chips, Head, KINDS, MODELS, Missing, Modal, ModelInput, Pane, PayBy, Row, S, STORAGE, Slip, WARRANTY, Who, ask, backend, can, canStock, customerOf, customerOps, cx, daysAgo, device, digits, finder, go, gone, html, imeiLooksWrong, isCash, logged, money, notLater, now, nowT, okPhone, payName, put, replace, save, showDate, showPhone, tagOf, toNum, toast, up, useRef, useState, warrantyText, ymd } from './core.js?v=20';
+import { cashOp, counted, redate } from './money.js?v=20';
+import { ScanButton } from './camera.js?v=20';
+import { PrintButton, phoneSlip } from './paper.js?v=20';
+import { LabelButton, phoneTag } from './label.js?v=20';
+import { SellerForm, SellerSec, blankSeller, saveSeller, sellerFail, sellerOk, sellerWrong } from './seller.js?v=20';
+import { FindScan } from './tickets.js?v=20';
+import { SendPhone, mayMovePhone } from './stores.js?v=20';
 
 // ═════════ 手機庫存 ═════════
 

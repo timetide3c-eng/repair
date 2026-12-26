@@ -1,5 +1,5 @@
 // camera.js：在網頁裡直接開鏡頭。拍進貨單、拍收件照片、掃 IMEI 條碼、掃自己印的標籤都用這個
-import { cx, html, imeiLooksWrong, useEffect, useRef, useState } from './core.js?v=19';
+import { cx, html, imeiLooksWrong, useEffect, useRef, useState } from './core.js?v=20';
 
 const WHY = {
   NotAllowedError: '相機被擋住了。到瀏覽器的網站設定，把這個網站的「相機」改成允許，再按一次。',
@@ -27,7 +27,7 @@ async function readCodes(cv, own) {
     } catch { builtin = null; }
   }
   if (builtin && !own) { try { return (await builtin.detect(cv)).map((c) => ({ text: c.rawValue, y: c.boundingBox.y })); } catch { builtin = null; } }
-  const { scanImage } = await import('./lib-scan.js?v=19');
+  const { scanImage } = await import('./lib-scan.js?v=20');
   return scanImage(cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, cv.width, cv.height));
 }
 // 條碼裡是不是 IMEI：15 碼（後面可能多兩碼版本號），而且檢查碼要對
@@ -167,7 +167,8 @@ export function Lens({ title, hint, scan, read = imeisIn, onFile, onCode, onClos
     } catch (err) { console.warn('photo', err); setTip('這張照片打不開，換一張試試。'); }
     URL.revokeObjectURL(url); setBusy(false);
   };
-  const file = (text, direct, line) => html`<label class=${cx('btn', line && 'line', 'snap')}><input type="file" accept="image/*" capture=${direct ? 'environment' : null} multiple=${!!roll && !direct} onChange=${pick} />${text}</label>`;
+  // 選相簿的不能有 capture，空的也不行（手機一看到就直接開相機）。給 null 會變成空的，要給 undefined
+  const file = (text, direct, line) => html`<label class=${cx('btn', line && 'line', 'snap')}><input type="file" accept="image/*" capture=${direct ? 'environment' : undefined} multiple=${!!roll && !direct} onChange=${pick} />${text}</label>`;
 
   const taken = roll && roll.length > 0 && html`<div class="roll"><div>${roll.map((src, i) => html`<button type="button" key=${i} aria-label=${`拿掉第 ${i + 1} 張`} onClick=${() => onDrop(i)}><img src=${src} alt="" /><span aria-hidden="true">✕</span></button>`)}</div><button type="button" class="btn amber" onClick=${onDone}>存這 ${roll.length} 張</button></div>`;
   return html`<dialog ref=${box} class="lens" aria-label=${title} onCancel=${(e) => { e.preventDefault(); onClose(); }}>
