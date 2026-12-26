@@ -1,7 +1,7 @@
 // cards.js：客人登入後看得到的那一張紀錄，還有他的帳號。
-import { OPEN, S, STATUS, TENANT, backend, device, dueOf, keyOf, multi, myName, now, nowT, okPhone, put, set, siteUrl, storeName, up, warrantyEnd, isCare } from './core.js?v=22';
-import { saleName } from './sales.js?v=22';
-import { phoneName } from './phones.js?v=22';
+import { OPEN, S, STATUS, TENANT, backend, device, dueOf, keyOf, multi, myName, now, nowT, okPhone, put, set, siteUrl, storeName, up, warrantyEnd, isCare } from './core.js?v=24';
+import { saleName } from './sales.js?v=24';
+import { phoneName } from './phones.js?v=24';
 
 // 客人不能直接讀維修單。後台把他自己的部分整理成一份放進 cards/{電話}，成本和店內備註都不會放進去。
 // 帳號就是電話。第一次用查詢碼設密碼（keys/{電話}），設好查詢碼就作廢；密碼只有客人自己知道，店家只能重設。

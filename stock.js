@@ -1,38 +1,64 @@
 // stock.js：料件庫存
-import { Auto, BackBar, Chips, Head, Missing, Modal, NumberDialog, PART_CATS, Pane, Row, S, Slip, ask, backend, can, canStock, copy, cx, digits, elsewhere, finder, go, gone, guessCat, html, inc, money, norm, now, partMove, put, replace, save, showTime, storeName, tagOf, toNum, toast, up, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=22';
-import { PayChips, SnapButton, purchaseOps } from './purchases.js?v=22';
-import { MoveText, NgDialog } from './ng.js?v=22';
-import { SendPart, mayMove } from './stores.js?v=22';
-import { LabelButton, partTag } from './label.js?v=22';
-import { FindScan } from './tickets.js?v=22';
+import { Auto, BackBar, Chips, Head, Missing, Modal, NumberDialog, PART_CATS, Pane, Row, S, Slip, ask, backend, can, canStock, copy, cx, digits, elsewhere, finder, go, gone, guessCat, html, inc, keyOf, midnight, money, norm, now, nowT, partMove, put, replace, save, showTime, storeName, tagOf, toNum, toast, up, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=24';
+import { PayChips, SnapButton, purchaseOps } from './purchases.js?v=24';
+import { MoveText, NgDialog } from './ng.js?v=24';
+import { SendPart, mayMove } from './stores.js?v=24';
+import { LabelButton, partTag } from './label.js?v=24';
+import { FindScan } from './tickets.js?v=24';
 
 // ═════════ 料件庫存 ═════════
 
 export const isLow = (p) => p.qty <= (p.min ?? 0) && (p.min > 0 || p.qty <= 0);
-// 該補貨的，照廠商排成一段一段的文字，貼到 LINE 就能叫貨。數量先抓補到提醒量的兩倍，貼上後可以改
-const orderText = (list) => [...list.reduce((m, p) => { const v = vendorName(p) || '還沒填廠商'; return m.set(v, [...(m.get(v) || []), p]); }, new Map())]
-  .map(([v, ps]) => `${v}\n${ps.map((p, i) => `${i + 1}. ${p.name} ×${Math.max(1, (p.min || 1) * 2 - Math.max(0, p.qty))}`).join('\n')}`).join('\n\n');
+// 近 7 天、30 天用掉幾個：修手機用的加上賣掉的，退回庫存、作廢的扣掉。left：照這個速度還能撐幾天
+// 剛開始用系統的店紀錄還不滿 30 天，就照有紀錄的那幾天算，至少算 7 天，才不會用一個就說快用完
+export function usageOf(moves, t = nowT()) {
+  const today = midnight(t), out = new Map(), start = moves.reduce((a, m) => Math.min(a, m.at || t), t), span = Math.min(30, Math.max(7, Math.round((today - midnight(start)) / 864e5) + 1));
+  for (const m of moves) {
+    const ago = Math.round((today - midnight(m.at || t)) / 864e5);
+    if (ago >= 30 || !['use', 'sale', 'back', 'void'].includes(m.kind) || !(m.ticketId || m.saleId)) continue;
+    const u = out.get(m.partId) || { d7: 0, d30: 0 };
+    u.d30 -= m.delta; if (ago < 7) u.d7 -= m.delta;
+    out.set(m.partId, u);
+  }
+  for (const u of out.values()) { u.d7 = Math.max(0, u.d7); u.d30 = Math.max(u.d7, u.d30); u.rate = u.d30 / span; }
+  return out;
+}
+const NONE = { d7: 0, d30: 0, rate: 0 };
+const daysOf = (p, u) => (u.rate ? Math.floor(Math.max(0, p.qty) / u.rate + 1e-6) : Infinity);
+const usedText = (u) => (u.d30 ? `7 天用 ${u.d7}，30 天用 ${u.d30}` : '30 天沒用到');
+const lastText = (p, u) => (u.rate && p.qty > 0 ? `，撐 ${daysOf(p, u) || '不到 1'} 天` : '');
+// 該叫幾個：30 天的用量，加上提醒量，扣掉現在有的
+const lackOf = (p, u) => Math.ceil(u.rate * 30 - 1e-6) + (p.min || 0) - Math.max(0, p.qty), wantOf = (p, u) => Math.max(1, lackOf(p, u));
+const SORTS = { cat: '照分類', d30: '30 天用最多', d7: '7 天用最多', soon: '最快用完', less: '剩最少', name: '照名稱' }, SORT_KEY = keyOf('shiji-parts-sort');
+const savedSort = () => { try { const k = localStorage.getItem(SORT_KEY); return SORTS[k] ? k : 'cat'; } catch { return 'cat'; } };
+
+// 該補貨的，照廠商排成一段一段的文字，貼到 LINE 就能叫貨。數量照用量抓，貼上後可以改
+const orderText = (list, use) => [...list.reduce((m, p) => { const v = vendorName(p) || '還沒填廠商'; return m.set(v, [...(m.get(v) || []), p]); }, new Map())]
+  .map(([v, ps]) => `${v}\n${ps.map((p, i) => `${i + 1}. ${p.name} ×${wantOf(p, use(p))}`).join('\n')}`).join('\n\n');
 
 export function Parts({ id }) {
   const [tab, setTab] = useState('all');
   const [kw, setKw] = useState('');
   const [max, setMax] = useState(80);
-  const [paste, setPaste] = useState(false);
-  const all = S.parts || [];
+  const [paste, setPaste] = useState(false), [sort, setSort] = useState(savedSort);
+  const all = S.parts || [], used = useMemo(() => usageOf(S.moves || []), [S.moves]), use = (p) => used.get(p.id) || NONE;
+  const soon = (p) => !isLow(p) && daysOf(p, use(p)) <= 7, needs = (p) => isLow(p) || soon(p); // 照用量看，一個禮拜內會用完的也算該補貨
   const cats = useMemo(() => PART_CATS.map((c) => [c, all.filter((p) => p.cat === c).length]).filter((x) => x[1]), [all]);
-  const low = all.filter(isLow);
+  const low = all.filter(needs), idle = all.filter((p) => p.qty > 0 && !use(p).d30), busy = all.filter((p) => use(p).d30);
+  const byName = (a, b) => a.name.localeCompare(b.name, 'zh-Hant', { numeric: true });
+  const order = { cat: (a, b) => PART_CATS.indexOf(a.cat) - PART_CATS.indexOf(b.cat), d30: (a, b) => use(b).d30 - use(a).d30, d7: (a, b) => use(b).d7 - use(a).d7 || use(b).d30 - use(a).d30, soon: (a, b) => { const x = daysOf(a, use(a)), y = daysOf(b, use(b)); return x === y ? 0 : x - y; }, less: (a, b) => a.qty - b.qty, name: () => 0 }[sort];
   const k = finder(kw);
-  const rows = all.filter((p) => (k ? k(p.name, p.fit, p.cat, p.place, p.vendor) : tab === 'all' || (tab === 'low' ? isLow(p) : p.cat === tab)))
-    .sort((a, b) => PART_CATS.indexOf(a.cat) - PART_CATS.indexOf(b.cat) || a.name.localeCompare(b.name, 'zh-Hant', { numeric: true }));
+  const rows = all.filter((p) => (k ? k(p.name, p.fit, p.cat, p.place, p.vendor) : tab === 'all' || (tab === 'low' ? needs(p) : tab === 'busy' ? use(p).d30 : tab === 'idle' ? p.qty > 0 && !use(p).d30 : p.cat === tab)))
+    .sort((a, b) => order(a, b) || byName(a, b));
   const current = all.find((p) => p.id === id), cost = can('cost'), stock = canStock();
   return html`<section class="list">
     <${Head} title="料件" sub="p" kw=${kw} setKw=${setKw} hint="料件名稱、機型、位置" scan=${html`<${FindScan} kind="p" onText=${setKw} />`} tab=${tab} setTab=${(t) => { setTab(t); setMax(80); }}
       action=${html`<div class="acts">${cost && html`<${SnapButton} />`}${stock && html`<a class="btn line" href="#/p/new">新增</a>`}</div>`}
-      tabs=${all.length > 0 && [['all', '全部', all.length], low.length > 0 && ['low', '該補貨', low.length], ...cats.map(([c, n]) => [c, c, n])]} />
-    ${rows.length > 0 && html`<p class="sum"><span>共 <b>${rows.reduce((a, p) => a + Math.max(0, p.qty), 0).toLocaleString()}</b> 個</span>${cost && html`<span>庫存成本 <b>${money(rows.reduce((a, p) => a + Math.max(0, p.qty) * (p.cost || 0), 0))}</b></span>`}</p>`}
-    ${tab === 'low' && !k && rows.length > 0 && html`<p class="sum"><button class="btn small line" onClick=${() => copy(orderText(rows), '叫貨清單已複製，貼到 LINE 改一下數量就能傳')}>複製叫貨清單</button></p>`}
-    <div class="slips">${rows.slice(0, max).map((p) => html`<${Slip} key=${p.id} href=${'#/p/' + p.id} on=${p.id === id} tint=${p.qty <= 0 ? 'pink' : isLow(p) ? 'yellow' : 'grey'} stub=${p.qty} sub=${p.qty <= 0 ? '沒貨' : isLow(p) ? '該補貨' : '個'} title=${p.name}>
-      <span class="l2">${[tagOf(p), p.place && `放在 ${p.place}`, cost && p.cost != null && `進價 ${money(p.cost)}`, p.price ? `報價 ${money(p.price)}` : ''].filter(Boolean).join('，') || p.cat}</span></${Slip}>`)}</div>
+      tabs=${all.length > 0 && [['all', '全部', all.length], low.length > 0 && ['low', '該補貨', low.length], ...cats.map(([c, n]) => [c, c, n]), busy.length > 0 && idle.length > 0 && ['idle', '30 天沒用到', idle.length]]} />
+    ${rows.length > 0 && html`<p class="sum"><span>共 <b>${rows.reduce((a, p) => a + Math.max(0, p.qty), 0).toLocaleString()}</b> 個</span>${cost && html`<span>庫存成本 <b>${money(rows.reduce((a, p) => a + Math.max(0, p.qty) * (p.cost || 0), 0))}</b></span>`}<select class="sortby" aria-label="排序" value=${sort} onChange=${(e) => { setSort(e.target.value); setMax(80); try { localStorage.setItem(SORT_KEY, e.target.value); } catch {} }}>${Object.entries(SORTS).map(([v, name]) => html`<option key=${v} value=${v}>${name}</option>`)}</select></p>`}
+    ${tab === 'low' && !k && rows.length > 0 && html`<p class="sum"><button class="btn small line" onClick=${() => copy(orderText(rows, use), '叫貨清單已複製，數量是照用量抓的，貼到 LINE 改一下就能傳')}>複製叫貨清單</button></p>`}
+    <div class="slips">${rows.slice(0, max).map((p) => html`<${Slip} key=${p.id} href=${'#/p/' + p.id} on=${p.id === id} tint=${p.qty <= 0 ? 'pink' : needs(p) ? 'yellow' : 'grey'} stub=${p.qty} sub=${p.qty <= 0 ? '沒貨' : isLow(p) ? '該補貨' : soon(p) ? '快用完' : '個'} title=${p.name}>
+      <span class="l2">${[tagOf(p), p.place && `放在 ${p.place}`, cost && p.cost != null && `進價 ${money(p.cost)}`, p.price ? `報價 ${money(p.price)}` : ''].filter(Boolean).join('，') || p.cat}</span><span class="l2 used-n">${usedText(use(p))}${lastText(p, use(p))}${tab === 'low' ? html`，<b>叫 ${wantOf(p, use(p))} 個</b>` : ''}</span></${Slip}>`)}</div>
     ${rows.length > max && html`<button class="btn line more" onClick=${() => setMax(max + 100)}>再看 ${Math.min(100, rows.length - max)} 項</button>`}
     ${rows.length === 0 && html`<div class="empty"><p>${all.length ? '找不到符合的料件。' : cost ? '還沒有料件。拍一張進貨單，系統會自己建好；有 Excel 清單也可以整批貼上。' : '還沒有料件。'}</p>${!all.length && stock && html`<button class="btn line" onClick=${() => setPaste(true)}>整批貼上清單</button>`}</div>`}
     ${rows.length > 0 && !k && stock && html`<p style="padding-top:14px;text-align:center"><button class="plain" onClick=${() => setPaste(true)}>整批貼上清單</button></p>`}
@@ -92,7 +118,7 @@ export function NewPart() {
 export function Part({ p }) {
   const [dlg, setDlg] = useState('');
   const log = useMemo(() => S.moves.filter((m) => m.partId === p.id).sort((a, b) => b.at - a.at), [S.moves, p.id]);
-  const [more, setMore] = useState(false);
+  const [more, setMore] = useState(false), use = useMemo(() => usageOf(S.moves || []).get(p.id) || NONE, [S.moves, p.id]);
   const waiting = S.returns.filter((r) => r.partId === p.id && r.status === 'wait').reduce((a, r) => a + r.qty, 0), cost = can('cost'), stock = canStock(), away = elsewhere(p);
   const edit = (patch) => save([up('parts', p.id, patch)], '已儲存');
   const remove = async () => {
@@ -104,6 +130,7 @@ export function Part({ p }) {
     <div class="sheet">
       <div class="top" data-tint=${p.qty <= 0 ? 'pink' : isLow(p) ? 'yellow' : 'grey'}><div class="top-row"><span class="big">${p.qty}<small>個</small></span><div class="who"><h2>${p.name}</h2>${isLow(p) && html`<p>${p.qty <= 0 ? '沒貨了' : `剩 ${p.qty} 個，低於提醒量 ${p.min}`}</p>`}</div></div></div>
       <div class="sec"><div class="acts" style="padding-bottom:12px">${cost && html`<button class="btn" onClick=${() => setDlg('in')}>進貨</button>`}<a class=${cx('btn', cost && 'line')} href=${'#/k/new?p=' + p.id}>賣出</a><${LabelButton} small=${false} name=${p.name} many=${Math.max(0, p.qty)} draw=${(w, h, k) => partTag(p, w, h, k)} />${stock && html`<button class="btn line" disabled=${p.qty <= 0} onClick=${() => setDlg('ng')}>標 NG</button><button class="btn line" onClick=${() => setDlg('count')}>盤點修正</button>`}${mayMove() && stock && html`<button class="btn line" disabled=${p.qty <= 0} onClick=${() => setDlg('send')}>調到別家店</button>`}</div>
+        <p class="fine">${usedText(use)}${lastText(p, use)}。${use.d30 > 0 && lackOf(p, use) > 0 ? `再叫 ${lackOf(p, use)} 個，夠用 30 天。` : ''}</p>
         ${away.length > 0 && html`<p class="fine">別家店也有：${away.map((x) => `${storeName(x.store)} ${x.qty} 個`).join('、')}</p>`}
         ${waiting > 0 && html`<p class="fine"><a href="#/n">有 ${waiting} 個 NG 等著退廠商</a></p>`}
         <fieldset disabled=${!stock}>

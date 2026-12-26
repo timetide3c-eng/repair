@@ -94,6 +94,7 @@
 [data-ui="meter"] .slip .l2, [data-ui="meter"] .slip .l2.wrap2 { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; line-height: 18px; }
 [data-ui="meter"] .slip .l2.wrap2 { flex: 1 1 0; min-width: 28%; } /* 位子不夠時先縮長的那一段 */
 [data-ui="meter"] .slip .l2 + .l2 { flex-shrink: 1000; margin-left: auto; max-width: 68%; text-align: right; }
+[data-ui="meter"] .slip .l2.used-n { flex: 1 0 100%; max-width: 100%; margin-left: 0; text-align: left; white-space: normal; }
 [data-ui="meter"] a.slip:hover, [data-ui="meter"] a.slip:hover .in { background: #36322E; }
 [data-ui="meter"] a.slip[aria-current], [data-ui="meter"] a.slip[aria-current] .in { background: #453F3A; }
 [data-ui="meter"] a.slip[aria-current] { box-shadow: inset 3px 0 0 var(--amber); }

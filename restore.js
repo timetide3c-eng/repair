@@ -1,7 +1,7 @@
 // restore.js：備份和還原。只有老闆用得到。
-import { Modal, NO_LOGIN, S, TENANT, backend, download, html, myName, now, nowT, okPhone, partsOf, put, short, showDate, showTime, toast, up, useState, ymd } from './core.js?v=22';
-import { signsOf } from './check.js?v=22';
-import { forgotten } from './customers.js?v=22';
+import { Modal, NO_LOGIN, S, TENANT, backend, download, html, myName, now, nowT, okPhone, partsOf, put, short, showDate, showTime, toast, up, useState, ymd } from './core.js?v=24';
+import { signsOf } from './check.js?v=24';
+import { forgotten } from './customers.js?v=24';
 
 // 備份檔裡是資料庫的原樣（成本另外一張表），時間都是毫秒數字。雲端硬碟每小時存的那一份也是同一種格式。
 

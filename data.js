@@ -6,10 +6,10 @@
 //
 // 省流量的做法：每台裝置會把看過的資料存一份在自己身上，下次打開只跟資料庫要
 // 「上次之後有變動的」。這樣資料累積到幾千筆，還是在免費額度內，搜尋也不用等網路。
-import { AI_MODELS, BASE, FIREBASE, RECAPTCHA_KEY, TENANT, keyOf } from './config.js?v=22';
-import * as fb from './lib-firebase.js?v=22';
-import { cut, hideCosts } from './costs.js?v=22';
-import { accountOf, deviceName, hashOf, sees } from './pass.js?v=22';
+import { AI_MODELS, BASE, FIREBASE, RECAPTCHA_KEY, TENANT, keyOf } from './config.js?v=24';
+import * as fb from './lib-firebase.js?v=24';
+import { cut, hideCosts } from './costs.js?v=24';
+import { accountOf, deviceName, hashOf, sees } from './pass.js?v=24';
 
 // ── 存在這台裝置上的快取（IndexedDB） ─────────────────────────────
 const local = (() => {
@@ -585,7 +585,7 @@ export function createBackend() {
         serial: text('序號'),
         parts: Schema.array({ description: '「零件與維修」畫面列出來的零件。沒有這個畫面就給空的', items: Schema.object({ properties: { name: Schema.string({ description: '零件，例如 螢幕、電池、相機' }), state: text('畫面上寫的狀態，照字，例如 二手、未知零件、正品 Apple 零件') } }) }),
       } });
-      return look(images, responseSchema, '這是同一支手機「設定」畫面的截圖，或是用另一支手機拍的照片（可能歪、有反光）。可能有好幾張：關於本機、電池健康度、零件與維修記錄。把看得到的填進對應的欄位，看不到、看不清楚的填 null，不要猜。不要輸出手機的名稱（通常有主人的名字）、電話號碼、EID。', 14e3);
+      return look(images, responseSchema, '這是同一支手機「設定」畫面的截圖，或是用另一支手機拍的照片（可能歪、有反光）。可能有好幾張：關於本機、電池健康度、零件與維修記錄。把看得到的填進對應的欄位，看不到、看不清楚的填 null，不要猜。不要輸出手機的名稱（通常有主人的名字）、電話號碼、EID。', 9e3);
     },
 
     newId: () => fb.doc(listOf('tickets')).id,

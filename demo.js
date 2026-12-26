@@ -1,8 +1,8 @@
 // demo.js：示範模式（admin.html?demo）。全部是假資料，只存在這個瀏覽器，不會連到真的資料庫。
-import { TENANT, keyOf, shopKey } from './config.js?v=22';
-import { DEMO_NAME, DEMO_STORES } from './shop.js?v=22';
-import { HIDDEN, cut, hideCosts } from './costs.js?v=22';
-import { PERMS, accountOf, sees } from './pass.js?v=22';
+import { TENANT, keyOf, shopKey } from './config.js?v=24';
+import { DEMO_NAME, DEMO_STORES } from './shop.js?v=24';
+import { HIDDEN, cut, hideCosts } from './costs.js?v=24';
+import { PERMS, accountOf, sees } from './pass.js?v=24';
 
 const TWO = /[?&]stores/.test(location.search); // ?demo&stores：兩家店的樣子
 const KEY = shopKey(TWO ? 'shiji-demo-7-two' : 'shiji-demo-7'), INTAKE_KEY = shopKey(TWO ? 'shiji-demo-intakes-two' : 'shiji-demo-intakes'), WHO = shopKey('shiji-demo-who');

@@ -1,6 +1,6 @@
 // readphone.js：拍手機的「設定」畫面，自動填「新增手機」。IMEI 的條碼在這台裝置上讀；其他的字傳給 Google 的 AI 讀，照片讀完不留
-import { BRANDS, STORAGE, S, go, html, imeiLooksWrong, nowT, replace, useState } from './core.js?v=22';
-import { Lens, codesIn, imeisIn, shrink } from './camera.js?v=22';
+import { BRANDS, STORAGE, S, go, html, imeiLooksWrong, nowT, replace, useState } from './core.js?v=24';
+import { Lens, codesIn, imeisIn, shrink } from './camera.js?v=24';
 
 // Apple 的料號，例 MG8G4ZP/A。斜線前面是在哪裡賣的，開頭是不是整新機、換過的機子。
 // iPhone 14 以前 TA 是台版、ZP 是港版。15 開始台灣也用 ZP，跟港版、新加坡版可能是同一組，先當台版，請人對一下（shared）
@@ -55,6 +55,6 @@ export const takeKept = () => { const x = kept; kept = null; return x; };
 export function PhoneSnap({ label = '拍照新增', small, onFiles }) {
   const [on, setOn] = useState(false), [roll, setRoll] = useState([]);
   const close = () => { roll.forEach((x) => URL.revokeObjectURL(x.src)); setRoll([]); setOn(false); };
-  const done = () => { const files = roll.map((x) => x.file); close(); if (onFiles) return onFiles(files); kept = files; const to = 'h/new?s=' + nowT(); if (S.route.tab === 'h' && S.route.id === 'new') replace(to); else go(to); };
+  const done = () => { const files = roll.map((x) => x.file); close(); if (onFiles) return onFiles(files); kept = files; const to = 'h/new?p=' + nowT(); if (S.route.tab === 'h' && S.route.id === 'new') replace(to); else go(to); };
   return html`<button type="button" class=${small ? 'btn small line' : 'btn snapbtn'} onClick=${() => setOn(true)}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5h4l1.5-2.5h7L17 7.5h4V19H3z"/><circle cx="12" cy="13" r="3.5"/></svg>${label}</button>${on && html`<${Lens} title="拍手機的設定畫面" hint="關於本機、電池健康度、零件與維修記錄、撥 *#06#，有幾張拍幾張" roll=${roll.map((x) => x.src)} ok=${(n) => `讀這 ${n} 張`} onFile=${(file) => setRoll((r) => (r.length >= 6 ? r : [...r, { file, src: URL.createObjectURL(file) }]))} onDrop=${(i) => setRoll((r) => r.filter((x, n) => { if (n === i) URL.revokeObjectURL(x.src); return n !== i; }))} onDone=${done} onClose=${close} />`}`;
 }

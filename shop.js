@@ -1,6 +1,6 @@
 // shop.js：店家資訊（電話、LINE、IG、地址、營業時間、分店），老闆在後台「設定」填了才會出現。首頁、填單頁、我的紀錄共用
 // 租用的店：頁面上的店名和 LOGO 也在這裡換成他們的
-import { BASE, FIREBASE, TENANT, keyOf } from './config.js?v=22';
+import { BASE, FIREBASE, TENANT, keyOf } from './config.js?v=24';
 
 const kept = keyOf('shiji-shop-ui'), BRAND = keyOf('shiji-brand');
 function look(ui) {
