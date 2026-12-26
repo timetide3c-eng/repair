@@ -1,8 +1,8 @@
 // stock.js：料件庫存
-import { Auto, BackBar, Chips, Head, Missing, Modal, NumberDialog, PART_CATS, Pane, Row, S, Slip, ask, backend, can, canStock, copy, cx, digits, elsewhere, finder, go, gone, guessCat, html, inc, money, norm, now, partMove, put, replace, save, showTime, storeName, tagOf, toNum, toast, up, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=17';
-import { PayChips, SnapButton, purchaseOps } from './purchases.js?v=17';
-import { MoveText, NgDialog } from './ng.js?v=17';
-import { SendPart, mayMove } from './stores.js?v=17';
+import { Auto, BackBar, Chips, Head, Missing, Modal, NumberDialog, PART_CATS, Pane, Row, S, Slip, ask, backend, can, canStock, copy, cx, digits, elsewhere, finder, go, gone, guessCat, html, inc, money, norm, now, partMove, put, replace, save, showTime, storeName, tagOf, toNum, toast, up, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=18';
+import { PayChips, SnapButton, purchaseOps } from './purchases.js?v=18';
+import { MoveText, NgDialog } from './ng.js?v=18';
+import { SendPart, mayMove } from './stores.js?v=18';
 
 // ═════════ 料件庫存 ═════════
 

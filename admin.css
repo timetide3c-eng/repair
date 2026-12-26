@@ -339,6 +339,7 @@ td.r, th.r { text-align: right; font-family: var(--num); }
 .slipout[data-size="80"] { width: 80mm; padding: 3mm 4mm 2mm; }
 .slipout[data-size="58"] { --f: 8.5pt; width: 58mm; padding: 2mm 4mm; }
 .slipout[data-size="a4"] { --f: 11.5pt; max-width: 150mm; margin: 0 auto; }
+.slipout[data-size="big"] { --f: 11pt; position: relative; padding: 4mm 5mm 2mm; }
 .slipout header { display: flex; align-items: center; gap: 2.5mm; }
 .slipout header img { width: 13mm; height: 13mm; }
 .print .plate { flex: none; padding: 0; border-radius: 0; } .slipout header img.plate { width: auto; max-width: 26mm; } .slipout .plate.one { width: 12mm; height: 12mm; border: .5mm solid #000; border-radius: 1.5mm; background: none; color: #000; font-size: 8mm; }
@@ -366,6 +367,12 @@ td.r, th.r { text-align: right; font-family: var(--num); }
 .slipout .look b { font: 700 1.25em/1 var(--num); letter-spacing: .06em; white-space: nowrap; }
 .slipout .qrcode { flex: none; width: 21mm; height: 21mm; }
 .slipout footer { margin-top: 2mm; font-size: .84em; text-align: center; }
+/* 出貨單標籤：方塊碼放右上角，下面整張都留給內容 */
+.slipout[data-size="big"] header { align-items: flex-start; } .slipout[data-size="big"] header img { width: 19mm; height: auto; } .slipout[data-size="big"] header img.plate { width: auto; height: 12mm; max-width: 24mm; }
+.slipout[data-size="big"][data-code] header { box-sizing: border-box; min-height: 20mm; padding-right: 28mm; } .slipout[data-size="big"][data-code] h2 { margin-right: 28mm; }
+.slipout[data-size="big"] .look { position: absolute; right: 5mm; top: 3mm; display: block; width: 25mm; margin: 0; padding: 0; border: 0; font-size: 2.6mm; line-height: 1.3; text-align: center; }
+.slipout[data-size="big"] .look .qrcode { display: block; width: 23mm; height: 23mm; margin: 0 auto .8mm; } .slipout[data-size="big"] .look b { font-size: 3.6mm; }
+.slipout[data-size="big"] .ink { max-width: 50mm; height: 12mm; }
 
 .deedout { font-size: 12pt; line-height: 1.7; }
 .deedout h1 { margin-bottom: 6mm; font-size: 21pt; text-align: center; }
