@@ -1,8 +1,8 @@
 // sales.js：賣配件
-import { BackBar, Head, Loading, Missing, Pane, PayBy, Row, S, Slip, Who, amt, ask, backend, can, customerOf, customerOps, daysAgo, findByPhone, finder, gone, html, inc, isCash, anyPart, logged, money, myName, now, nowT, okPhone, orderDone, partMove, payName, put, replace, save, showDate, showPhone, showTime, tagOf, toNum, up, useRef, useState, norm, toast } from './core.js?v=26';
-import { cashOp, counted } from './money.js?v=26';
-import { PrintButton, saleSlip } from './paper.js?v=26';
-import { ScanButton, tagsIn } from './camera.js?v=26';
+import { BackBar, Head, Loading, Missing, Pane, PayBy, Row, S, Slip, Who, amt, ask, backend, can, customerOf, customerOps, daysAgo, findByPhone, finder, gone, html, inc, isCash, anyPart, logged, money, myName, now, nowT, okPhone, orderDone, partMove, payName, put, replace, save, showDate, showPhone, showTime, tagOf, toNum, up, useRef, useState, norm, toast } from './core.js?v=27';
+import { cashOp, counted } from './money.js?v=27';
+import { PrintButton, saleSlip } from './paper.js?v=27';
+import { ScanButton, tagsIn } from './camera.js?v=27';
 
 export function saleOps(f) {
   const id = backend.newId();

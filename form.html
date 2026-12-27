@@ -94,8 +94,8 @@ footer a { color: #fff; } .own { font-size: 13px; line-height: 1.7; }
 fieldset > small { clear: both; display: block; padding-top: 8px; font-size: 15px; color: var(--red); font-weight: 600; }
 .strip { margin: 0 -12px; padding: 8px 14px; background: var(--amber); font-size: 14px; font-weight: 600; text-align: center; }
 </style>
-<link rel="stylesheet" href="look-board.css?v=26">
-<link rel="stylesheet" href="look-meter.css?v=26">
+<link rel="stylesheet" href="look-board.css?v=27">
+<link rel="stylesheet" href="look-meter.css?v=27">
 </head>
 <body>
 <p class="strip idle" id="idle" role="alert" hidden>還在填嗎？點一下畫面，不然 15 秒後會清空</p>
@@ -147,9 +147,9 @@ fieldset > small { clear: both; display: block; padding-top: 8px; font-size: 15p
   setTimeout(function () { if (!window.appReady) tell('這一頁還沒開完整，可能是網路太慢。等一下還是這樣的話，重新整理一次，或直接跟店員說。'); }, 12000);
 })();</script>
 <script type="module">
-import { BRANDS, FIREBASE, GUESS, ISSUES, MODELS, keyOf, pageUrl } from './config.js?v=26';
-import { dressed } from './shop.js?v=26';
-import { randomId, sendIn } from './inbox.js?v=26';
+import { BRANDS, FIREBASE, GUESS, ISSUES, MODELS, keyOf, pageUrl } from './config.js?v=27';
+import { dressed } from './shop.js?v=27';
+import { randomId, sendIn } from './inbox.js?v=27';
 
 const ask = new URLSearchParams(location.search), DEMO = ask.has('demo') || !!window.SHIJI_DEMO;
 const COUNTER = ask.has('counter'); // 店裡的平板給客人填：不連到別頁、不記住上一位打過的字，填完自動清空
@@ -197,7 +197,7 @@ function closed() { $('fail').textContent = '這家店暫時不能在線上填�
 const say = (name, text) => { const el = form.querySelector(`[data-err="${name}"]`); el.textContent = text; el.hidden = false; };
 
 async function send(data) {
-  if (DEMO) { (await import('./demo.js?v=26')).demoIntake({ id, ...data }); return; }
+  if (DEMO) { (await import('./demo.js?v=27')).demoIntake({ id, ...data }); return; }
   const again = used;
   used = true; hold();
   try { return await sendIn('intakes', id, data); } catch (x) {

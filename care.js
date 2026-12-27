@@ -1,8 +1,8 @@
 // care.js：出保固。保固期內、不是人為弄壞的，免費再修好：開一張連著原單的單子、換新的料、壞的退廠商。查出來是人為的就改成收費
-import { ALL, Chips, Modal, OPEN, Row, S, amt, backend, canStock, customerOf, customerOps, daysAgo, daysLeft, device, go, gone, html, inc, isCare, lessPart, logged, money, multi, myName, nextNo, norm, now, nowT, partMove, partsOf, put, sameStore, save, showDate, splitContact, takePartOps, toNum, toast, up, useState, vendorName, warrantyEnd, warrantyText } from './core.js?v=26';
-import { BAD, ngOps } from './ng.js?v=26';
-import { idFor } from './tickets.js?v=26';
-import { GONE } from './customers.js?v=26';
+import { ALL, Chips, Modal, OPEN, Row, S, amt, backend, canStock, customerOf, customerOps, daysAgo, daysLeft, device, go, gone, html, inc, isCare, lessPart, logged, money, multi, myName, nextNo, norm, now, nowT, partMove, partsOf, put, sameStore, save, showDate, splitContact, takePartOps, toNum, toast, up, useState, vendorName, warrantyEnd, warrantyText } from './core.js?v=27';
+import { BAD, ngOps } from './ng.js?v=27';
+import { idFor } from './tickets.js?v=27';
+import { GONE } from './customers.js?v=27';
 
 const NOT = ['摔到', '泡水', '別家拆過', '別的地方壞了'];
 const find = (id) => (S.all.tickets || S.tickets).find((t) => t.id === id);
@@ -19,8 +19,8 @@ export const rootOf = (t) => { for (let n = 0, o; isCare(t) && n < 9 && (o = fin
 // 保固改到哪一天：照這張算的保固單跟著改。自己「重新算」的那張不動，它後面的照它
 export const untilOps = (t, end) => (S.all.tickets || S.tickets).filter((x) => isCare(x) && x.redo.id === t.id && !x.warrantyDays).flatMap((x) => [up('tickets', x.id, { until: end || null }), ...untilOps(x, end)]);
 // 客人寫的型號常常省略（13 Pro、i13 pro 128G），只要一邊是另一邊的開頭就算
-const short = (m) => norm(m).replace(/^(apple|蘋果|samsung|三星)+/, '').replace(/^(iphone|galaxy|i(?=\d))/, '').replace(/(.)(?:(?:16|32|64|128|256|512)gb?|[12]tb?)$/, '$1');
-const alike = (a, b) => { const x = short(a), y = short(b); return !x || !y || x.startsWith(y) || y.startsWith(x); };
+const short = (m) => norm(m).replace(/^(apple|蘋果|samsung|三星)+/, '').replace(/^(iphone|galaxy|i(?=\d))/, '').replace(/(.)(?:(?:16|32|64|128|256|512)gb?|[12]tb)$/, '$1');
+export const alike = (a, b) => { const x = short(a), y = short(b); return !x || !y || x.startsWith(y) || y.startsWith(x); };
 // 這張還在保固內嗎
 export const inCare = (t) => t.status === 'closed' && !!warrantyEnd(t) && daysLeft(warrantyEnd(t)) >= 0;
 const past = (end) => `保固 ${showDate(end)} 已經到期，過了 ${-daysLeft(end)} 天`;

@@ -1,7 +1,7 @@
 // money.js：錢的進出。報表和交班都從這裡算，兩邊的數字才會一樣。
-import { ALL, OPEN, PAY_NAMES, S, backend, can, customerOf, dayAt, device, dueOf, gotOf, hereStore, inStore, isCash, midnight, money, multi, myName, myStores, now, nowT, payName, paysOf, put, showDate, storeAt, up, vendorName, ymd } from './core.js?v=26';
-import { saleName } from './sales.js?v=26';
-import { phoneName } from './phones.js?v=26';
+import { ALL, OPEN, PAY_NAMES, S, backend, can, customerOf, dayAt, device, dueOf, gotOf, hereStore, inStore, isCash, midnight, money, multi, myName, myStores, now, nowT, payName, paysOf, put, showDate, storeAt, up, vendorName, ymd } from './core.js?v=27';
+import { saleName } from './sales.js?v=27';
+import { phoneName } from './phones.js?v=27';
 
 // 只知道日期的：當天記的用記的時間，事後補記的算那天中午。日期打到未來的，當作記的那天
 // 之後把日期改晚，記的時間也要跟著改成現在，不然會當成打到未來
@@ -47,7 +47,7 @@ export function everyMoney() {
   for (const e of drawer) {
     const made = e.madeAt || e.createdAt, at = when(e.date, made);
     if (e.kind === 'out') add(e, { g: 'misc', kind: e.cat, t: midnight(dayOf(e.date, made)), day: true, at, what: e.note, out: e.amount, edit: { ...e, pay: 'cash' } });
-    else add(e, { only: true, kind: e.kind === 'add' ? '放進錢櫃' : '從錢櫃收走', t: at, at, what: e.note, who: e.by, [e.kind === 'add' ? 'in' : 'out']: e.amount, edit: e });
+    else if (e.amount) add(e, { only: true, kind: e.kind === 'add' ? '放進錢櫃' : '從錢櫃收走', t: at, at, what: e.note, who: e.by, [e.kind === 'add' ? 'in' : 'out']: e.amount, edit: e });
     for (const u of e.undo || []) add(e, { only: true, kind: `收過，${showDate(at)} 退掉了`, t: u.t, what: e.note, in: u.v, store: u.s ?? (e.store || '') });
   }
   seen = keys;

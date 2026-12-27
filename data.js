@@ -6,10 +6,10 @@
 //
 // 省流量的做法：每台裝置會把看過的資料存一份在自己身上，下次打開只跟資料庫要
 // 「上次之後有變動的」。這樣資料累積到幾千筆，還是在免費額度內，搜尋也不用等網路。
-import { AI_MODELS, BASE, FIREBASE, RECAPTCHA_KEY, TENANT, keyOf } from './config.js?v=26';
-import * as fb from './lib-firebase.js?v=26';
-import { cut, hideCosts } from './costs.js?v=26';
-import { accountOf, deviceName, hashOf, sees } from './pass.js?v=26';
+import { AI_MODELS, BASE, FIREBASE, RECAPTCHA_KEY, TENANT, keyOf } from './config.js?v=27';
+import * as fb from './lib-firebase.js?v=27';
+import { cut, hideCosts } from './costs.js?v=27';
+import { accountOf, deviceName, hashOf, sees } from './pass.js?v=27';
 
 // ── 存在這台裝置上的快取（IndexedDB） ─────────────────────────────
 const local = (() => {
@@ -53,7 +53,7 @@ const mark = {
   drop: (...ks) => { try { ks.forEach((k) => localStorage.removeItem(keyOf(k))); } catch {} },
 };
 const ME = 'shiji-me';         // 這台現在是誰在用，先讓畫面出來，背景再跟資料庫確認
-const WIPE = 'shiji-wipe';     // 看過成本的人離開了，資料庫套件自己的快取還沒清乾淨
+const WIPE = 'shiji-wipe';     // 看過成本的人離開了，這台裝置還沒清乾淨。all：客戶資料也要清
 const readMe = () => { try { return JSON.parse(mark.get(ME)); } catch { return null; } };
 
 const fault = (code, more = {}) => Object.assign(new Error(code), { code: 'shiji/' + code, ...more });
@@ -116,7 +116,7 @@ async function call(user, path, body) {
   let r;
   try {
     const token = await user.getIdToken();
-    r = await fetch(`https://firestore.googleapis.com/v1/${body ? TOP : DOCS}${path}`, { method: body ? 'POST' : 'GET', headers: { Authorization: `Bearer ${token}`, ...(body && { 'Content-Type': 'application/json' }) }, body: body && JSON.stringify(body) });
+    r = await fetch(`https://firestore.googleapis.com/v1/${body ? TOP : DOCS}${path}`, { method: body ? 'POST' : 'GET', cache: 'no-store', headers: { Authorization: `Bearer ${token}`, ...(body && { 'Content-Type': 'application/json' }) }, body: body && JSON.stringify(body) });
   } catch (e) { throw Object.assign(new Error('offline'), { code: /^auth\/(user|invalid)/.test(e.code || '') ? 'shiji/device' : 'unavailable' }); }
   const j = await r.json().catch(() => ({}));
   if (r.ok) return j;
@@ -144,7 +144,7 @@ export function createBackend() {
   const keep = (stop) => { stops.add(stop); return () => { stops.delete(stop); stop(); }; };
   const at = (...path) => fb.doc(db, ...BASE, ...path), listOf = (name, d = db) => fb.collection(d, ...BASE, name);
   const views = new Map(); // 正在盯著的資料表，送出修改時先把畫面改好
-  let appCheck, tell = () => {}, mine = null, guest = null, leaving = false;
+  let appCheck, tell = () => {}, mine = null, guest = null, leaving = false, parting = false; // parting：自己在登出，還在等資料庫回覆
   // 還沒上傳的修改。資料庫套件自己會留著、連上網路就補送，但重新整理後畫面看不到、換人時也不會提醒，
   // 所以這裡另外記一份：重開時先畫上去，也才知道還有幾筆沒送完
   let left = [], seq = 0;
@@ -289,7 +289,7 @@ export function createBackend() {
     const count = () => [...views.values()].reduce((n, v) => n + v.forget(old), 0);
     const lost = flushed?.then(resend(old)).then(() => wait(3000)).then(() => count() && wait(8000).then(count));
     tell({ step: 'in', me, left: old.length, flushed, lost });
-    if (!ROOT) guard(me);
+    if (!ROOT && !parting) guard(me); // 太久沒人用的，一進來（tell 裡面）就已經在登出了
   };
   // 資料庫套件那邊的排隊有可能不見（清快取、瀏覽器不給存），這裡留的那份還在。新建的那筆資料庫裡沒有，就照原樣再送一次；
   // 其實有送到的話，再送會被規則擋下來，不會記兩遍
@@ -319,7 +319,7 @@ export function createBackend() {
   };
   // 離開這個畫面：該清的清掉再重新整理。same：還是同一個人，只是權限變成這樣
   const out = async (why, same, all, told = true) => {
-    if (leaving) return;
+    if (leaving || (parting && why === 'kick')) return; // 自己登出的，資料庫說「你已經登出」不用理
     leaving = true;
     stops.forEach((s) => s());
     const saw = (sees(mine, 'cost') && !(same && sees(same, 'cost'))) || all;
@@ -361,10 +361,13 @@ export function createBackend() {
     // cb 會收到現在該顯示哪一步：google、first、login、in、offline
     async start(cb) {
       tell = cb;
-      if (mark.get(WIPE)) await fb.clearIndexedDbPersistence(db).then(() => mark.drop(WIPE), () => {});
+      const wipe = mark.get(WIPE);
+      if (wipe) await fb.clearIndexedDbPersistence(db).then(() => mark.drop(WIPE), () => {});
       if (ROOT) return tell({ step: 'root' });
       await Promise.all([auth.authStateReady(), box.authStateReady()]);
-      const me = readMe();
+      const me = readMe(), dev = box.currentUser?.uid;
+      // 上次登出到一半，分頁就被關掉了：現在才鎖、才清
+      if (wipe === 'all') await store.clear(); else if (wipe && !me && dev) { await lockUp(dev).catch((e) => console.warn('成本', e)); await store.drop(['costs', 'purchases', 'expenses'].map((t) => `${dev}:${t}`)); }
       if (auth.currentUser && box.currentUser && me?.uid === auth.currentUser.uid) return come(me);
       return next();
     },
@@ -427,8 +430,11 @@ export function createBackend() {
     // 換人或登出。all：連這台裝置的登記和客戶資料一起清掉，下次要重新用 Google 驗證
     async leave(all, why = '') {
       if (ROOT) return location.reload();
+      parting = true;
       stops.forEach((s) => s()); stops.clear();
       mark.drop(ME);
+      if (all || sees(mine, 'cost')) mark.set(WIPE, all ? 'all' : '1'); // 先記著。等一下還沒清完就被關掉的話，下次打開會接著清
+      if (!all && sees(mine, 'cost')) { await lockUp(mine.dev).catch((e) => console.warn('成本', e)); await store.drop(['costs', 'purchases', 'expenses'].map((t) => `${mine.dev}:${t}`)); } // 先鎖好。下面要等資料庫回覆，最多 4 秒
       const told = await Promise.race([bye().then(() => true, () => false), new Promise((ok) => setTimeout(ok, 4000, false))]);
       if (all) { mark.drop('shiji-role'); await fb.signOut(box).catch(() => {}); }
       return out(why, false, all, told);

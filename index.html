@@ -57,12 +57,13 @@ nav { display: flex; flex-direction: column; }
 .guest { --plate: 48px; } .guest header { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: center; padding: 16px 6px 12px; } .guest header img:not(.plate) { width: 84px; } .guest h1 { margin: 0; font-size: 18px; }
 #guest .slip { min-height: 88px; margin-bottom: 10px; } #guest .form { min-height: 100px; } #guest .in { padding-top: 10px; padding-bottom: 10px; }
 .sell .stub { background: #CBEACD; }
+@media (max-width: 340px) { #guest .slip { min-height: 74px; margin-bottom: 8px; } #guest .form { min-height: 80px; } #guest .in { padding: 6px 10px; } #guest .in strong { font-size: 21px; } #guest .in span { font-size: 15px; } }
 footer { padding: 20px 6px 0; color: #D5E5EB; font-size: 15px; line-height: 1.8; }
 footer p { margin: 0; } footer a { color: #fff; } .own { font-size: 13px; line-height: 1.7; }
 .strip { margin: 0 -12px; padding: 8px 14px; background: var(--amber); font-size: 14px; font-weight: 600; text-align: center; }
 </style>
-<link rel="stylesheet" href="look-board.css?v=26">
-<link rel="stylesheet" href="look-meter.css?v=26">
+<link rel="stylesheet" href="look-board.css?v=27">
+<link rel="stylesheet" href="look-meter.css?v=27">
 </head>
 <body>
 <p class="strip" id="strip" hidden>示範版，都是假資料</p>
@@ -88,8 +89,8 @@ footer p { margin: 0; } footer a { color: #fff; } .own { font-size: 13px; line-h
   setTimeout(function () { if (!window.appReady) tell('這一頁還沒開完整，可能是網路太慢。等一下還是這樣的話，重新整理一次，或直接跟店員說。'); }, 12000);
 })();</script>
 <script type="module">
-import { pageUrl } from './config.js?v=26';
-import { dressed } from './shop.js?v=26';
+import { pageUrl } from './config.js?v=27';
+import { dressed } from './shop.js?v=27';
 const demo = new URLSearchParams(location.search).has('demo');
 if (demo) document.getElementById('strip').hidden = false;
 const tag = /^#\/[thp]\/[\w-]+$/.test(location.hash) ? location.hash : ''; // 還沒登入過的裝置掃到標籤：按「店家後台」，登入後一樣打開那一筆
@@ -100,8 +101,10 @@ addEventListener('hashchange', () => { turn(); document.getElementById('here').f
 document.getElementById('up').onclick = (e) => { e.preventDefault(); history.replaceState(null, '', location.pathname + location.search); turn(); };
 turn();
 // 店家資訊、商城開了沒。這一頁常常開著沒關，所以切回來、按上一頁回來、點進客人專區的時候都再看一次，老闆剛打開商城才不用自己重新整理
-let at = 0, page = Date.now();
+let at = 0, page = Date.now(), leaving = false;
+document.addEventListener('click', (e) => { const a = e.target.closest('a'); if (a && a.getAttribute('href')[0] !== '#') leaving = true; }, true);
 function look() {
+  leaving = false;
   if (document.hidden || Date.now() - at < 3e3) return;
   at = Date.now();
   dressed(document.getElementById('shop'), demo).then((s) => { // 沒有這家店的話，整頁會換成說明
@@ -115,7 +118,7 @@ function look() {
   page = at;
   fetch(location.pathname, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).then((t) => {
     const mine = /shop\.js\?v=(\d+)/, now = +(t.match(mine) || [])[1], KEY = 'shiji-home';
-    if (!(now > +(document.documentElement.innerHTML.match(mine) || [])[1]) || sessionStorage.getItem(KEY) === String(now)) return;
+    if (leaving || !(now > +(document.documentElement.innerHTML.match(mine) || [])[1]) || sessionStorage.getItem(KEY) === String(now)) return; // leaving：客人剛點了要去別頁，重來會把他點的吃掉
     sessionStorage.setItem(KEY, now);
     location.reload();
   }).catch(() => {});

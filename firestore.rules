@@ -150,8 +150,8 @@ service cloud.firestore {
       }
       allow get, delete: if boss() || (can('cost') && waiting());
       allow create: if validPic(request.resource.data)
-        && (getAfter(/databases/$(database)/documents/sells/$(request.resource.data.of)).data.createdAt == request.time
-          || (can('cost') && !exists(/databases/$(database)/documents/sells/$(request.resource.data.of)))); // 客人送的那兩張，店員不能換成別的
+        && !exists(/databases/$(database)/documents/sells/$(request.resource.data.of)) // 客人送的那兩張，店員不能換成別的
+        && (getAfter(/databases/$(database)/documents/sells/$(request.resource.data.of)).data.createdAt == request.time || can('cost'));
       // 網路不好，同一張又送一次：內容要一模一樣
       allow update: if can('cost') && changed().hasOnly(['at']) && request.resource.data.at == request.time;
       function validPic(d) {
@@ -515,7 +515,7 @@ service cloud.firestore {
         && (can('stock') || can('cost') || changed().hasOnly(['status', 'soldAt', 'soldPrice', 'payBy', 'customerId', 'warrantyDays', 'hold', 'back', 'log', 'updatedAt']) || dropped())
         && (resource.data.get('status', '') != 'sold' || can('void') || !changed().hasAny(['status', 'soldAt', 'soldPrice']))
         // 賣掉的，別台晚一步按的「賣出」「保留」不能蓋上去，不然那筆錢會變、會不見。要改就先取消售出（back）
-        && (resource.data.get('status', '') != 'sold' || !changed().hasAny(['status', 'soldAt']) || changed().hasAny(['back']))
+        && (resource.data.get('status', '') != 'sold' || !changed().hasAny(['status', 'soldAt', 'soldPrice']) || changed().hasAny(['back']))
         // 幫一個人留著了，不能又改成留給另一個
         && (resource.data.get('status', '') != 'hold' || request.resource.data.get('status', '') != 'hold' || !changed().hasAny(['hold']))
         && (resource.data.get('status', '') == 'sold' ? noted() : !changed().hasAny(['back']))
@@ -535,7 +535,10 @@ service cloud.firestore {
       // 處理過的（換新、退錢、報廢）要先改回待退，才能再處理一次
       allow update: if (can('stock') || can('cost')) && noCost(changed()) && once()
         && (!changed().hasAny(['status', 'doneAt']) || resource.data.status == 'wait' || request.resource.data.status == 'wait')
-        && (resource.data.status != 'wait' || !changed().hasAny(['back']));
+        && (resource.data.status != 'wait' || !changed().hasAny(['back']))
+        // 標錯了（刪掉）會把東西放回庫存，所以只有待退的能刪，刪掉的不能再處理，不然會加回兩次
+        && (resource.data.get('deleted', false) == true ? !changed().hasAny(['status', 'doneAt'])
+          : (resource.data.status == 'wait' || request.resource.data.get('deleted', false) != true));
       allow delete: if boss();
     }
     // 進銷存紀錄只能新增，不能改、不能刪（老闆只能把舊紀錄裡的成本拿掉）

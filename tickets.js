@@ -1,13 +1,13 @@
 // tickets.js：維修單清單、開單、內頁
-import { ALL, Auto, BRANDS, BackBar, Chips, FLOW, GUESS, Head, ISSUES, Loading, MODELS, Missing, Modal, ModelInput, NumberDialog, OPEN, PAY_NAMES, Pane, PayBy, Row, S, STATUS, Slip, WARRANTY, Who, amt, ask, backend, can, canStock, cleanPhone, copy, customerOf, customerOps, cx, daysAgo, daysLeft, device, digits, dueOf, elsewhere, extraOf, findByPhone, finder, go, gone, gotOf, html, imeiLooksWrong, inStore, inc, isCash, keyOf, lessPart, logged, money, moveOp, multi, myName, nextNo, norm, now, nowT, okPhone, partMove, partsCost, partsOf, payName, paysOf, push, put, replace, returnPartOps, sameStore, save, single, searchTickets, shopAt, showDate, showPhone, showTime, storeAt, storeName, tagOf, tail, takePartOps, toNum, toast, up, useEffect, useMemo, useRef, useState, waited, warrantyEnd, warrantyText, ymd, isCare, isFree, reach, splitContact } from './core.js?v=26';
-import { cashOp, counted, everyMoney } from './money.js?v=26';
-import { ScanButton, tagsIn } from './camera.js?v=26';
-import { TicketPrints } from './paper.js?v=26';
-import { CheckFirst, CheckSec, checkFirst } from './check.js?v=26';
-import { NgDialog } from './ng.js?v=26';
-import { checkSet, codeOf, isSet, linkOf } from './cards.js?v=26';
-import { CareHint, ClaimDialog, OldParts, PaidDialog, backToCare, careEnd, claimsOf, rootOf, untilOps } from './care.js?v=26';
-import { SendTicket, mayMove } from './stores.js?v=26';
+import { ALL, Auto, BRANDS, BackBar, Chips, FLOW, GUESS, Head, ISSUES, Loading, MODELS, Missing, Modal, ModelInput, NumberDialog, OPEN, PAY_NAMES, Pane, PayBy, Row, S, STATUS, Slip, WARRANTY, Who, amt, ask, backend, can, canStock, cleanPhone, copy, customerOf, customerOps, cx, daysAgo, daysLeft, device, digits, dueOf, elsewhere, extraOf, findByPhone, finder, go, gone, gotOf, html, imeiLooksWrong, inStore, inc, isCash, keyOf, lessPart, logged, money, moveOp, multi, myName, nextNo, norm, now, nowT, okPhone, partMove, partsCost, partsOf, payName, paysOf, push, put, replace, returnPartOps, sameStore, save, single, searchTickets, shopAt, showDate, showPhone, showTime, storeAt, storeName, tagOf, tail, takePartOps, toNum, toast, up, useEffect, useMemo, useRef, useState, waited, warrantyEnd, warrantyText, ymd, isCare, isFree, reach, splitContact } from './core.js?v=27';
+import { cashOp, counted, everyMoney } from './money.js?v=27';
+import { ScanButton, tagsIn } from './camera.js?v=27';
+import { TicketPrints } from './paper.js?v=27';
+import { CheckFirst, CheckSec, checkFirst } from './check.js?v=27';
+import { NgDialog } from './ng.js?v=27';
+import { checkSet, codeOf, isSet, linkOf } from './cards.js?v=27';
+import { CareHint, ClaimDialog, OldParts, PaidDialog, backToCare, careEnd, claimsOf, rootOf, untilOps } from './care.js?v=27';
+import { SendTicket, mayMove } from './stores.js?v=27';
 
 // ═════════ 維修單 ═════════
 
@@ -209,10 +209,11 @@ export function Ticket({ t }) {
   };
   const remove = async () => {
     // 已經交班數過的現金、在別家店收的，退給客人的話是從現在的錢櫃拿
-    const had = everyMoney().filter((e) => e.href === '#/t/' + t.id && e.in && !e.bank && (e.store !== (t.store || '') || counted(e.at))), cash = had.reduce((a, e) => a + e.in, 0);
-    const r = await ask({ still, title: `刪除 ${device(t)} 這張維修單？`, body: `客戶紀錄和報表裡也會一起消失${got || gotOf(t) ? `，收過的 ${money(got || gotOf(t))} 會從帳上拿掉` : ''}。${mayCost && extraOf(t) ? `外購料和其他付的 ${money(extraOf(t))} 也會拿掉，真的有付的話，到報表記一筆雜支。` : !mayCost && S.all.cash.some((x) => x.id === `tickets_${t.id}` || x.id.startsWith(`tickets_${t.id}_`)) ? '這張付過外購料或其他的錢，也會從帳上拿掉，先問過老闆再刪。' : ''}`, ok: '刪除', red: true, check: used.length ? '用掉的料件加回庫存' : '', also: cash > 0 ? `現金有退給客人，從現在的錢櫃扣 ${money(cash)}` : '' });
+    // had：那幾班交過了，當時真的有收到，刪了也要留一行。net：現在手上還有客人多少現金，都退過了就不用問
+    const lines = everyMoney().filter((e) => e.href === '#/t/' + t.id && e.in && !e.bank), had = lines.filter((e) => e.store !== (t.store || '') || counted(e.at)), sum = (list) => list.reduce((a, e) => a + e.in, 0), cash = sum(had), net = sum(lines);
+    const r = await ask({ still, title: `刪除 ${device(t)} 這張維修單？`, body: `客戶紀錄和報表裡也會一起消失${got || gotOf(t) ? `，收過的 ${money(got || gotOf(t))} 會從帳上拿掉` : ''}。${mayCost && extraOf(t) ? `外購料和其他付的 ${money(extraOf(t))} 也會拿掉，真的有付的話，到報表記一筆雜支，日期選付錢那天（${showDate(t.extraAt || t.closedAt || t.createdAt)}）。` : !mayCost && S.all.cash.some((x) => x.id === `tickets_${t.id}` || x.id.startsWith(`tickets_${t.id}_`)) ? '這張付過外購料或其他的錢，也會從帳上拿掉，先問過老闆再刪。' : ''}`, ok: '刪除', red: true, check: used.length ? '用掉的料件加回庫存' : '', also: had.length && net > 0 ? `現金有退給客人，從現在的錢櫃扣 ${money(net)}` : '' });
     if (!r) return;
-    const paid = cash > 0 && r.also ? [cashOp('take', cash, `退客人：${t.no} ${device(t)}`.slice(0, 60), had.map((e) => ({ t: e.at, v: e.in, s: e.store })))] : [], ops = [...(used.length && r.tick ? returnPartOps(t, used) : []), ...paid];
+    const back = Math.max(0, net > 0 ? cash : cash - net), paid = (net > 0 ? had.length && r.also : had.length || back) ? [cashOp('take', back, `退客人：${t.no} ${device(t)}`.slice(0, 60), had.map((e) => ({ t: e.at, v: e.in, s: e.store })))] : [], ops = [...(used.length && r.tick ? returnPartOps(t, used) : []), ...paid];
     save([...ops, up('tickets', t.id, { deleted: true, passcode: '', gone: { ...gone(), ...(paid.length && { cash: paid[0].path[1] }), ...(used.length && r.tick && { parts: used.map((p) => ({ id: p.id, name: p.name, qty: p.qty })) }) } })], '已刪除'); // cash、parts：救回來的時候一起還原
     go('t');
   };

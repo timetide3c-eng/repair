@@ -1,8 +1,8 @@
 // core.js：後台各頁共用的工具、資料狀態、動作和小元件。
-import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=26';
-import { SHOP_NAME, SHORT, BRANDS, GUESS, ISSUES, MODELS, FIREBASE, OWNED, RENT, SELL_WORDS, TENANT, keyOf, pageUrl, shopKey } from './config.js?v=26';
-import { sees } from './pass.js?v=26';
-import { firstOf, okLogo } from './shop.js?v=26';
+import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=27';
+import { SHOP_NAME, SHORT, BRANDS, GUESS, ISSUES, MODELS, FIREBASE, OWNED, RENT, SELL_WORDS, TENANT, keyOf, pageUrl, shopKey } from './config.js?v=27';
+import { sees } from './pass.js?v=27';
+import { firstOf, okLogo } from './shop.js?v=27';
 export { html, render, useState, useEffect, useMemo, useRef, SHOP_NAME, SHORT, BRANDS, GUESS, ISSUES, MODELS, FIREBASE, OWNED, RENT, SELL_WORDS, TENANT, keyOf, pageUrl, shopKey };
 
 export const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO;
@@ -35,7 +35,7 @@ export function finder(kw) {
 export const money = (n) => (n < 0 ? '-$' : '$') + Math.abs(Math.round(Number(n) || 0)).toLocaleString('en-US');
 export const toNum = (s) => { const d = amt(s, 9).split('.')[0]; return d === '' ? null : Number(d); };
 // 打金額用的：只留數字和小數點，貼上「$1,200.00」也對。小數算錢的時候不算（toNum）
-export const amt = (s, max = 8) => { const [a, ...b] = String(s ?? '').normalize('NFKC').replace(/。/g, '.').replace(/[^\d.]/g, '').split('.'); return a.slice(0, max) + (b.length ? '.' + b.join('').slice(0, 2) : ''); };
+export const amt = (s, max = 8) => { const [a, ...b] = String(s ?? '').normalize('NFKC').replace(/。/g, '.').replace(/[a-z]\./gi, '').replace(/[^\d.]/g, '').split('.'); return a.slice(0, max) + (b.length ? '.' + b.join('').slice(0, 2) : ''); };
 export const pad = (n) => String(n).padStart(2, '0');
 // 日期一律用台灣時間算。人在日本、手機時區不一樣，帳和報表也不會跑掉，兩台裝置算出來的才會一樣
 const TW = 8 * 36e5;
@@ -48,7 +48,7 @@ export const ymd = (t = nowT()) => { const d = wall(t); return isNaN(d) ? '' : d
 export const notLater = (date) => (!date || date > ymd() ? ymd() : date); // 日期欄位不收未來的，不然錢櫃會卡到那一天
 // 日期欄位。用鍵盤打年份，中間會先變成 0002、0020 年，那些先不理；沒打完就離開，變回原本的
 // save：一改就存的那種，清空當作沒改。沒有 save 的（還沒存的表單），清空就是今天
-export const DateIn = ({ value, onPick, save: now }) => { const take = (e) => { const v = e.target.value; if (v ? v >= '2000' : !now) onPick(notLater(v)); }; return html`<input type="date" max=${ymd()} value=${value} ...${now ? { onChange: take } : { onInput: take }} onBlur=${(e) => { if (e.target.value !== value) e.target.value = value; }} />`; };
+export const DateIn = ({ value, onPick, save: now }) => { const [text, setText] = useState(null), take = (e) => { const v = e.target.value; setText(v); if (v >= '2000') onPick(notLater(v)); }; return html`<input type="date" max=${ymd()} value=${text ?? value} ...${now ? { onChange: take } : { onInput: take }} onBlur=${(e) => { setText(null); if (!e.target.value && !now) onPick(ymd()); else if (e.target.value !== value) e.target.value = value; }} />`; };
 export const showDate = (t) => {
   if (!t) return '';
   const d = wall(t), y = d.getUTCFullYear();
@@ -468,7 +468,7 @@ export function StockTabs({ on }) {
 }
 
 // 現在看哪一家店。只能用一家的人就只寫店名
-const pickStore = async (id) => { const { tab, id: on, q } = S.route; if (on === 'new' && tab !== 't' && !(await ask({ title: '換到別家店？', body: '這一頁打到一半的不會留著。', ok: '換店' }))) return set({}); if (id !== ALL && on && !'cv'.includes(tab) && (on !== 'new' || q.toString())) replace(tab); setStore(id); };
+const pickStore = async (id) => { const { tab, id: on, q } = S.route; if (on === 'new' && (tab !== 't' || q.toString()) && !(await ask({ title: '換到別家店？', body: '這一頁打到一半的不會留著。', ok: '換店' }))) return set({}); if (on && !'cv'.includes(tab) && (on === 'new' ? q.toString() : id !== ALL)) replace(tab); setStore(id); };
 const StoreSwitch = () => { const mine = myStores(); return !multi() ? null : mine.length > 1 ? html`<select class="shopat" aria-label="看哪一家店" value=${S.store} onChange=${(e) => pickStore(e.target.value)}>${mine.map((x) => html`<option key=${x.id} value=${x.id}>${x.name}${x.off ? '（已關店）' : ''}</option>`)}<option value=${ALL}>全部一起看</option></select>` : html`<p class="shopat">${storeName(S.store)}</p>`; };
 // 全部一起看的時候，每一筆寫是哪一家店的
 export const tagOf = (x) => (S.store === ALL && multi() ? storeName(x.store) : '');

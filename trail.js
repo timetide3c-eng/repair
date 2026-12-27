@@ -1,7 +1,7 @@
 // trail.js：最近改過、刪掉的。每個人有自己的帳號，誰改了金額、重開、退款、刪除、作廢，老闆在這裡看得到，刪掉的也救得回來
-import { S, STATUS, anyPart, device, gone, html, inStore, money, nowT, save, single, showDate, showTime, tagOf, takePartOps, up, useState, vendorName } from './core.js?v=26';
-import { saleName } from './sales.js?v=26';
-import { phoneName } from './phones.js?v=26';
+import { S, STATUS, anyPart, device, gone, html, inStore, money, nowT, save, single, showDate, showTime, tagOf, takePartOps, up, useState, vendorName } from './core.js?v=27';
+import { saleName } from './sales.js?v=27';
+import { phoneName } from './phones.js?v=27';
 
 const DAYS = 60;
 // 一般的報價、收訂金不用列，只列動到已經記好的錢
@@ -12,7 +12,7 @@ const LOST = { tickets: ['維修單', (x) => `${x.no} ${device(x)}`, 't'], parts
 function bringBack(col, x) {
   const paid = x.gone.cash && (S.whole.drawer || []).find((e) => e.id === x.gone.cash && !e.deleted);
   const parts = (x.gone.parts || []).flatMap((p) => { const ops = takePartOps(x, { id: p.id, name: p.name }, p.qty, x.gone.back); return anyPart(p.id) ? ops : x.gone.back ? [] : ops.slice(0, 1); });
-  save([up(col, x.id, { deleted: false, gone: null }), ...parts, ...(paid ? [up('drawer', paid.id, { deleted: true, gone: gone() })] : [])], `救回來了${x.gone.parts ? '，用掉的料件也扣回去了' : ''}${paid ? `，那時候記的「退客人 ${money(paid.amount)}」也拿掉了` : ''}`);
+  save([up(col, x.id, { deleted: false, gone: null }), ...parts, ...(paid ? [up('drawer', paid.id, { deleted: true, gone: gone() })] : [])], `救回來了${x.gone.parts ? '，用掉的料件也扣回去了' : ''}${paid?.amount ? `，那時候記的「退客人 ${money(paid.amount)}」也拿掉了` : ''}`);
 }
 export function events() {
   const from = nowT() - DAYS * 864e5, out = [], here = (x) => (tagOf(x) ? `${tagOf(x)}　` : '');

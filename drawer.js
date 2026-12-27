@@ -1,6 +1,6 @@
 // drawer.js：錢櫃和交班。老闆在「報表」的日報裡用；店員的選單上直接就是「交班」。
-import { ALL, Chips, DateIn, Head, Modal, NumberDialog, PayBy, Row, S, amt, ask, backend, can, cx, dayAt, gone, html, midnight, money, multi, myName, myStores, now, nowT, payName, put, quit, save, showDate, showTime, tagOf, toNum, up, useEffect, useState, wall, ymd } from './core.js?v=26';
-import { SOON, bizDay, cashOp, closeOf, counts, drawerNow, gapOf, gapText, passed, recount, redate, splitText, when } from './money.js?v=26';
+import { ALL, Chips, DateIn, Head, Modal, NumberDialog, PayBy, Row, S, amt, ask, backend, can, cx, dayAt, gone, html, midnight, money, multi, myName, myStores, now, nowT, payName, put, quit, save, showDate, showTime, tagOf, toNum, up, useEffect, useState, wall, ymd } from './core.js?v=27';
+import { SOON, bizDay, cashOp, closeOf, counts, drawerNow, gapOf, gapText, passed, recount, redate, splitText, when } from './money.js?v=27';
 
 const clock = (t) => showTime(t).split(' ')[1];
 const WD = '日一二三四五六';
@@ -81,15 +81,18 @@ export function Expense({ e = {}, day = nowT(), onClose }) {
   const which = S.store === ALL && multi() && !e.id, [where, setWhere] = useState(null); // 全部一起看的時候，要選是哪一家店花的
   // 剛交完班才想到前一班付過的：要算在前一班，不然兩班的差額都會錯
   // 補記以前的，那天交過兩次班以上也要選，不然一律算在中午那一班
-  const cur = date === ymd(), shifts = e.id || f.pay === 'bank' || (which && where == null) ? [] : (which ? counts(where) : counts()).filter((c) => c.kind === 'close' && (cur ? ymd(c.at) : c.date) === date);
-  const late = shifts.length > (cur ? 0 : 1), last = late && (shifts.find((c) => c.id === f.early) || (cur ? null : shifts[0]));
+  // open：過了半夜、晚班還沒交，補記昨天的，這一班也算昨天。改舊的只有換到別天才問
+  const cur = date === ymd(), skip = (e.id && (cur || date === e.date)) || f.pay === 'bank' || (which && where == null), list = skip ? [] : counts(which ? where : e.id ? e.store || '' : undefined);
+  const open = !cur && date === bizDay() && list[0] && ymd(list[0].at) === date && !['晚班', '全天'].includes(list[0].shift) ? list[0] : null, shifts = list.filter((c) => c.kind === 'close' && (cur ? ymd(c.at) : c.date) === date);
+  const late = shifts.length > (cur || open ? 0 : 1), last = late && (shifts.find((c) => c.id === f.early) || (cur || open ? null : shifts.find((c) => c.at - (list[list.indexOf(c) + 1]?.at || 0) > 18e5) || shifts[0])); // 沒選就是最後一班。連按兩次交班的那種空的班不算
+  const then = last ? Math.min(last.at, dayAt(date, 24)) - 1e3 : open ? open.at + 1e3 : 0;
   const home = (pay) => (pay === 'bank' ? 'expenses' : 'drawer');
   const done = () => {
     if (!n || (which && where == null)) return;
     onClose();
     const { pay } = f, data = { amount: n, cat: f.cat, note: f.note.trim(), date, ...(pay === 'bank' ? { pay } : { kind: 'out' }) };
-    const fresh = () => put(home(pay), backend.newId(), { ...data, ...(e.id ? { store: e.store || '' } : which && { store: where }), by: e.by || myName(), madeAt: last ? Math.min(last.at, dayAt(date, 24)) - 1e3 : e.id && date <= ymd(e.madeAt || e.createdAt) ? e.madeAt || e.createdAt : nowT(), createdAt: now() });
-    save(!e.id ? [fresh()] : pay === e.pay ? [up(home(pay), e.id, { ...data, ...redate(date, e.madeAt || e.createdAt) })] : [up(home(e.pay), e.id, { deleted: true }), fresh()], e.id ? '已儲存' : `已記下 ${f.cat} ${money(n)}`);
+    const fresh = () => put(home(pay), backend.newId(), { ...data, ...(e.id ? { store: e.store || '' } : which && { store: where }), by: e.by || myName(), madeAt: then || (e.id && date <= ymd(e.madeAt || e.createdAt) ? e.madeAt || e.createdAt : nowT()), createdAt: now() });
+    save(!e.id ? [fresh()] : pay === e.pay ? [up(home(pay), e.id, { ...data, ...(then ? { madeAt: then } : redate(date, e.madeAt || e.createdAt)) })] : [up(home(e.pay), e.id, { deleted: true }), fresh()], e.id ? '已儲存' : `已記下 ${f.cat} ${money(n)}`);
   };
   const drop = () => { onClose(); save([up(home(e.pay), e.id, { deleted: true, gone: gone() })], '已刪除'); };
   return html`<${Modal} title=${e.id ? '修改雜支' : '記雜支'} onClose=${onClose} end=${html`${e.id && can('void') && html`<button class="btn line" onClick=${drop}>刪除</button>`}<button class="btn full" disabled=${!n || (which && where == null)} onClick=${done}>${e.id ? '儲存' : '記下來'}</button>`}>
@@ -97,9 +100,9 @@ export function Expense({ e = {}, day = nowT(), onClose }) {
     <label><p style="margin-bottom:8px">花了多少</p><input class="big-in" inputmode="numeric" autofocus value=${f.amount} onInput=${(x) => change({ amount: amt(x.target.value) })} onKeyDown=${(x) => x.key === 'Enter' && done()} /></label>
     <div class="rows" style="padding:10px 0"><${Row} group label="類別"><${Chips} options=${boss ? SPEND : SPEND.filter((x) => x !== '薪水' && x !== '房租')} value=${f.cat} onPick=${(cat) => change({ cat: cat || '其他' })} /></${Row}>
       ${boss && html`<${Row} group label="怎麼付" hint=${f.pay === 'bank' ? '只有看得到報表的人知道，錢櫃不會變' : '從錢櫃拿的，交班的人看得到這筆'}>${e.id && !can('void') ? html`<p class="static">${payName(f.pay)}</p>` : html`<${PayBy} out value=${f.pay} onPick=${(pay) => change({ pay })} />`}</${Row}>`}
-      ${late && html`<${Row} group label="哪一班付的" hint=${last ? `算在${crew(last)}，現在的錢櫃不會變` : ''}><${Chips} options=${[...(cur ? ['now'] : []), ...shifts.map((c) => c.id)]} value=${last ? last.id : 'now'} names=${(k) => { const c = shifts.find((x) => x.id === k); return c ? `${c.shift || clock(c.at)}${cur ? '交班以前' : ''}` : '這一班'; }} onPick=${(k) => k && change({ early: k })} /></${Row}>`}
+      ${late && html`<${Row} group label="哪一班付的" hint=${last ? `算在${crew(last)}，現在的錢櫃不會變` : '會從現在的錢櫃扣'}><${Chips} options=${[...(cur || open ? ['now'] : []), ...shifts.map((c) => c.id)]} value=${last ? last.id : 'now'} names=${(k) => { const c = shifts.find((x) => x.id === k); return c ? `${shifts.filter((x) => x.shift === c.shift).length > 1 ? `${c.shift || ''} ${clock(c.at)} `.trimStart() : c.shift || clock(c.at)}${cur || open ? '交班以前' : ''}`.trim() : '這一班'; }} onPick=${(k) => k && change({ early: k })} /></${Row}>`}
       <${Row} label="項目"><input maxlength="60" placeholder=${boss ? '例：12 月店租' : '例：便當、寄件'} value=${f.note} onInput=${(x) => change({ note: x.target.value })} /></${Row}>
-      <${Row} label="日期" hint=${f.pay === 'bank' || date === ymd() ? '' : passed(when(date, e.madeAt || e.createdAt), which ? where || '' : e.id ? e.store || '' : undefined) ? '那天的錢櫃數過了，這筆不會從現在的錢櫃扣。錢是今天拿的，日期就選今天' : '從那天到現在還沒交過班，會從現在的錢櫃扣'}><${DateIn} value=${date} onPick=${(to) => change({ date: to === ymd() ? '' : to })} /></${Row}></div></${Modal}>`;
+      <${Row} label="日期" hint=${f.pay === 'bank' || cur || late ? '' : passed(when(date, e.madeAt || e.createdAt), which ? where || '' : e.id ? e.store || '' : undefined) ? '那天的錢櫃數過了，這筆不會從現在的錢櫃扣。錢是今天拿的，日期就選今天' : '從那天到現在還沒交過班，會從現在的錢櫃扣'}><${DateIn} value=${date} onPick=${(to) => change({ date: to === ymd() ? '' : to })} /></${Row}></div></${Modal}>`;
 }
 
 // ═════════ 畫面 ═════════

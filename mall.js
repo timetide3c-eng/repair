@@ -1,13 +1,13 @@
 // mall.js：客人看的商城。商品是後台照庫存整理好的一份（shelf），這裡只讀那一份，讀不到庫存
-import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=26';
-import { BASE, FIREBASE, OWNED, TENANT, keyOf, pageUrl } from './config.js?v=26';
-import { firstOf, gone, lastBrand, okLogo, shopInfo, tabIcon } from './shop.js?v=26';
-import { okPic } from './idphoto.js?v=26';
-import { randomId, sendIn } from './inbox.js?v=26';
-import { badPassword } from './pass.js?v=26';
-import { DOWN, WAIT, cleanPhone, connect, okPhone, showPhone } from './member.js?v=26';
+import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=27';
+import { BASE, FIREBASE, OWNED, TENANT, keyOf, pageUrl } from './config.js?v=27';
+import { firstOf, gone, lastBrand, okLogo, shopInfo, tabIcon } from './shop.js?v=27';
+import { okPic } from './idphoto.js?v=27';
+import { randomId, sendIn } from './inbox.js?v=27';
+import { badPassword } from './pass.js?v=27';
+import { DOWN, WAIT, cleanPhone, connect, okPhone, showPhone } from './member.js?v=27';
 
-const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO, demo = () => import('./demo.js?v=26');
+const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO, demo = () => import('./demo.js?v=27');
 const money = (n) => '$' + Math.round(n || 0).toLocaleString('en-US');
 const back = pageUrl('', DEMO ? 'demo' : '') + '#guest';
 
@@ -78,17 +78,19 @@ function Book({ g }) {
 
 function Order({ g, who, onOut }) {
   const [f, setF] = useState(() => ({ name: saved().name || '', note: '', qty: 1 })), [err, setErr] = useState({}), [state, setState] = useState(''), key = useRef(randomId()), last = useRef(''), sent = useRef([]); // sent：按過送出的編號，可能其實送到了
-  const change = (k) => (e) => { setErr({}); setF((o) => ({ ...o, [k]: e.target.value })); }, most = g.left >= 4 ? 10 : g.left, mine = pageUrl('my.html', DEMO ? 'demo' : '');
+  const change = (k) => (e) => { setErr({}); setF((o) => ({ ...o, [k]: e.target.value })); }, most = g.left >= 4 ? 10 : g.left, qty = Math.max(1, Math.min(f.qty, most)), mine = pageUrl('my.html', DEMO ? 'demo' : '');
   const send = async (e) => {
     e.preventDefault();
     if (!f.name.trim()) { setErr({ name: '寫一下怎麼稱呼你' }); return e.target.querySelector('[name=name]').focus(); }
     setState('sending');
     const live = await getShelf().catch(() => null); // 頁面開很久了，可能已經被別人訂走
     if (live && !live.some((x) => x.id === g.id)) { setErr({ all: '不好意思，這樣商品剛剛賣掉或下架了。' }); return setState(''); }
-    const sig = JSON.stringify([f.name.trim(), f.note.trim(), f.qty]);
+    const now = live && live.find((x) => x.id === g.id), top = now ? (now.left >= 4 ? 10 : now.left) : most;
+    if (qty > top) { setF((o) => ({ ...o, qty: top })); setErr({ all: `現在只剩 ${top} 個，數量幫你改好了，沒問題再按一次。` }); return setState(''); }
+    const sig = JSON.stringify([f.name.trim(), f.note.trim(), qty]);
     if (last.current && last.current !== sig) key.current = randomId(); // 改過內容再送，是新的一筆
     last.current = sig;
-    const data = { name: f.name.trim(), phone: who.phone, item: g.id, title: g.name.slice(0, 80), price: g.price, qty: f.qty, note: f.note.trim(), ...(g.store && { store: g.store }), ...(who.self && { self: true, key: key.current }) };
+    const data = { name: f.name.trim(), phone: who.phone, item: g.id, title: g.name.slice(0, 80), price: g.price, qty, note: f.note.trim(), ...(g.store && { store: g.store }), ...(who.self && { self: true, key: key.current }) };
     try {
       const m = await member(), keyOfOrder = (o) => o.key || o.id, arrived = (list) => list.some((o) => keyOfOrder(o) === key.current);
       let had = await m.list(who);
@@ -98,6 +100,9 @@ function Order({ g, who, onOut }) {
         const old = had.filter((o) => sent.current.includes(keyOfOrder(o)) && !o.status);
         for (const o of old) await m.cancel(o.id).catch(() => {});
         if (old.length) had = await m.list(who);
+        // 以前訂過同一樣（也可能是上次按了沒收到回覆，關掉重來的）：不要默默多一筆
+        const same = had.find((o) => o.item === g.id && !o.status);
+        if (same) { setErr({ all: html`這樣你已經訂了${same.qty > 1 ? ` ${same.qty} 個` : ''}，在等店家確認。要改的話，先到<a href=${mine}>「我的預訂」</a>取消原本那筆。` }); return setState(''); }
         // 自己設密碼的，一支電話最多同時訂五樣，編號是電話加 1 到 5（資料庫規則會擋）
         const free = who.self ? [1, 2, 3, 4, 5].map((n) => `${who.phone}-${n}`).filter((id) => !had.some((o) => o.id === id)) : [key.current];
         if (!free.length) { setErr({ all: '你已經訂了五樣。先到「我的預訂」取消不要的，或直接打給店家。' }); return setState(''); }
@@ -123,14 +128,14 @@ function Order({ g, who, onOut }) {
   return html`<form class="book" novalidate onSubmit=${send}>
     <p class="who">用 <b class="n">${showPhone(who.phone)}</b> 預訂<button type="button" class="link" onClick=${() => onOut()}>換一支</button></p>
     <label>姓名<input name="name" maxlength="30" autocomplete="name" placeholder="怎麼稱呼你" value=${f.name} onInput=${change('name')} />${err.name && html`<small class="bad">${err.name}</small>`}</label>
-    ${most > 1 && html`<div class="qty"><span>數量</span><span class="step"><button type="button" aria-label="少一個" disabled=${f.qty <= 1} onClick=${() => setF({ ...f, qty: f.qty - 1 })}>−</button><b class="n">${f.qty}</b><button type="button" aria-label="多一個" disabled=${f.qty >= most} onClick=${() => setF({ ...f, qty: f.qty + 1 })}>＋</button></span><b class="n">${money(g.price * f.qty)}</b></div>`}
+    ${most > 1 && html`<div class="qty"><span>數量</span><span class="step"><button type="button" aria-label="少一個" disabled=${qty <= 1} onClick=${() => setF({ ...f, qty: qty - 1 })}>−</button><b class="n">${qty}</b><button type="button" aria-label="多一個" disabled=${qty >= most} onClick=${() => setF({ ...f, qty: qty + 1 })}>＋</button></span><b class="n">${money(g.price * qty)}</b></div>`}
     <label>想說的話<input name="note" maxlength="200" placeholder="選填，例：星期六下午過去拿" value=${f.note} onInput=${change('note')} /></label>
     <p class="hint">現在不用付錢。姓名、電話只有店家看得到，用來確認預訂和之後的保固。</p>
     ${err.all && html`<p class="fail" role="alert">${err.all}</p>`}
     <button class="btn" disabled=${state === 'sending'}>${state === 'sending' ? '送出中…' : '送出預訂'}</button></form>`;
 }
 
-function Item({ g, closed, onClose }) {
+function Item({ g, closed, sold, onClose }) {
   const box = useRef(), [book, setBook] = useState(false), form = useRef();
   useEffect(() => { const d = box.current; d.showModal(); return () => d.open && d.close(); }, []);
   useEffect(() => { // 裡面的登入表單晚一點才長出來，長高了再捲一次
@@ -142,12 +147,12 @@ function Item({ g, closed, onClose }) {
   return html`<dialog ref=${box} class="item" aria-label=${g.name} onCancel=${(e) => { e.preventDefault(); onClose(); }} onClick=${(e) => e.target === box.current && onClose()}>
     <div class="in"><button type="button" class="x" aria-label="關閉" onClick=${onClose}>✕</button><${Photos} g=${g} />
     <div class="info"><h2>${g.name}</h2><p class="price n">${money(g.price)}</p>${g.sub && html`<p>${g.sub}</p>`}${g.text && html`<p class="text">${g.text}</p>`}<p class="hint">${[g.shop && `在${g.shop}`, g.k === '手機' ? '只有這一支' : g.left < 4 && `剩 ${g.left} 個`].filter(Boolean).join('，')}</p>
-      <div ref=${form}>${closed ? html`<p class="hint">現在不能在線上預訂，請直接跟店家說。</p>` : book ? html`<${Book} g=${g} />` : html`<button type="button" class="btn" onClick=${() => setBook(true)}>預訂，到店再付錢</button>`}</div></div></div></dialog>`;
+      <div ref=${form}>${closed ? html`<p class="hint">現在不能在線上預訂，請直接跟店家說。</p>` : book ? html`<${Book} g=${g} />` : sold ? html`<p class="hint">這樣剛剛賣掉或下架了。</p>` : html`<button type="button" class="btn" onClick=${() => setBook(true)}>預訂，到店再付錢</button>`}</div></div></div></dialog>`;
 }
 
 const pick = () => { try { return decodeURIComponent(location.hash.slice(1)); } catch { return ''; } };
 function App() {
-  const [rows, setRows] = useState(null), [err, setErr] = useState(''), [shop, setShop] = useState(null), [tab, setTab] = useState(''), [open, setOpen] = useState(pick()), foot = useRef();
+  const [rows, setRows] = useState(null), [err, setErr] = useState(''), [shop, setShop] = useState(null), [tab, setTab] = useState(''), [open, setOpen] = useState(pick()), foot = useRef(), seen = useRef(null);
   useEffect(() => {
     const about = () => shopInfo(foot.current, DEMO).then((s) => { if (s.gone || s.shut) return gone(s.name); if (s.bad) return setShop((old) => old || s); if (TENANT) { own = s; document.title = `商城｜${s.name}`; tabIcon(s); } setShop(s); }), goods = () => getShelf().then((r) => { setRows(r); setErr(''); });
     about().catch(() => setShop({ bad: true })); goods().catch((e) => { console.error(e); setErr('商品讀不到，檢查一下網路再重新整理。'); });
@@ -155,15 +160,17 @@ function App() {
     let at = Date.now(); const again = () => { if (document.hidden || Date.now() - at < 15e3) return; at = Date.now(); goods().catch(() => {}); about().catch(() => {}); }, f = () => { setOpen(pick()); again(); };
     addEventListener('hashchange', f); document.addEventListener('visibilitychange', again); return () => { removeEventListener('hashchange', f); document.removeEventListener('visibilitychange', again); };
   }, []);
-  const kinds = useMemo(() => [...new Set((rows || []).map((g) => g.k))].sort((a, b) => (b === '手機') - (a === '手機')), [rows]), list = (rows || []).filter((g) => !tab || g.k === tab), g = open && rows?.find((x) => x.id === open), off = shop && !DEMO && !shop.mall && !shop.bad;
-  const close = () => { history.replaceState(null, '', location.pathname + location.search); setOpen(''); };
+  const kinds = useMemo(() => [...new Set((rows || []).map((g) => g.k))].sort((a, b) => (b === '手機') - (a === '手機')), [rows]), list = (rows || []).filter((g) => !tab || g.k === tab), live = open && rows?.find((x) => x.id === open), off = shop && !DEMO && !shop.mall && !shop.bad;
+  if (live) seen.current = live;
+  const g = live || (open && seen.current?.id === open ? seen.current : null); // 正在看、正在訂、剛訂好的時候從清單上拿掉了：視窗先留著，送出的時候會再查一次
+  const close = () => { seen.current = null; history.replaceState(null, '', location.pathname + location.search); setOpen(''); };
   return html`${DEMO && html`<p class="strip">示範版，都是假資料</p>`}<header><${Brand} /></header>
     <main><h1>商城</h1><p class="lead">喜歡的先預訂，到店看過再付錢</p>
+      ${open && rows && !g && !off && html`<p class="wait">你要找的那樣商品已經賣掉或下架了。</p>`}
       ${kinds.length > 1 && html`<div class="tabs">${['', ...kinds].map((k) => html`<button type="button" key=${k} aria-pressed=${tab === k ? 'true' : 'false'} onClick=${() => setTab(k)}>${k || '全部'}</button>`)}</div>`}
       ${off ? html`<p class="wait">商城還沒開，過一陣子再來看。</p>` : err ? html`<p class="wait">${err}</p>` : !rows ? html`<p class="wait">讀取中…</p>` : !rows.length ? html`<p class="wait">現在沒有商品，過一陣子再來看。</p>`
         : html`<div class="wares">${list.map((x) => html`<a class="ware" key=${x.id} href=${'#' + x.id}><span class="pic">${okPic(x.thumb) ? html`<img src=${x.thumb} alt="" loading="lazy" width="320" height="320" />` : html`<small>沒有照片</small>`}</span><span class="t"><strong>${x.name}</strong>${x.sub && html`<small>${x.sub}</small>`}<b class="n">${money(x.price)}</b></span></a>`)}</div>`}
-      ${open && rows && !g && !off && html`<p class="wait">你要找的那樣商品已經賣掉或下架了。</p>`}
-      ${g && !off && html`<${Item} key=${g.id} g=${g} closed=${shop?.closed} onClose=${close} />`}</main>
+      ${g && !off && html`<${Item} key=${g.id} g=${g} sold=${!live} closed=${shop?.closed} onClose=${close} />`}</main>
     <footer ref=${foot} hidden></footer><footer class="own">${OWNED}</footer>`;
 }
 const root = document.getElementById('app');
