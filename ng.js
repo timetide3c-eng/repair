@@ -1,5 +1,5 @@
 // ng.js：NG 待退、進出紀錄（進銷存）
-import { Auto, BackBar, Chips, Head, MOVE, Missing, Modal, NumberDialog, Pane, PayBy, Row, S, Slip, ago, ask, backend, can, canStock, copy, cx, daysAgo, digits, finder, go, gone, html, inc, lessPart, money, myName, norm, now, nowT, partMove, put, save, shopAt, showDate, showTime, tagOf, toNum, up, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=25';
+import { Auto, BackBar, Chips, Head, MOVE, Missing, Modal, NumberDialog, Pane, PayBy, Row, S, Slip, ago, anyPart, ask, backend, can, canStock, copy, cx, daysAgo, digits, finder, go, gone, html, inc, lessPart, money, myName, norm, now, nowT, partMove, put, save, shopAt, showDate, showTime, tagOf, toNum, up, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=26';
 
 export const BAD = ['觸控失靈', '顯示異常', '裝不上', '充不進電', '電量異常', '外觀損傷'];
 // 標 NG：從庫存移出來，進「待退」；從維修單標的，料已經領走了，所以庫存不再扣
@@ -51,18 +51,18 @@ export function Returns({ id, q }) {
 function Return({ r }) {
   const [dlg, setDlg] = useState(''), [payBy, setPayBy] = useState('cash'), cost = can('cost'), stock = canStock();
   const edit = (patch) => save([up('returns', r.id, patch)], '已儲存');
-  const has = S.byPart.has(r.partId);
+  const has = S.byPart.has(r.partId), kept = !!anyPart(r.partId); // 刪掉的料件數量照樣要對，之後才救得回來
   const still = () => S.returns.find((x) => x.id === r.id)?.status === r.status; // 別台可能剛處理完
-  const swap = () => still() && save([up('returns', r.id, { status: 'swap', doneAt: nowT() }), ...(has ? [up('parts', r.partId, { qty: inc(r.qty) }), partMove(r.partId, { kind: 'swap', delta: r.qty, vendor: vendorName(r), returnId: r.id })] : [])], `換新的 ${r.qty} 個已加回庫存`);
+  const swap = () => still() && save([up('returns', r.id, { status: 'swap', doneAt: nowT() }), ...(kept ? [up('parts', r.partId, { qty: inc(r.qty) }), partMove(r.partId, { kind: 'swap', delta: r.qty, vendor: vendorName(r), returnId: r.id })] : [])], `換新的 ${r.qty} 個已加回庫存`);
   // 記錯了：改回待退，換新加的庫存、記下的退款一起拿掉
   const again = async () => {
     if (!(await ask({ still, title: '改回待退？', body: r.status === 'swap' ? `剛剛加回庫存的 ${r.qty} 個會扣掉。` : r.status === 'refund' ? `記下的退款 ${money(r.refund)} 會從帳上拿掉。` : '會回到「待退」。', ok: '改回待退' }))) return;
-    save([up('returns', r.id, { status: 'wait', doneAt: null, back: gone(), ...(r.status === 'refund' && { refund: null }) }), ...(r.status === 'swap' && has ? [up('parts', r.partId, { qty: inc(-r.qty) }), partMove(r.partId, { kind: 'void', delta: -r.qty, returnId: r.id })] : [])], '已改回待退');
+    save([up('returns', r.id, { status: 'wait', doneAt: null, back: gone(), ...(r.status === 'refund' && { refund: null }) }), ...(r.status === 'swap' && kept ? [up('parts', r.partId, { qty: inc(-r.qty) }), partMove(r.partId, { kind: 'void', delta: -r.qty, returnId: r.id })] : [])], '已改回待退');
   };
   const scrap = async () => { if (await ask({ still, title: '廠商不收，直接報廢？', body: `${cost ? `這 ${money(r.qty * r.cost)}` : `這 ${r.qty} 個`} 拿不回來，會移到「處理完的」。`, ok: '報廢', red: true })) save([up('returns', r.id, { status: 'scrap', doneAt: nowT() })], '已報廢'); };
   const mistake = async () => {
     if (!(await ask({ still, title: '標錯了，其實沒壞？', body: r.worn ? '這筆會拿掉。這是從客人手機換下來的，不會加回庫存。' : r.ticketId ? '這筆會拿掉，料件加回庫存。' : '這筆會拿掉，料件放回庫存。', ok: r.worn ? '拿掉' : '放回庫存' }))) return;
-    save([up('returns', r.id, { deleted: true, gone: gone() }), ...(has && !r.worn ? [up('parts', r.partId, { qty: inc(r.qty) }), partMove(r.partId, { kind: 'back', delta: r.qty, returnId: r.id })] : [])], r.worn ? '已拿掉' : '已放回庫存');
+    save([up('returns', r.id, { deleted: true, gone: gone() }), ...(kept && !r.worn ? [up('parts', r.partId, { qty: inc(r.qty) }), partMove(r.partId, { kind: 'back', delta: r.qty, returnId: r.id })] : [])], r.worn ? '已拿掉' : '已放回庫存');
     go('n');
   };
   return html`<${BackBar} to="NG 待退" />

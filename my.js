@@ -1,11 +1,11 @@
 // my.js：客人用電話和密碼登入，看自己的維修和購買紀錄、商城的預訂。
 // 只讀得到 cards/{自己的電話} 這一份和自己的預訂，內容由後台整理，安全規則擋掉其他所有資料。
 // 第一次要有店家給的查詢碼（印在維修單上，或在店家傳的連結裡），才能設密碼。不然知道電話的人都能搶先設。
-import { html, render, useState, useEffect } from './lib-ui.js?v=25';
-import { OWNED, TENANT, keyOf, pageUrl } from './config.js?v=25';
-import { firstOf, gone, lastBrand, okLogo, shopInfo, tabIcon } from './shop.js?v=25';
-import { badPassword } from './pass.js?v=25';
-import { DOWN, WAIT, cleanPhone, connect, okPhone, showPhone } from './member.js?v=25';
+import { html, render, useState, useEffect } from './lib-ui.js?v=26';
+import { OWNED, TENANT, keyOf, pageUrl } from './config.js?v=26';
+import { firstOf, gone, lastBrand, okLogo, shopInfo, tabIcon } from './shop.js?v=26';
+import { badPassword } from './pass.js?v=26';
+import { DOWN, WAIT, cleanPhone, connect, okPhone, showPhone } from './member.js?v=26';
 
 const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO;
 const money = (n) => '$' + Math.round(n || 0).toLocaleString('en-US');
@@ -46,7 +46,7 @@ function App({ me }) {
   const out = html`<p class="foot">${showPhone(phone)}　<button class="link" onClick=${leave}>登出</button></p>`;
   if (who.self) return html`<${Frame}><div class="top"><h1>我的預訂</h1></div>${orders.length ? html`<${Orders} me=${me} list=${orders} />` : html`<div class="paper"><p>${err || '現在沒有預訂。'}</p></div>`}
     <a class="btn white" href=${pageUrl('mall.html', DEMO ? 'demo' : '')}>去商城看看</a><div class="paper"><p>在店裡修過、買過手機嗎？用維修單上的查詢碼設好密碼，維修進度、花費、保固也看得到。</p><button class="btn grey" onClick=${() => setForm('code')}>我有查詢碼</button></div>${out}</${Frame}>`;
-  if (!card) return html`<${Frame}><div class="top"><h1>整理中</h1></div><div class="paper"><p>帳號設好了。店家打開後台，您的紀錄就會出現在這裡，不用重新整理。</p></div>${orders.length > 0 && html`<p class="sum"><b>我的預訂</b></p><${Orders} me=${me} list=${orders} />`}${out}</${Frame}>`;
+  if (!card) return html`<${Frame}><div class="top"><h1>整理中</h1></div><div class="paper"><p>帳號設好了。店家打開後台，你的紀錄就會出現在這裡，不用重新整理。</p></div>${orders.length > 0 && html`<p class="sum"><b>我的預訂</b></p><${Orders} me=${me} list=${orders} />`}${out}</${Frame}>`;
   return html`<${Frame}><${Card} card=${card} orders=${orders.length > 0 && html`<p class="sum"><b>我的預訂</b></p><${Orders} me=${me} list=${orders} />`} />${out}</${Frame}>`;
 }
 
@@ -69,7 +69,7 @@ function Enter({ me, note, onDone, onNew }) {
   return html`<div class="top"><h1>我的紀錄</h1></div><form class="paper" onSubmit=${go}><p>看修到哪裡、修過什麼、花了多少錢，還有保固到哪天。</p>
     <${Phone} value=${phone} onInput=${(v) => { setErr(''); setPhone(v); }} /><${Secret} label="密碼" auto="current-password" value=${pw} onInput=${(v) => { setErr(''); setPw(v); }} />
     ${err && html`<p class="bad" role="alert">${err}</p>`}<button class="btn" disabled=${busy}>${busy ? '登入中…' : '登入'}</button>
-    <button type="button" class="btn grey" onClick=${onNew}>第一次用，設密碼</button><p class="hint" style="margin-top:14px">忘記密碼的話，請店家幫您重設。</p></form>`;
+    <button type="button" class="btn grey" onClick=${onNew}>第一次用，設密碼</button><p class="hint" style="margin-top:14px">忘記密碼的話，請店家幫你重設。</p></form>`;
 }
 
 function First({ me, note, known, onDone, onBack }) {
@@ -85,8 +85,8 @@ function First({ me, note, known, onDone, onBack }) {
     try { const w = await me.enter(phone, pw, { code }); link.code = ''; onDone(w); } catch (x) { if (x.code === 'wrong' && linked) { link.code = ''; setLinked(false); setCode(''); } setErr(why(x, true)); setBusy(false); }
   };
   return html`<div class="top"><h1>設一個密碼</h1></div><form class="paper" onSubmit=${go}>
-    ${linked ? html`<p>您的電話 <b class="n">${showPhone(phone)}</b>。之後用這支電話和密碼，就能看自己的維修紀錄。</p><input type="text" autocomplete="username" value=${phone} readonly style="display:none" />` : html`<p>填您在店裡留的電話，和店家給您的查詢碼。</p><${Phone} value=${phone} onInput=${(v) => { setErr(''); setPhone(v); }} />
-    <label for="c">查詢碼</label><input id="c" class="n" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 個數字" value=${code} onInput=${(e) => { setErr(''); setCode(e.target.value.normalize('NFKC').replace(/\D/g, '').slice(0, 6)); }} /><p class="hint">印在維修單上，或在店家傳給您的訊息裡。找不到就問店員。</p>`}
+    ${linked ? html`<p>你的電話 <b class="n">${showPhone(phone)}</b>。之後用這支電話和密碼，就能看自己的維修紀錄。</p><input type="text" autocomplete="username" value=${phone} readonly style="display:none" />` : html`<p>填你在店裡留的電話，和店家給你的查詢碼。</p><${Phone} value=${phone} onInput=${(v) => { setErr(''); setPhone(v); }} />
+    <label for="c">查詢碼</label><input id="c" class="n" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 個數字" value=${code} onInput=${(e) => { setErr(''); setCode(e.target.value.normalize('NFKC').replace(/\D/g, '').slice(0, 6)); }} /><p class="hint">印在維修單上，或在店家傳給你的訊息裡。找不到就問店員。</p>`}
     <${Secret} label="設密碼" auto="new-password" value=${pw} onInput=${(v) => { setErr(''); setPw(v); }} /><p class="hint">至少 6 個字</p>
     ${err && html`<p class="bad" role="alert">${err}</p>`}<button class="btn" disabled=${busy}>${busy ? '設定中…' : '設好，看我的紀錄'}</button><p><button type="button" class="link" onClick=${onBack}>${known ? '先不用，回我的預訂' : '我設過密碼了，直接登入'}</button></p></form>`;
 }
@@ -94,8 +94,8 @@ function First({ me, note, known, onDone, onBack }) {
 // 商城的預訂：店家確認了沒。還沒確認的可以自己取消，要按兩下才會取消
 function Orders({ me, list }) {
   const [ask, setAsk] = useState(''), [err, setErr] = useState('');
-  const cancel = async (o) => { if (ask !== o.id) return setAsk(o.id); setErr(''); try { await me.cancel(o.id); } catch (e) { console.error(e); setErr(e.code === 'permission-denied' ? '店家剛剛幫您留好了，要取消請直接跟店家說。' : DOWN); } setAsk(''); };
-  return html`${list.map((o) => html`<div class="slip" data-k="open" key=${o.id}>${stub(o.createdAt, '預訂')}<div class="in"><div class="l1"><strong>${o.title}${o.qty > 1 ? ` ${o.qty} 個` : ''}</strong><b>${money(o.price * o.qty)}</b></div><p class="st">${o.status ? '幫您留好了，到店付款就可以拿' : '等店家確認'}</p>${!o.status && html`<p><button class="link" onClick=${() => cancel(o)}>${ask === o.id ? '再按一次就取消' : '取消預訂'}</button></p>`}</div></div>`)}${err && html`<p class="bad" role="alert">${err}</p>`}`;
+  const cancel = async (o) => { if (ask !== o.id) return setAsk(o.id); setErr(''); try { await me.cancel(o.id); } catch (e) { console.error(e); setErr(e.code === 'permission-denied' ? '店家剛剛幫你留好了，要取消請直接跟店家說。' : DOWN); } setAsk(''); };
+  return html`${list.map((o) => html`<div class="slip" data-k="open" key=${o.id}>${stub(o.createdAt, '預訂')}<div class="in"><div class="l1"><strong>${o.title}${o.qty > 1 ? ` ${o.qty} 個` : ''}</strong><b>${money(o.price * o.qty)}</b></div><p class="st">${o.status ? '幫你留好了，到店付款就可以拿' : '等店家確認'}</p>${!o.status && html`<p><button class="link" onClick=${() => cancel(o)}>${ask === o.id ? '再按一次就取消' : '取消預訂'}</button></p>`}</div></div>`)}${err && html`<p class="bad" role="alert">${err}</p>`}`;
 }
 
 const KIND = { fix: '維修', buy: '配件', phone: '手機' };
@@ -105,7 +105,7 @@ function Card({ card, orders }) {
   const kinds = Object.keys(KIND).filter((k) => card.rows.some((r) => !r.open && r.k === k));
   const until = (t) => { if (!t) return ''; const left = Math.round((t - new Date().setHours(0, 0, 0, 0)) / 864e5); return left >= 0 ? `保固到 ${day(t)}，還有 ${left} 天` : `保固已在 ${day(t)} 到期`; };
   const slip = (r, i) => html`<div class="slip" data-k=${r.open ? 'open' : r.k} key=${i}>${stub(r.at, KIND[r.k])}<div class="in"><div class="l1"><strong>${r.title}</strong>${r.amount != null && html`<b>${money(r.amount)}</b>`}</div>${r.text && html`<p>${r.text}</p>`}${r.shop && html`<p>${r.shop}</p>`}${r.open ? html`<p class="st">${r.st}${r.due ? `，尾款 ${money(r.due)}` : ''}</p>` : r.st === '未修退回' ? html`<p>沒有維修，已退回</p>` : ''}${until(r.until) && html`<p>${until(r.until)}</p>`}</div></div>`;
-  return html`<div class="top solo two"><div><h1>${card.name || '您'}的紀錄</h1><small>${card.rows.length ? `共 ${card.rows.length} 筆` : '目前還沒有紀錄'}</small></div>${card.spent > 0 && html`<div><p class="big">${money(card.spent)}</p><small>累計花費</small></div>`}</div>
+  return html`<div class="top solo two"><div><h1>${card.name || '你'}的紀錄</h1><small>${card.rows.length ? `共 ${card.rows.length} 筆` : '目前還沒有紀錄'}</small></div>${card.spent > 0 && html`<div><p class="big">${money(card.spent)}</p><small>累計花費</small></div>`}</div>
     ${orders}
     ${!card.rows.length && html`<p class="sum">帳號設好了。之後在店裡維修或購買，就會出現在這裡。</p>`}
     ${open.length > 0 && html`<p class="sum"><b>處理中</b></p>${open.map(slip)}`}

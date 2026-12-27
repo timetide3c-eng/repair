@@ -2,7 +2,7 @@
 [data-ui="board"] { --mat: #1D4ED0; --mat-d: #163CA3; --ink: #1C1B1A; --ink-2: #55524D; --rule: #DAD7D0; --amber: #FFCB2E; --amber-l: #FFF3C6; --blue-p: #BFD3FF; --green-p: #A9E2B4; --grey-p: #EDEBE6; --red: #C2261B; }
 [data-ui="board"] body { background: #F4F3F0; font-size: 18px; }
 [data-ui="board"] header, [data-ui="board"] footer, [data-ui="board"] .foot, [data-ui="board"] .sum, [data-ui="board"] .wait, [data-ui="board"] .after { color: var(--ink); }
-[data-ui="board"] .sum b, [data-ui="board"] footer a, [data-ui="board"] .foot .link, [data-ui="board"] .after button, [data-ui="board"] .after a { color: var(--ink); }
+[data-ui="board"] .sum b, [data-ui="board"] footer a, [data-ui="board"] .foot .link, [data-ui="board"] .foot a, [data-ui="board"] .after button, [data-ui="board"] .after a { color: var(--ink); }
 [data-ui="board"] .after dt, [data-ui="board"] .sum { color: var(--ink-2); }
 [data-ui="board"] header .mine { background: var(--ink); border-radius: 23px; padding: 11px 18px; }
 [data-ui="board"] .strip { background: var(--ink); color: #fff; }

@@ -1,14 +1,14 @@
 // seller.js：跟客人收二手機。賣家是誰、看過證件沒有、證件照片、讓渡書，還有客人自己填的回收同意書（sell.html）。
-import { SIDES, idPhoto, markOf, okPic } from './idphoto.js?v=25';
-import { Chips, Modal, Row, S, SELL_WORDS, ask, backend, can, cleanPhone, cx, html, money, myName, nowT, okPhone, payName, save, shopAt, showPhone, showTime, toast, up, useEffect, useState } from './core.js?v=25';
-import { deedOut, formOut } from './paper.js?v=25';
-import { Ink, SignView } from './check.js?v=25';
-import { phoneName } from './phones.js?v=25';
+import { SIDES, idPhoto, markOf, okPic } from './idphoto.js?v=26';
+import { Chips, Modal, Row, S, SELL_WORDS, ask, backend, can, cleanPhone, cx, html, money, myName, nowT, okPhone, payName, save, shopAt, showPhone, showTime, toast, up, useEffect, useState } from './core.js?v=26';
+import { deedOut, formOut } from './paper.js?v=26';
+import { Ink, SignView } from './check.js?v=26';
+import { phoneName } from './phones.js?v=26';
 
 // 這些是賣家的個資，放在 buys（照片在 idpics），只有老闆讀得到。寫的時候直接送到資料庫，不經過這台裝置的快取，所以一定要有網路。
 // 客人自己填的先放在 sells，可以看成本的人看得到，才能核對；加入庫存以後就搬到 buys，那一份刪掉。
 
-export const DEED = ['這支手機是我本人的，來源正當，不是偷來、撿到或騙來的，也沒有分期沒繳完。', '我已經收到上面寫的價錢，手機從現在起歸店家，之後不會要求拿回來。', '手機裡的帳號已經登出，資料我自己處理好了，店家可以全部清除。', '上面寫的如果不是真的，我願意退還價錢，並負擔店家的損失和法律責任。', '我的姓名、證件號碼、電話和地址只用來證明手機的來源，店家保存 5 年，警察或法院依法來查才會提供。要查詢、更正或刪除，可以跟店家說。'].join('\n');
+export const DEED = ['這支手機是我本人的，來源正當，不是偷來、撿到或騙來的，也沒有分期沒繳完。', '我已經收到上面寫的價錢，手機從現在起歸店家，之後不會要求拿回來。', '手機裡的帳號已經登出，資料我自己處理好了，店家可以全部清除。', '上面寫的如果不是真的，我願意退還價錢，並負擔店家的損失和法律責任。', '我的姓名、證件號碼、電話和住址只用來證明手機的來源，店家保存 5 年，警察或法院依法來查才會提供。要查詢、更正或刪除，可以跟店家說。'].join('\n');
 export const deedText = () => S.shop.deed || DEED;
 export const sellText = () => S.shop.sell || SELL_WORDS;
 
@@ -99,14 +99,14 @@ export function SellerForm({ f, change, h, price, payBy }) {
       <${Row} label="姓名"><input autocomplete="off" maxlength="30" placeholder="照證件寫" value=${f.name} onInput=${(e) => change({ name: e.target.value, sign: null })} /></${Row}>
       <${Row} label="證件號碼" bad hint=${idLooksWrong(f.idNo) ? '檢查碼對不起來，看一下有沒有打錯' : ''}><input class="n" autocomplete="off" autocapitalize="characters" maxlength="20" placeholder=${pictured(f) ? '選填，照片上有' : '身分證、居留證'} value=${f.idNo} onInput=${(e) => change({ idNo: e.target.value, sign: null })} /></${Row}>
       <${Row} label="電話" hint=${f.phone && !okPhone(f.phone) ? '還沒打完' : ''}><input class="n" type="tel" inputmode="numeric" autocomplete="off" value=${showPhone(f.phone)} onInput=${(e) => change({ phone: cleanPhone(e.target.value), sign: null })} /></${Row}>
-      <${Row} label="地址"><input autocomplete="off" maxlength="80" placeholder="照證件寫" value=${f.addr} onInput=${(e) => change({ addr: e.target.value, sign: null })} /></${Row}>
+      <${Row} label="住址"><input autocomplete="off" maxlength="80" placeholder="照證件寫" value=${f.addr} onInput=${(e) => change({ addr: e.target.value, sign: null })} /></${Row}>
       <${Row} group label="購買證明"><${Chips} options=${PROOF} value=${f.proof} onPick=${(proof) => change({ proof })} /></${Row}></div>
     ${!own && html`<${IdShots} shots=${f.shots} shop=${shopAt(h).name} onShot=${(k, img) => change({ shots: { ...f.shots, [k]: img } })} /><p class="fine">證件照片會在這台裝置上先蓋好浮水印才存。</p>`}
     <div class="ticks">${LOOK.map(([k, name]) => html`<label class="tick" key=${k}><input type="checkbox" checked=${!!f.ticks[k]} onChange=${tick(k)} /><span>${name}</span></label>`)}</div>
     ${own && html`<p class=${own.price && price && own.price !== price ? 'alert' : 'fine'}>${own.price && price && own.price !== price ? `他在同意書上寫的是 ${money(own.price)}，跟進價不一樣，先問清楚。` : own.price ? `同意書簽好了，上面寫 ${money(own.price)}。` : '同意書簽好了，上面沒寫價錢。想更保險，可以再請他簽一份有價錢的讓渡書。'}</p>`}
     <div class="acts" style="padding-bottom:12px">${f.sign ? html`<p class="static">${own ? '讓渡書也簽好了' : '簽好了'}</p>` : ''}<button type="button" class=${cx('btn small', (f.sign || own) && 'line')} onClick=${start}>${f.sign ? '重簽' : own ? '再簽讓渡書' : '請賣家簽讓渡書'}</button></div>
-    <p class="fine">證件${own || Object.keys(f.shots).length ? '照片、' : ''}號碼和地址，存好以後只有老闆看得到。${own ? '' : '沒簽名也可以先存，印出來再簽。'}</p>
-    ${signing && html`<${SignView} title="手機讓渡書" who=${f.name.trim()} rows=${[['手機', [phoneName(h), h.color].filter(Boolean).join('　')], h.imei && ['IMEI', h.imei], ['價錢', `${money(price)}（${payName(payBy)}）`], ['賣方', [f.name.trim(), f.idNo.trim().toUpperCase()].filter(Boolean).join('　')], ['電話', showPhone(f.phone)], f.addr.trim() && ['地址', f.addr.trim()], ['買方', shopAt(h).name]].filter(Boolean)} words=${deedText()} onDone=${(sign) => { setSigning(false); change({ sign }); }} onClose=${() => setSigning(false)} />`}</div>`;
+    <p class="fine">證件${own || Object.keys(f.shots).length ? '照片、' : ''}號碼和住址，存好以後只有老闆看得到。${own ? '' : '沒簽名也可以先存，印出來再簽。'}</p>
+    ${signing && html`<${SignView} title="手機讓渡書" who=${f.name.trim()} rows=${[['手機', [phoneName(h), h.color].filter(Boolean).join('　')], h.imei && ['IMEI', h.imei], ['價錢', `${money(price)}（${payName(payBy)}）`], ['賣方', [f.name.trim(), f.idNo.trim().toUpperCase()].filter(Boolean).join('　')], ['電話', showPhone(f.phone)], f.addr.trim() && ['住址', f.addr.trim()], ['買方', shopAt(h).name]].filter(Boolean)} words=${deedText()} onDone=${(sign) => { setSigning(false); change({ sign }); }} onClose=${() => setSigning(false)} />`}</div>`;
 }
 
 // 手機內頁：跟誰收的
@@ -127,7 +127,7 @@ export function SellerSec({ h }) {
   if (!d && (!can('cost') || h.status === 'sold')) return null;
   if (f) return html`<div><${SellerForm} f=${f} change=${(p) => setF((o) => ({ ...o, ...p }))} h=${h} price=${h.cost} payBy=${h.costBy} /><div class="acts after"><button class="btn small" disabled=${busy} onClick=${done}>${busy ? '存檔中…' : '存賣家資料'}</button><button class="btn small line" onClick=${() => setF(null)}>先不要</button></div></div>`;
   return html`<div class="sec"><h3>跟誰收的</h3>${d ? html`<p>跟 ${d.who} 收的，${showTime(d.t)} ${d.by}經手。${d.signed ? (d.form ? '同意書簽好了。' : '讓渡書簽好了。') : html`<span class="alert">讓渡書還沒簽，印出來給他簽。</span>`}</p>
-      ${seen && html`<dl class="facts">${[['姓名', seen.name], ['證件號碼', seen.idNo || (d.pics ? '看證件照片' : '沒填')], ['電話', showPhone(seen.phone)], ['地址', seen.addr || '沒填'], ['價錢', money(seen.price)], ['購買證明', seen.proof || '沒有'], ['核對過', seen.ticks || '沒有勾選'], seen.form && ['同意書', `${showTime(seen.form.t)} 客人自己填的，寫「${seen.form.model}」${seen.form.price ? money(seen.form.price) : '，沒寫價錢'}`]].filter(Boolean).map(([a, b]) => html`<dt>${a}</dt><dd>${b}</dd>`)}</dl>${d.pics && html`<${IdPics} of=${d.pics} />`}`}
+      ${seen && html`<dl class="facts">${[['姓名', seen.name], ['證件號碼', seen.idNo || (d.pics ? '看證件照片' : '沒填')], ['電話', showPhone(seen.phone)], ['住址', seen.addr || '沒填'], ['價錢', money(seen.price)], ['購買證明', seen.proof || '沒有'], ['核對過', seen.ticks || '沒有勾選'], seen.form && ['同意書', `${showTime(seen.form.t)} 客人自己填的，寫「${seen.form.model}」${seen.form.price ? money(seen.form.price) : '，沒寫價錢'}`]].filter(Boolean).map(([a, b]) => html`<dt>${a}</dt><dd>${b}</dd>`)}</dl>${d.pics && html`<${IdPics} of=${d.pics} />`}`}
       <div class="acts" style="padding:10px 0 12px">${boss && html`<button class="btn small line" onClick=${() => (seen ? setSeen(null) : show())}>${seen ? '收起' : '看賣家資料'}</button>`}${(boss || recent.has(h.id)) && html`${d.form && html`<button class="btn small line" onClick=${print(formOut)}>印同意書</button>`}<button class="btn small line" onClick=${print(deedOut)}>印讓渡書</button>`}${boss && seen && d.pics && html`<button class="btn small line" onClick=${dropShots}>刪掉證件照片</button>`}</div>`
     : html`<p class="fine">跟客人收的二手機，留下賣家資料和讓渡書比較有保障。</p><div class="acts" style="padding-bottom:12px"><button class="btn small line" onClick=${() => setF(blankSeller())}>補賣家資料</button></div>`}</div>`;
 }

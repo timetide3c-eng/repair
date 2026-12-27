@@ -1,8 +1,8 @@
 // core.js：後台各頁共用的工具、資料狀態、動作和小元件。
-import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=25';
-import { SHOP_NAME, SHORT, BRANDS, GUESS, ISSUES, MODELS, FIREBASE, OWNED, RENT, SELL_WORDS, TENANT, keyOf, pageUrl, shopKey } from './config.js?v=25';
-import { sees } from './pass.js?v=25';
-import { firstOf, okLogo } from './shop.js?v=25';
+import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=26';
+import { SHOP_NAME, SHORT, BRANDS, GUESS, ISSUES, MODELS, FIREBASE, OWNED, RENT, SELL_WORDS, TENANT, keyOf, pageUrl, shopKey } from './config.js?v=26';
+import { sees } from './pass.js?v=26';
+import { firstOf, okLogo } from './shop.js?v=26';
 export { html, render, useState, useEffect, useMemo, useRef, SHOP_NAME, SHORT, BRANDS, GUESS, ISSUES, MODELS, FIREBASE, OWNED, RENT, SELL_WORDS, TENANT, keyOf, pageUrl, shopKey };
 
 export const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO;
@@ -33,9 +33,9 @@ export function finder(kw) {
   return words.length ? hit : null;
 }
 export const money = (n) => (n < 0 ? '-$' : '$') + Math.abs(Math.round(Number(n) || 0)).toLocaleString('en-US');
-export const toNum = (s) => { const d = digits(String(s ?? '').normalize('NFKC').replace(/\.\d*\s*$/, '')); return d === '' ? null : Number(d.slice(0, 9)); };
+export const toNum = (s) => { const d = amt(s, 9).split('.')[0]; return d === '' ? null : Number(d); };
 // 打金額用的：只留數字和小數點，貼上「$1,200.00」也對。小數算錢的時候不算（toNum）
-export const amt = (s, max = 8) => { const [a, ...b] = String(s ?? '').normalize('NFKC').replace(/[^\d.]/g, '').split('.'); return a.slice(0, max) + (b.length ? '.' + b.join('').slice(0, 2) : ''); };
+export const amt = (s, max = 8) => { const [a, ...b] = String(s ?? '').normalize('NFKC').replace(/。/g, '.').replace(/[^\d.]/g, '').split('.'); return a.slice(0, max) + (b.length ? '.' + b.join('').slice(0, 2) : ''); };
 export const pad = (n) => String(n).padStart(2, '0');
 // 日期一律用台灣時間算。人在日本、手機時區不一樣，帳和報表也不會跑掉，兩台裝置算出來的才會一樣
 const TW = 8 * 36e5;
@@ -46,6 +46,9 @@ export const dayAt = (date, hour = 0) => Date.parse(date + 'T00:00:00Z') - TW + 
 export const nowT = () => Date.now() - S.off;
 export const ymd = (t = nowT()) => { const d = wall(t); return isNaN(d) ? '' : d.toISOString().slice(0, 10); };
 export const notLater = (date) => (!date || date > ymd() ? ymd() : date); // 日期欄位不收未來的，不然錢櫃會卡到那一天
+// 日期欄位。用鍵盤打年份，中間會先變成 0002、0020 年，那些先不理；沒打完就離開，變回原本的
+// save：一改就存的那種，清空當作沒改。沒有 save 的（還沒存的表單），清空就是今天
+export const DateIn = ({ value, onPick, save: now }) => { const take = (e) => { const v = e.target.value; if (v ? v >= '2000' : !now) onPick(notLater(v)); }; return html`<input type="date" max=${ymd()} value=${value} ...${now ? { onChange: take } : { onInput: take }} onBlur=${(e) => { if (e.target.value !== value) e.target.value = value; }} />`; };
 export const showDate = (t) => {
   if (!t) return '';
   const d = wall(t), y = d.getUTCFullYear();
@@ -332,7 +335,7 @@ export const findByPhone = (phone) => (phone ? (S.customers || []).find((c) => c
 // 在商城自己設密碼訂的（self）：帳號清掉以後誰都能用這支電話再開一個，記號不拿掉的話，他會看到前一個人訂的
 export const unself = (phone) => (S.all.orders || []).filter((o) => o.phone === phone && o.self).map((o) => up('orders', o.id, { self: { $del: true } }));
 // 預訂處理完了：在商城自己設的帳號也一起拿掉（還有別筆就先留著），電話才不會一直留在資料庫
-export const orderDone = (id) => { const o = (S.all.orders || []).find((x) => x.id === id), more = o?.self && S.all.orders.some((x) => x.id !== id && x.self && x.phone === o.phone); return [{ op: 'delete', path: ['orders', id] }, ...(o?.self && !more ? [{ op: 'delete', path: ['buyers', o.phone] }] : [])]; };
+export const orderDone = (id) => { const o = (S.all.orders || []).find((x) => x.id === id), more = o?.self && S.all.orders.some((x) => x.id !== id && x.self && x.phone === o.phone); return [{ op: 'delete', path: ['orders', id] }, ...(o?.self && !more ? ['buyers', 'knocks'].map((t) => ({ op: 'delete', path: [t, o.phone] })) : [])]; };
 // 他忘記自己在商城設的密碼，或電話被別人先拿去設了：清掉就能再設
 export const freshBuyer = (phone) => [...['buyers', 'knocks'].map((t) => ({ op: 'delete', path: [t, phone] })), ...unself(phone)];
 export function dropPhone(phone, but) {
@@ -465,7 +468,8 @@ export function StockTabs({ on }) {
 }
 
 // 現在看哪一家店。只能用一家的人就只寫店名
-const StoreSwitch = () => { const mine = myStores(); return !multi() ? null : mine.length > 1 ? html`<select class="shopat" aria-label="看哪一家店" value=${S.store} onChange=${(e) => setStore(e.target.value)}>${mine.map((x) => html`<option key=${x.id} value=${x.id}>${x.name}${x.off ? '（已關店）' : ''}</option>`)}<option value=${ALL}>全部一起看</option></select>` : html`<p class="shopat">${storeName(S.store)}</p>`; };
+const pickStore = async (id) => { const { tab, id: on, q } = S.route; if (on === 'new' && tab !== 't' && !(await ask({ title: '換到別家店？', body: '這一頁打到一半的不會留著。', ok: '換店' }))) return set({}); if (id !== ALL && on && !'cv'.includes(tab) && (on !== 'new' || q.toString())) replace(tab); setStore(id); };
+const StoreSwitch = () => { const mine = myStores(); return !multi() ? null : mine.length > 1 ? html`<select class="shopat" aria-label="看哪一家店" value=${S.store} onChange=${(e) => pickStore(e.target.value)}>${mine.map((x) => html`<option key=${x.id} value=${x.id}>${x.name}${x.off ? '（已關店）' : ''}</option>`)}<option value=${ALL}>全部一起看</option></select>` : html`<p class="shopat">${storeName(S.store)}</p>`; };
 // 全部一起看的時候，每一筆寫是哪一家店的
 export const tagOf = (x) => (S.store === ALL && multi() ? storeName(x.store) : '');
 
@@ -488,7 +492,7 @@ export function Pane({ id, empty, children }) {
   useEffect(() => { if (ref.current) ref.current.scrollTop = 0; }, [id]);
   return id ? html`<section class="pane" ref=${ref}><div class="pane-in">${children}</div></section>` : html`<section class="pane pane-none"><p>${empty}</p></section>`;
 }
-export const BackBar = ({ to, children }) => html`<div class=${cx('bar', !children && !multi() && 'bare')}><button class="back" onClick=${back}><span aria-hidden="true">‹</span>${to}</button><span class="saved">${children}${multi() && html`<b>${storeName(hereStore())}</b>`}</span></div>`;
+export const BackBar = ({ to, children }) => html`<div class=${cx('bar', !children && !multi() && 'bare')}><button class="back" onClick=${back}><span aria-hidden="true">‹</span>${to}</button><span class="saved">${children}${multi() && (S.store !== ALL || opened()) && html`<b>${storeName(hereStore())}</b>`}</span></div>`;
 export const Missing = ({ what, to }) => html`<${BackBar} to=${to} /><div class="empty"><p>找不到${what}，可能已經刪除了。</p></div>`;
 
 export const Row = ({ label, children, hint, bad, group }) => html`<${group ? 'div' : 'label'} class="row"><span class="lab">${label}</span><span class="val">${children}${hint && html`<small class=${cx('hint', bad && 'bad')}>${hint}</small>`}</span></${group ? 'div' : 'label'}>`;

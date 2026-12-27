@@ -6,10 +6,10 @@
 //
 // 省流量的做法：每台裝置會把看過的資料存一份在自己身上，下次打開只跟資料庫要
 // 「上次之後有變動的」。這樣資料累積到幾千筆，還是在免費額度內，搜尋也不用等網路。
-import { AI_MODELS, BASE, FIREBASE, RECAPTCHA_KEY, TENANT, keyOf } from './config.js?v=25';
-import * as fb from './lib-firebase.js?v=25';
-import { cut, hideCosts } from './costs.js?v=25';
-import { accountOf, deviceName, hashOf, sees } from './pass.js?v=25';
+import { AI_MODELS, BASE, FIREBASE, RECAPTCHA_KEY, TENANT, keyOf } from './config.js?v=26';
+import * as fb from './lib-firebase.js?v=26';
+import { cut, hideCosts } from './costs.js?v=26';
+import { accountOf, deviceName, hashOf, sees } from './pass.js?v=26';
 
 // ── 存在這台裝置上的快取（IndexedDB） ─────────────────────────────
 const local = (() => {
@@ -247,6 +247,29 @@ export function createBackend() {
   };
 
   const profile = (id, d) => (!d || d.off || !d.role ? null : { uid: auth.currentUser.uid, dev: box.currentUser?.uid || '', id, name: d.name || id, role: d.role, ...Object.fromEntries(['cost', 'report', 'stock', 'void'].map((p) => [p, sees(d, p)])), ...(d.stores?.length && { stores: d.stores }) });
+  // ── 成本鎖在這台裝置上 ──
+  // 看得到成本的人登出以後，成本和進貨單不能留著給下一個人看。但是每次登入都整份重抓，資料多了會把一天的免費額度用完。
+  // 所以登出的時候用一把鑰匙鎖起來，鑰匙放在資料庫的 costs/~lock，只有看得到成本的人讀得到。再登入時打開，就只要抓有變動的
+  const LOCK = '~lock', SAFE = ['costs', 'purchases'];
+  const lockKey = (key, use) => crypto.subtle.importKey('raw', Uint8Array.from(atob(key), (c) => c.charCodeAt(0)), 'AES-GCM', false, [use]);
+  const lockUp = async (dev) => {
+    const kept = await Promise.all(SAFE.map((t) => store.get(`${dev}:${t}`))), key = kept[0]?.rows?.find((r) => r.id === LOCK)?.key;
+    if (!key) return;
+    const k = await lockKey(key, 'encrypt');
+    for (const [i, t] of SAFE.entries()) if (kept[i]) {
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      await store.set(`${dev}:lock:${t}`, { iv, data: await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, new TextEncoder().encode(JSON.stringify(kept[i]))) });
+    }
+  };
+  const unlock = async (dev) => {
+    if (await store.get(`${dev}:costs`)) return; // 沒登出過，原本那份還在
+    const saved = await Promise.all(SAFE.map((t) => store.get(`${dev}:lock:${t}`))), key = (await read(auth.currentUser, `/costs/${LOCK}`))?.key;
+    if (!key) return send(auth.currentUser, [write(['costs', LOCK], { key: btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))) }, ['updatedAt'], true)]); // 第一次用：做一把
+    if (!saved.some(Boolean)) return;
+    const k = await lockKey(key, 'decrypt');
+    for (const [i, t] of SAFE.entries()) if (saved[i]) await store.set(`${dev}:${t}`, JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: saved[i].iv }, k, saved[i].data))));
+    await store.drop(SAFE.map((t) => `${dev}:lock:${t}`));
+  };
   const come = async (me) => {
     mine = me;
     if (!ROOT) { mark.set(ME, JSON.stringify(me)); mark.set('shiji-role', JSON.stringify(['v10', me.role])); }
@@ -256,6 +279,7 @@ export function createBackend() {
     // 換成看不到成本的人：上一個人留在這台裝置上的成本先清掉
     const gone = [...(sees(me, 'cost') ? [] : ['costs', 'purchases']), ...(sees(me, 'report') ? [] : ['expenses'])];
     if (gone.length) await store.drop(gone.map((t) => `${me.dev}:${t}`));
+    if (!ROOT && sees(me, 'cost')) await Promise.race([unlock(me.dev).catch((e) => console.warn('成本', e.code || e)), new Promise((ok) => setTimeout(ok, 5000))]); // 打不開就整份重抓，跟以前一樣
     const kept = await store.all(`${me.dev}:out:`);
     left = kept.filter((x) => x.key.startsWith(outbox()));
     await store.drop(kept.filter((x) => !left.includes(x)).map((x) => x.key));
@@ -301,6 +325,7 @@ export function createBackend() {
     const saw = (sees(mine, 'cost') && !(same && sees(same, 'cost'))) || all;
     if (!same) mark.drop(ME);
     try { sessionStorage.clear(); if (why) sessionStorage.setItem(keyOf('shiji-why'), why); } catch {}
+    if (!all && !same && !ROOT && sees(mine, 'cost')) await lockUp(mine.dev).catch((e) => console.warn('成本', e));
     if (all) await store.clear(); else if (!same) await store.drop([...['costs', 'purchases', 'expenses'].map((t) => `${mine?.dev}:${t}`), ...(await store.all(`${mine?.dev}:out:`)).map((x) => x.key)]); // 同一個人的，重開時會照新的權限清
     // 通行證丟掉，下一個人登入會拿到新的。told：還沒跟資料庫說已經離開的話先留著，下次打開再補
     if (!same && told) await fb.signOut(auth).catch(() => {});

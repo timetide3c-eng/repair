@@ -94,8 +94,8 @@ footer a { color: #fff; } .own { font-size: 13px; line-height: 1.7; }
 fieldset > small { clear: both; display: block; padding-top: 8px; font-size: 15px; color: var(--red); font-weight: 600; }
 .strip { margin: 0 -12px; padding: 8px 14px; background: var(--amber); font-size: 14px; font-weight: 600; text-align: center; }
 </style>
-<link rel="stylesheet" href="look-board.css?v=25">
-<link rel="stylesheet" href="look-meter.css?v=25">
+<link rel="stylesheet" href="look-board.css?v=26">
+<link rel="stylesheet" href="look-meter.css?v=26">
 </head>
 <body>
 <p class="strip idle" id="idle" role="alert" hidden>還在填嗎？點一下畫面，不然 15 秒後會清空</p>
@@ -147,9 +147,9 @@ fieldset > small { clear: both; display: block; padding-top: 8px; font-size: 15p
   setTimeout(function () { if (!window.appReady) tell('這一頁還沒開完整，可能是網路太慢。等一下還是這樣的話，重新整理一次，或直接跟店員說。'); }, 12000);
 })();</script>
 <script type="module">
-import { BRANDS, FIREBASE, GUESS, ISSUES, MODELS, keyOf, pageUrl } from './config.js?v=25';
-import { dressed } from './shop.js?v=25';
-import { randomId, sendIn } from './inbox.js?v=25';
+import { BRANDS, FIREBASE, GUESS, ISSUES, MODELS, keyOf, pageUrl } from './config.js?v=26';
+import { dressed } from './shop.js?v=26';
+import { randomId, sendIn } from './inbox.js?v=26';
 
 const ask = new URLSearchParams(location.search), DEMO = ask.has('demo') || !!window.SHIJI_DEMO;
 const COUNTER = ask.has('counter'); // 店裡的平板給客人填：不連到別頁、不記住上一位打過的字，填完自動清空
@@ -158,7 +158,7 @@ const form = $('form');
 const numbers = (v) => (v.normalize ? v.normalize('NFKC') : v).replace(/\D/g, '');
 const tidy = (v) => { const d = numbers(v); return d.length >= 11 ? d.replace(/^(00)?8860?/, '0') : d; }, phoneOf = () => tidy(form.phone.value), PHONE = /^(09\d{8}|0[1-8]\d{7,8})$/;
 const imeiOf = (v) => { const t = v.normalize ? v.normalize('NFKC') : v; return (t.match(/\d{14,16}/) || [])[0] || numbers(t.replace(/imei\s*\d?\D/i, '')); }; // 貼「IMEI1 3569…」的，那個 1 不要算進去
-let id = randomId(), places = [], at = null; // places：有分店的時候可以選的店。at：這張單就是給這一家的
+let id = randomId(), places = [], at = null, used = false; // places：有分店的時候可以選的店。at：這張單就是給這一家的
 
 // 從「我的紀錄」過來的客人，姓名和電話幫他帶過來
 let me = null;
@@ -166,10 +166,11 @@ try { me = COUNTER ? null : JSON.parse(sessionStorage.getItem(keyOf('shiji-me'))
 if (me) { form.name.value = (me.name || '').slice(0, 30); form.phone.value = me.phone || ''; }
 // 填到一半去看別頁、手機把分頁關掉，回來還在（螢幕密碼不留）；送出或關掉分頁就沒了
 const KEEP = keyOf('shiji-form'), FIELDS = ['name', 'phone', 'contact', 'line', 'model', 'imei', 'desc'];
-const hold = () => { if (COUNTER) return; try { sessionStorage.setItem(KEEP, JSON.stringify({ ...Object.fromEntries(FIELDS.map((k) => [k, form[k].value])), brand: form.brand.value, issues: [...form.querySelectorAll('[name=issues]:checked')].map((i) => i.value) })); } catch (e) {} };
+const hold = () => { if (COUNTER) return; try { sessionStorage.setItem(KEEP, JSON.stringify({ ...Object.fromEntries(FIELDS.map((k) => [k, form[k].value])), brand: form.brand.value, issues: [...form.querySelectorAll('[name=issues]:checked')].map((i) => i.value), ...(used && { id }) })); } catch (e) {} };
 let kept = null;
 try { kept = COUNTER ? null : JSON.parse(sessionStorage.getItem(KEEP)); } catch (e) {}
 if (kept) FIELDS.forEach((k) => { form[k].value = kept[k] || form[k].value; });
+if (kept?.id) { id = kept.id; used = true; } // 按過送出、還不知道有沒有送到的，再送還是同一張
 $('mine').href = pageUrl('my.html', DEMO ? 'demo' : ''); $('home').href = pageUrl('', DEMO ? 'demo' : '') + '#guest';
 if (COUNTER) { $('wrap').classList.add('counter'); $('mine').hidden = true; $('home').removeAttribute('href'); form.autocomplete = 'off'; form.querySelectorAll('input, textarea').forEach((i) => { i.autocomplete = 'off'; }); }
 
@@ -196,8 +197,14 @@ function closed() { $('fail').textContent = '這家店暫時不能在線上填�
 const say = (name, text) => { const el = form.querySelector(`[data-err="${name}"]`); el.textContent = text; el.hidden = false; };
 
 async function send(data) {
-  if (DEMO) { (await import('./demo.js?v=25')).demoIntake({ id, ...data }); return; }
-  return sendIn('intakes', id, data);
+  if (DEMO) { (await import('./demo.js?v=26')).demoIntake({ id, ...data }); return; }
+  const again = used;
+  used = true; hold();
+  try { return await sendIn('intakes', id, data); } catch (x) {
+    if (!again || !(x.no || x.taken)) throw x;
+    id = randomId(); hold(); // 上一次其實送到了，但是後來又改過：當成新的一張
+    return sendIn('intakes', id, data);
+  }
 }
 
 form.addEventListener('submit', async (e) => {
@@ -254,7 +261,7 @@ function finish(data, contact) {
     $('after').textContent = ''; $('after').append(dl, p, again);
     if (DEMO && !COUNTER) { const a = document.createElement('a'); a.href = pageUrl('admin.html', 'demo'); a.textContent = '到後台看這張單'; a.style.marginLeft = '20px'; $('after').append(a); }
     $('after').hidden = false;
-    id = randomId();
+    id = randomId(); used = false;
     $('title').focus({ preventScroll: true });
   }, calm ? 0 : 480);
 }

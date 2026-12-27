@@ -1,19 +1,19 @@
 // settings.js：設定、匯出、立牌
-import { ALL, Auto, Chips, DEMO, Head, MOVE, OWNED, RENT, Row, S, SELL_WORDS, STATUS, TENANT, WARRANTY, ask, backend, brand, copy, csv, customerOf, daysAgo, device, dueOf, extraOf, gotOf, html, keyOf, multi, myName, nowT, partsCost, partsOf, payName, quit, save, set, shopAt, short, showDate, showPhone, showTime, siteUrl, storeName, stores, toast, useState, vendorName, ymd, isCare } from './core.js?v=25';
-import { settle } from './money.js?v=25';
-import { PaperSettings, standOut, useQr } from './paper.js?v=25';
-import { TAG } from './label.js?v=25';
-import { AGREE, agreeText, keepDays } from './check.js?v=25';
-import { DEED, deedText, sellText } from './seller.js?v=25';
-import { eachOf } from './ng.js?v=25';
-import { saleName } from './sales.js?v=25';
-import { PHONE_STATUS, batteryText } from './phones.js?v=25';
-import { StoresBox } from './stores.js?v=25';
-import { BrandBox, LeaseBox } from './lease.js?v=25';
-import { idleMinutes, setIdle } from './door.js?v=25';
-import { People, permText } from './people.js?v=25';
-import { Trail } from './trail.js?v=25';
-import { Restore, exportAll } from './restore.js?v=25';
+import { ALL, Auto, Chips, DEMO, Head, MOVE, OWNED, RENT, Row, S, SELL_WORDS, STATUS, TENANT, WARRANTY, ask, backend, brand, copy, csv, customerOf, daysAgo, device, dueOf, extraOf, gotOf, html, keyOf, multi, myName, nowT, partsCost, partsOf, payName, quit, save, set, shopAt, short, showDate, showPhone, showTime, siteUrl, storeName, stores, toast, useState, vendorName, ymd, isCare } from './core.js?v=26';
+import { settle } from './money.js?v=26';
+import { PaperSettings, standOut, useQr } from './paper.js?v=26';
+import { TAG } from './label.js?v=26';
+import { AGREE, agreeText, keepDays } from './check.js?v=26';
+import { DEED, deedText, sellText } from './seller.js?v=26';
+import { eachOf } from './ng.js?v=26';
+import { saleName } from './sales.js?v=26';
+import { PHONE_STATUS, batteryText } from './phones.js?v=26';
+import { StoresBox } from './stores.js?v=26';
+import { BrandBox, LeaseBox } from './lease.js?v=26';
+import { idleMinutes, setIdle } from './door.js?v=26';
+import { People, permText } from './people.js?v=26';
+import { Trail } from './trail.js?v=26';
+import { Restore, exportAll } from './restore.js?v=26';
 
 // ═════════ 設定 ═════════
 
@@ -102,7 +102,7 @@ function exportCsv(kind) {
 async function sellersCsv() {
   try {
     const rows = (await backend.whole('buys')).sort((a, b) => b.t - a.t);
-    csv(`${short()}收購登記_${ymd()}`, [['日期', (d) => ymd(d.t)], ['手機', (d) => d.title], ['IMEI', (d) => d.imei, 1], ['價錢', (d) => d.price], ['姓名', (d) => d.name], ['證件號碼', (d) => d.idNo, 1], ['電話', (d) => showPhone(d.phone), 1], ['地址', (d) => d.addr], ['購買證明', (d) => d.proof], ['核對過', (d) => d.ticks], ['簽名', (d) => (d.path || d.form?.path ? '簽了' : '')], ['經手', (d) => d.by]], rows);
+    csv(`${short()}收購登記_${ymd()}`, [['日期', (d) => ymd(d.t)], ['手機', (d) => d.title], ['IMEI', (d) => d.imei, 1], ['價錢', (d) => d.price], ['姓名', (d) => d.name], ['證件號碼', (d) => d.idNo, 1], ['電話', (d) => showPhone(d.phone), 1], ['住址', (d) => d.addr], ['購買證明', (d) => d.proof], ['核對過', (d) => d.ticks], ['簽名', (d) => (d.path || d.form?.path ? '簽了' : '')], ['經手', (d) => d.by]], rows);
     toast(`已匯出 ${rows.length} 筆收購登記`);
   } catch (e) { console.error(e); toast('讀不到，檢查一下網路', { bad: true }); }
 }

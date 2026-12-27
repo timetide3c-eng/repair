@@ -1,13 +1,13 @@
 // mall.js：客人看的商城。商品是後台照庫存整理好的一份（shelf），這裡只讀那一份，讀不到庫存
-import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=25';
-import { BASE, FIREBASE, OWNED, TENANT, keyOf, pageUrl } from './config.js?v=25';
-import { firstOf, gone, lastBrand, okLogo, shopInfo, tabIcon } from './shop.js?v=25';
-import { okPic } from './idphoto.js?v=25';
-import { randomId, sendIn } from './inbox.js?v=25';
-import { badPassword } from './pass.js?v=25';
-import { DOWN, WAIT, cleanPhone, connect, okPhone, showPhone } from './member.js?v=25';
+import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=26';
+import { BASE, FIREBASE, OWNED, TENANT, keyOf, pageUrl } from './config.js?v=26';
+import { firstOf, gone, lastBrand, okLogo, shopInfo, tabIcon } from './shop.js?v=26';
+import { okPic } from './idphoto.js?v=26';
+import { randomId, sendIn } from './inbox.js?v=26';
+import { badPassword } from './pass.js?v=26';
+import { DOWN, WAIT, cleanPhone, connect, okPhone, showPhone } from './member.js?v=26';
 
-const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO, demo = () => import('./demo.js?v=25');
+const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO, demo = () => import('./demo.js?v=26');
 const money = (n) => '$' + Math.round(n || 0).toLocaleString('en-US');
 const back = pageUrl('', DEMO ? 'demo' : '') + '#guest';
 
@@ -50,7 +50,7 @@ function Photos({ g }) {
 // ── 預訂 ──
 // 要先登入：在店裡設過密碼的用原來那一組；沒來過的，填了電話和密碼就當場開一個（member.js）
 let link; // 按了預訂才去連，只連一次
-const member = () => (link ||= connect(DEMO).catch((e) => { link = null; throw e; }));
+const member = () => (link = link || connect(DEMO).catch((e) => { link = null; throw e; }));
 const ME = keyOf('shiji-me'), saved = () => { try { return JSON.parse(sessionStorage.getItem(ME)) || {}; } catch { return {}; } }, keep = (x) => { try { sessionStorage.setItem(ME, JSON.stringify({ ...saved(), ...x })); } catch {} };
 
 function Door({ note, onIn }) {
@@ -77,7 +77,7 @@ function Book({ g }) {
 }
 
 function Order({ g, who, onOut }) {
-  const [f, setF] = useState(() => ({ name: saved().name || '', note: '', qty: 1 })), [err, setErr] = useState({}), [state, setState] = useState(''), key = useRef(randomId());
+  const [f, setF] = useState(() => ({ name: saved().name || '', note: '', qty: 1 })), [err, setErr] = useState({}), [state, setState] = useState(''), key = useRef(randomId()), last = useRef(''), sent = useRef([]); // sent：按過送出的編號，可能其實送到了
   const change = (k) => (e) => { setErr({}); setF((o) => ({ ...o, [k]: e.target.value })); }, most = g.left >= 4 ? 10 : g.left, mine = pageUrl('my.html', DEMO ? 'demo' : '');
   const send = async (e) => {
     e.preventDefault();
@@ -85,16 +85,31 @@ function Order({ g, who, onOut }) {
     setState('sending');
     const live = await getShelf().catch(() => null); // 頁面開很久了，可能已經被別人訂走
     if (live && !live.some((x) => x.id === g.id)) { setErr({ all: '不好意思，這樣商品剛剛賣掉或下架了。' }); return setState(''); }
+    const sig = JSON.stringify([f.name.trim(), f.note.trim(), f.qty]);
+    if (last.current && last.current !== sig) key.current = randomId(); // 改過內容再送，是新的一筆
+    last.current = sig;
     const data = { name: f.name.trim(), phone: who.phone, item: g.id, title: g.name.slice(0, 80), price: g.price, qty: f.qty, note: f.note.trim(), ...(g.store && { store: g.store }), ...(who.self && { self: true, key: key.current }) };
     try {
-      const m = await member(), had = await m.list(who);
+      const m = await member(), keyOfOrder = (o) => o.key || o.id, arrived = (list) => list.some((o) => keyOfOrder(o) === key.current);
+      let had = await m.list(who);
       // 上一次按其實送到了，只是沒收到回覆：不要再訂一筆
-      if (!had.some((o) => o.id === key.current || o.key === key.current)) {
+      if (!arrived(had)) {
+        // 送到以後又改了數量或留言：舊的先取消
+        const old = had.filter((o) => sent.current.includes(keyOfOrder(o)) && !o.status);
+        for (const o of old) await m.cancel(o.id).catch(() => {});
+        if (old.length) had = await m.list(who);
         // 自己設密碼的，一支電話最多同時訂五樣，編號是電話加 1 到 5（資料庫規則會擋）
-        const n = who.self && [1, 2, 3, 4, 5].find((i) => !had.some((o) => o.id === `${who.phone}-${i}`));
-        if (who.self && !n) { setErr({ all: '你已經訂了五樣。先到「我的預訂」取消不要的，或直接打給店家。' }); return setState(''); }
-        const id = n ? `${who.phone}-${n}` : key.current;
-        if (DEMO) (await demo()).demoOrder({ id, ...data }); else await sendIn('orders', id, data, [], await m.token());
+        const free = who.self ? [1, 2, 3, 4, 5].map((n) => `${who.phone}-${n}`).filter((id) => !had.some((o) => o.id === id)) : [key.current];
+        if (!free.length) { setErr({ all: '你已經訂了五樣。先到「我的預訂」取消不要的，或直接打給店家。' }); return setState(''); }
+        sent.current = [...sent.current, key.current];
+        for (const [i, id] of free.entries()) {
+          try { if (DEMO) (await demo()).demoOrder({ id, ...data }); else await sendIn('orders', id, data, [], await m.token()); break; } catch (x) {
+            // 被擋下來：可能其實送到了；也可能這個編號還佔著（店家重設過密碼，以前訂的這裡看不到），換下一個
+            if (!x.no && !x.taken) throw x;
+            if (arrived(await m.list(who))) break;
+            if (i === free.length - 1) throw x;
+          }
+        }
       }
       keep({ name: data.name });
       setState('done');
@@ -133,8 +148,14 @@ function Item({ g, closed, onClose }) {
 const pick = () => { try { return decodeURIComponent(location.hash.slice(1)); } catch { return ''; } };
 function App() {
   const [rows, setRows] = useState(null), [err, setErr] = useState(''), [shop, setShop] = useState(null), [tab, setTab] = useState(''), [open, setOpen] = useState(pick()), foot = useRef();
-  useEffect(() => { shopInfo(foot.current, DEMO).then((s) => { if (s.gone || s.shut) return gone(s.name); if (TENANT) { own = s; document.title = `商城｜${s.name}`; tabIcon(s); } setShop(s); }).catch(() => setShop({})); getShelf().then(setRows, (e) => { console.error(e); setErr('商品讀不到，檢查一下網路再重新整理。'); }); let at = Date.now(); const again = () => { if (document.hidden || Date.now() - at < 15e3) return; at = Date.now(); getShelf().then(setRows, () => {}); }, f = () => { setOpen(pick()); again(); }; addEventListener('hashchange', f); document.addEventListener('visibilitychange', again); return () => { removeEventListener('hashchange', f); document.removeEventListener('visibilitychange', again); }; }, []); // 切回這一頁、點開商品的時候，順便看清單有沒有換過
-  const kinds = useMemo(() => [...new Set((rows || []).map((g) => g.k))].sort((a, b) => (b === '手機') - (a === '手機')), [rows]), list = (rows || []).filter((g) => !tab || g.k === tab), g = open && rows?.find((x) => x.id === open), off = shop && !DEMO && !shop.mall;
+  useEffect(() => {
+    const about = () => shopInfo(foot.current, DEMO).then((s) => { if (s.gone || s.shut) return gone(s.name); if (s.bad) return setShop((old) => old || s); if (TENANT) { own = s; document.title = `商城｜${s.name}`; tabIcon(s); } setShop(s); }), goods = () => getShelf().then((r) => { setRows(r); setErr(''); });
+    about().catch(() => setShop({ bad: true })); goods().catch((e) => { console.error(e); setErr('商品讀不到，檢查一下網路再重新整理。'); });
+    // 切回這一頁、點開商品的時候，順便看清單有沒有換過、商城開了沒
+    let at = Date.now(); const again = () => { if (document.hidden || Date.now() - at < 15e3) return; at = Date.now(); goods().catch(() => {}); about().catch(() => {}); }, f = () => { setOpen(pick()); again(); };
+    addEventListener('hashchange', f); document.addEventListener('visibilitychange', again); return () => { removeEventListener('hashchange', f); document.removeEventListener('visibilitychange', again); };
+  }, []);
+  const kinds = useMemo(() => [...new Set((rows || []).map((g) => g.k))].sort((a, b) => (b === '手機') - (a === '手機')), [rows]), list = (rows || []).filter((g) => !tab || g.k === tab), g = open && rows?.find((x) => x.id === open), off = shop && !DEMO && !shop.mall && !shop.bad;
   const close = () => { history.replaceState(null, '', location.pathname + location.search); setOpen(''); };
   return html`${DEMO && html`<p class="strip">示範版，都是假資料</p>`}<header><${Brand} /></header>
     <main><h1>商城</h1><p class="lead">喜歡的先預訂，到店看過再付錢</p>

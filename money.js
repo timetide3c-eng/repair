@@ -1,7 +1,7 @@
 // money.js：錢的進出。報表和交班都從這裡算，兩邊的數字才會一樣。
-import { ALL, OPEN, PAY_NAMES, S, backend, can, customerOf, dayAt, device, dueOf, gotOf, hereStore, inStore, isCash, midnight, money, multi, myName, myStores, now, nowT, payName, paysOf, put, storeAt, up, vendorName, ymd } from './core.js?v=25';
-import { saleName } from './sales.js?v=25';
-import { phoneName } from './phones.js?v=25';
+import { ALL, OPEN, PAY_NAMES, S, backend, can, customerOf, dayAt, device, dueOf, gotOf, hereStore, inStore, isCash, midnight, money, multi, myName, myStores, now, nowT, payName, paysOf, put, showDate, storeAt, up, vendorName, ymd } from './core.js?v=26';
+import { saleName } from './sales.js?v=26';
+import { phoneName } from './phones.js?v=26';
 
 // 只知道日期的：當天記的用記的時間，事後補記的算那天中午。日期打到未來的，當作記的那天
 // 之後把日期改晚，記的時間也要跟著改成現在，不然會當成打到未來
@@ -41,12 +41,14 @@ export function everyMoney() {
   for (const x of returns) if (x.status === 'refund' && x.refund) add(x, { key: 'returns_' + x.id, g: 'refund', kind: '廠商退款', t: x.doneAt, what: x.name, who: vendorName(x), in: x.refund, by: x.payBy, href: '#/n/' + x.id });
   // 作廢時廠商退回來的現金放回錢櫃，不算收入
   for (const x of purchases) if (x.voided && x.backAt) add(x, { key: 'purchases_' + x.id, only: true, kind: '放進錢櫃', t: x.backAt, what: `廠商退款：${vendorName(x) || '沒填廠商'}`, in: x.total, href: '#/i/' + x.id });
+  for (const x of purchases) if (x.voided && x.backAt && x.gone?.paid) add(x, { key: `purchases_${x.id}_was`, only: true, kind: `付過，${showDate(x.backAt)} 退回來了`, t: x.gone.paid, what: vendorName(x) || '沒填廠商', out: x.total, href: '#/i/' + x.id });
   for (const x of purchases) if (!x.voided && x.paidAt) add(x, { key: 'purchases_' + x.id, g: 'buy', kind: '進貨', t: x.paidAt, what: x.items.map((i) => (i.qty > 1 ? `${i.name}×${i.qty}` : i.name)).join('、'), who: vendorName(x), out: x.total, by: x.payBy, href: '#/i/' + x.id });
   for (const e of expenses) add(e, { g: 'misc', kind: e.cat, t: midnight(dayOf(e.date, e.madeAt || e.createdAt)), day: true, what: e.note, out: e.amount, by: 'bank', edit: { ...e, pay: 'bank' } });
   for (const e of drawer) {
     const made = e.madeAt || e.createdAt, at = when(e.date, made);
     if (e.kind === 'out') add(e, { g: 'misc', kind: e.cat, t: midnight(dayOf(e.date, made)), day: true, at, what: e.note, out: e.amount, edit: { ...e, pay: 'cash' } });
     else add(e, { only: true, kind: e.kind === 'add' ? '放進錢櫃' : '從錢櫃收走', t: at, at, what: e.note, who: e.by, [e.kind === 'add' ? 'in' : 'out']: e.amount, edit: e });
+    for (const u of e.undo || []) add(e, { only: true, kind: `收過，${showDate(at)} 退掉了`, t: u.t, what: e.note, in: u.v, store: u.s ?? (e.store || '') });
   }
   seen = keys;
   part = {};
@@ -134,7 +136,8 @@ export const gapOf = (c) => (c.off == null && c.secret ? '差多少由老闆對'
 export const gapText = (off) => (off == null ? '' : off === 0 ? '剛剛好' : off < 0 ? `少 ${money(-off)}` : `多 ${money(off)}`);
 
 // 只動錢櫃的進出：放零錢、老闆收走、退現金給客人
-export const cashOp = (kind, amount, note, cat = '') => put('drawer', backend.newId(), { kind, amount, note, cat, date: ymd(), by: myName(), madeAt: nowT(), createdAt: now() });
+// undo：退的是以前哪幾筆 [{ t 那時候的時間, v 金額, s 哪一家店 }]。那時候錢真的有進錢櫃，之前那一班才對得起來
+export const cashOp = (kind, amount, note, undo) => put('drawer', backend.newId(), { kind, amount, note, cat: '', date: ymd(), by: myName(), madeAt: nowT(), createdAt: now(), ...(undo && { undo }) });
 // 這筆現金已經算進之前的交班了嗎？算過的話，作廢時錢要從現在的錢櫃拿
 // 這個時間點的現金，已經不算在現在的錢櫃裡了（交過班，或還沒開始用錢櫃以前的）
 export const passed = (at, id = hereStore()) => at <= (tallies(id)[0]?.at ?? midnight(nowT()) - 1);
@@ -142,6 +145,7 @@ export const passed = (at, id = hereStore()) => at <= (tallies(id)[0]?.at ?? mid
 export function recount(c) {
   if (c.kind !== 'close' || c.due == null || !can('cost')) return null;
   const id = c.store || '', last = tallies(id).find((x) => x.at < c.at), due = c.start + flow(id, last ? last.at : midnight(c.at) - 1, c.at).change;
+  if (S.all.closes.some((x) => x.voided && x.gone?.t > c.at && (x.store || '') === id && x.at < c.at && x.at > (last ? last.at : 0))) return null; // 中間那班之後才作廢的，接不起來
   return due === c.due || (last ? last.keep : 0) !== c.start ? null : { due, off: c.count - due };
 }
 export const counted = (at) => { const base = tallies(hereStore())[0]; return !!base && at <= base.at; };

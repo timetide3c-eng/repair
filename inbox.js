@@ -1,5 +1,5 @@
 // inbox.js：客人送東西進來。手機回收同意書不用登入，送出以後連自己都讀不到；商城預訂要登入
-import { BASE, FIREBASE } from './config.js?v=25';
+import { BASE, FIREBASE } from './config.js?v=26';
 
 const root = ['projects', FIREBASE.projectId, 'databases/(default)/documents'].join('/'), path = (...p) => [root, ...BASE, ...p].join('/');
 const typed = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'number' ? { integerValue: String(v) } : typeof v === 'boolean' ? { booleanValue: v } : { stringValue: v }]));
@@ -21,19 +21,20 @@ export async function sendIn(kind, id, data, more = [], token = '') {
     { update: { ...slot, fields: typed({ id }) }, updateMask: { fieldPaths: ['id'] }, updateTransforms: [{ fieldPath: 'n', increment: { integerValue: '1' } }, now('at')], currentDocument: { exists: true } },
     { update: { ...slot, fields: typed({ id, n: 1 }) }, updateTransforms: [now('from'), now('at')] }, // 今天的第一份
   ];
-  let status;
+  let status, clash = false; // clash：同一秒也有別人在送，資料庫請我們再送一次
   for (let turn = 0; turn < 4; turn++) {
     if (turn) await new Promise((ok) => setTimeout(ok, 250 * turn + Math.random() * 500));
-    let clash = false; // 同一秒也有別人在送，資料庫請我們再送一次
-    for (const count of counts) {
+    const list = turn && !clash ? counts.slice(0, 1) : counts; // 剛剛兩種都被擋：可能別人剛好先送了今天的第一份，再加一次就好
+    clash = false;
+    for (const count of list) {
       status = await post(count ? [...writes, count] : writes, token);
       if (status === 200) return;
       if (!REFUSED.includes(status)) break;
-      clash ||= status === 409;
+      clash = clash || status === 409; // 不能寫 ||=，iOS 13 看不懂
     }
     // 被擋下來，也可能是前一次其實有送到、只是沒收到回覆：同一份再送一次（不含照片），收的話就是已經在裡面了。預訂在送之前就查過了（mall.js）
     if (kind !== 'orders' && REFUSED.includes(status) && (await post([{ ...writes[0], currentDocument: { exists: true } }], token)) === 200) return;
-    if (!clash) break;
+    if (!clash && (turn || counts.length < 2 || status !== 403)) break;
   }
-  throw Object.assign(new Error('HTTP ' + status), { shut: BASE.length > 0 && status === 403, no: status === 403 });
+  throw Object.assign(new Error('HTTP ' + status), { shut: BASE.length > 0 && status === 403, no: status === 403, taken: status === 409 }); // taken：太多人同時送，或這個編號已經有了
 }

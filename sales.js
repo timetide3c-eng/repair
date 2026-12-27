@@ -1,8 +1,8 @@
 // sales.js：賣配件
-import { BackBar, Head, Loading, Missing, Pane, PayBy, Row, S, Slip, Who, amt, ask, backend, can, customerOf, customerOps, daysAgo, findByPhone, finder, gone, html, inc, isCash, anyPart, logged, money, myName, now, nowT, okPhone, orderDone, partMove, payName, put, replace, save, showDate, showPhone, showTime, tagOf, toNum, up, useRef, useState, norm, toast } from './core.js?v=25';
-import { cashOp, counted } from './money.js?v=25';
-import { PrintButton, saleSlip } from './paper.js?v=25';
-import { ScanButton, tagsIn } from './camera.js?v=25';
+import { BackBar, Head, Loading, Missing, Pane, PayBy, Row, S, Slip, Who, amt, ask, backend, can, customerOf, customerOps, daysAgo, findByPhone, finder, gone, html, inc, isCash, anyPart, logged, money, myName, now, nowT, okPhone, orderDone, partMove, payName, put, replace, save, showDate, showPhone, showTime, tagOf, toNum, up, useRef, useState, norm, toast } from './core.js?v=26';
+import { cashOp, counted } from './money.js?v=26';
+import { PrintButton, saleSlip } from './paper.js?v=26';
+import { ScanButton, tagsIn } from './camera.js?v=26';
 
 export function saleOps(f) {
   const id = backend.newId();
@@ -81,7 +81,7 @@ function Sale({ x }) {
     const old = isCash(x.payBy) && counted(x.at || x.createdAt);
     const r = await ask({ still: () => !S.sales.find((y) => y.id === x.id)?.voided, title: '作廢這筆銷售？', body: '東西會加回庫存，報表和客人的紀錄也會拿掉。', ok: '作廢', red: true, check: old ? `從錢櫃退 ${money(x.total)} 現金給客人` : '' });
     if (!r) return;
-    const ops = [up('sales', x.id, { voided: true, gone: gone() }), ...(old && r.tick ? [cashOp('take', x.total, `退客人：${saleName(x)}`.slice(0, 60))] : [])];
+    const ops = [up('sales', x.id, { voided: true, gone: gone() }), ...(old && r.tick ? [cashOp('take', x.total, `退客人：${saleName(x)}`.slice(0, 60), [{ t: x.at || x.createdAt, v: x.total }])] : [])];
     for (const i of x.items) if (anyPart(i.partId)) ops.push(up('parts', i.partId, { qty: inc(i.qty) }), partMove(i.partId, { kind: 'void', delta: i.qty, saleId: x.id }));
     save(ops, '已作廢，庫存已加回');
   };

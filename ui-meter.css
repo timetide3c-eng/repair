@@ -27,7 +27,7 @@
   --well: #1F1C1A;         /* 讀數窗 */
   --edge: #877D72;         /* 欄位的框 */
   --go: #23778D;
-  --go-d: #2D8CA4;
+  --go-d: #1B6478;
   --stub: 78px;
   --nav: 56px;
 }
@@ -95,6 +95,7 @@
 [data-ui="meter"] .slip .l2.wrap2 { flex: 1 1 0; min-width: 28%; } /* 位子不夠時先縮長的那一段 */
 [data-ui="meter"] .slip .l2 + .l2 { flex-shrink: 1000; margin-left: auto; max-width: 68%; text-align: right; }
 [data-ui="meter"] .slip .l2.alert { flex-shrink: 0; } /* 紅字不能縮掉 */
+[data-ui="meter"] .slip .l2 + .l2 { max-width: 100%; } [data-ui="meter"] .slip .l2 + .l2.wrap2 { flex-basis: auto; } [data-ui="meter"] .slip .l2:has(.alert) { white-space: normal; }
 [data-ui="meter"] .slip .l2.used-n { flex: 1 0 100%; max-width: 100%; margin-left: 0; text-align: left; white-space: normal; }
 [data-ui="meter"] a.slip:hover, [data-ui="meter"] a.slip:hover .in { background: #36322E; }
 [data-ui="meter"] a.slip[aria-current], [data-ui="meter"] a.slip[aria-current] .in { background: #453F3A; }

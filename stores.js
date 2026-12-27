@@ -1,6 +1,6 @@
 // stores.js：分店。選哪一家店、調貨、轉到別家店修、設定裡的分店名單。只有一家店的時候都不會出現
-import { ALL, Auto, Chips, Modal, Row, S, STATUS, ask, backend, can, customerOf, device, go, html, inStore, inc, logged, movedTo, multi, myStores, norm, now, opened, partMove, put, save, setStore, storeName, storeOf, stores, tail, toNum, toast, up, useEffect, useState } from './core.js?v=25';
-import { phoneName } from './phones.js?v=25';
+import { ALL, Auto, Chips, Modal, Row, S, STATUS, ask, backend, can, customerOf, device, go, html, inStore, inc, logged, movedTo, multi, myStores, norm, now, opened, partMove, put, replace, save, setStore, storeName, storeOf, stores, tail, toNum, toast, up, useEffect, useState } from './core.js?v=26';
+import { phoneName } from './phones.js?v=26';
 
 // ═════════ 選店 ═════════
 
@@ -20,13 +20,16 @@ function Away({ x, tab }) {
 }
 // 從客人送來的那一份開新的（維修單、收手機、賣商城的東西）：他選了哪一家，就在哪一家開
 const FROM = { t: ['i', 'intakes'], h: ['s', 'sells'], k: ['o', 'orders'] };
+let was = ''; // 這台本來就在這家店看著的那一筆。別台把它轉走了，這台也不要跟著換店
 let left = ''; // 剛轉走的那一筆：回到清單以前，畫面不要跟著換到那家店，不然接下來收的錢會記錯店
 export function gateOf(r) {
   if (!multi()) return null;
-  if (!myStores().length) return html`<section class="list wide-page"><div class="sheet pickstore"><div class="sec"><h2>你上班的店已經關了</h2><p>請老闆到「設定」的「員工」，改一下你在哪家店上班。</p></div></div></section>`;
+  if (r.tab !== 's' && !myStores().length) return html`<section class="list wide-page"><div class="sheet pickstore"><div class="sec"><h2>你上班的店已經關了</h2><p>請老闆到「設定」的「員工」，改一下你在哪家店上班。</p><p class="fine">要換別人登入、登出，按「設定」。</p></div></div></section>`;
   if (r.id !== left) left = '';
+  if (r.id !== was) was = '';
   const fresh = r.id === 'new', [q, box] = FROM[r.tab] || [], from = fresh && q && r.q.get(q) && (S.all[box] || []).find((x) => x.id === r.q.get(q)) || (fresh && r.tab === 'k' && S.byPart.get(r.q.get('p'))), x = opened(r) || from;
   if (x && x.id === left) return null;
+  if (opened(r) && inStore(x)) was = x.id; else if (x && x.id === was) return html`<${Away} x=${x} tab=${r.tab} />`;
   if (x && (!inStore(x) || (from && S.store === ALL))) return myStores().some((s) => s.id === (x.store || '')) ? html`<${Hop} to=${x.store || ''} />` : html`<${Away} x=${x} tab=${r.tab} />`;
   return S.store === ALL && (fresh || r.tab === 'd') ? html`<${Pick} />` : null;
 }
@@ -53,8 +56,8 @@ export function SendPart({ p, onClose }) {
   return html`<${SendTo} title=${`調貨：${p.name}`} from=${p.store} ok="調過去" bad=${!n || n > p.qty} onClose=${onClose} onSend=${(to) => save(sendOps(p, to, n), `${n} 個調到${storeName(to)}了`)} note="兩家店的庫存會一起改，不算收入也不算支出。">
     <label><p style="margin:14px 0 8px">幾個（這裡有 ${p.qty}）</p><input class="big-in" inputmode="numeric" value=${v} onInput=${(e) => setV(e.target.value.replace(/\D/g, '').slice(0, 5))} /></label></${SendTo}>`;
 }
-export const SendPhone = ({ h, onClose }) => html`<${SendTo} title=${`調到別家店：${phoneName(h)}`} from=${h.store} ok="調過去" onClose=${onClose} onSend=${(to) => { left = h.id; save([up('phones', h.id, { ...movedTo(h, to), log: logged('move', `從${storeName(h.store)}調到${storeName(to)}`) })], `調到${storeName(to)}了`); go('h'); }} note="買進來花的錢，還是算在原本那家店。" />`;
-export const SendTicket = ({ t, onClose }) => html`<${SendTo} title="轉到別家店修" from=${t.store} ok="轉過去" onClose=${onClose} onSend=${(to) => { left = t.id; save([up('tickets', t.id, { ...movedTo(t, to), log: logged('edit', `從${storeName(t.store)}轉到${storeName(to)}`) })], `轉到${storeName(to)}了`); go('t'); }} note="單號不變。已經收的訂金、用掉的料件，還是算在原本那家店；之後收的錢算新的店。" />`;
+export const SendPhone = ({ h, onClose }) => html`<${SendTo} title=${`調到別家店：${phoneName(h)}`} from=${h.store} ok="調過去" onClose=${onClose} onSend=${(to) => { left = h.id; save([up('phones', h.id, { ...movedTo(h, to), log: logged('move', `從${storeName(h.store)}調到${storeName(to)}`) })], `調到${storeName(to)}了`); replace('h'); }} note="買進來花的錢，還是算在原本那家店。" />`;
+export const SendTicket = ({ t, onClose }) => html`<${SendTo} title="轉到別家店修" from=${t.store} ok="轉過去" onClose=${onClose} onSend=${(to) => { left = t.id; save([up('tickets', t.id, { ...movedTo(t, to), log: logged('edit', `從${storeName(t.store)}轉到${storeName(to)}`) })], `轉到${storeName(to)}了`); replace('t'); }} note="單號不變。已經收的訂金、用掉的料件，還是算在原本那家店；之後收的錢算新的店。" />`;
 
 // ═════════ 設定 ═════════
 

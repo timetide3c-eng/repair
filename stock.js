@@ -1,11 +1,11 @@
 // stock.js：料件庫存
-import { Auto, BackBar, Chips, Head, Missing, Modal, NumberDialog, PART_CATS, Pane, Row, S, Slip, amt, ask, backend, can, canStock, copy, cx, digits, elsewhere, finder, go, gone, guessCat, html, inc, keyOf, midnight, money, norm, now, nowT, partMove, put, replace, save, showTime, storeName, tagOf, toNum, toast, up, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=25';
-import { PayChips, SnapButton, purchaseOps } from './purchases.js?v=25';
-import { MoveText, NgDialog } from './ng.js?v=25';
-import { SendPart, mayMove } from './stores.js?v=25';
-import { MallSec } from './shelf.js?v=25';
-import { LabelButton, partTag } from './label.js?v=25';
-import { FindScan } from './tickets.js?v=25';
+import { ALL, Auto, BackBar, Chips, Head, Missing, Modal, NumberDialog, PART_CATS, Pane, Row, S, Slip, amt, ask, backend, can, canStock, copy, cx, digits, elsewhere, finder, go, gone, guessCat, html, inc, keyOf, midnight, money, multi, norm, now, nowT, partMove, put, replace, save, showTime, storeName, tagOf, toNum, toast, up, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=26';
+import { PayChips, SnapButton, purchaseOps } from './purchases.js?v=26';
+import { MoveText, NgDialog } from './ng.js?v=26';
+import { SendPart, mayMove } from './stores.js?v=26';
+import { MallSec } from './shelf.js?v=26';
+import { LabelButton, partTag } from './label.js?v=26';
+import { FindScan } from './tickets.js?v=26';
 
 // ═════════ 料件庫存 ═════════
 
@@ -25,7 +25,7 @@ export function usageOf(moves, t = nowT()) {
   }
   // 一張單一張單分開算，不到 0 的當 0：今天退回以前用的，才不會扣到別張單
   for (const x of jobs.values()) { const u = out.get(x.id) || { d7: 0, d30: 0 }, d7 = Math.max(0, x.d7); u.d7 += d7; u.d30 += Math.max(d7, x.d30); out.set(x.id, u); }
-  for (const [id, u] of out) u.rate = u.d30 / Math.min(30, Math.max(7, Math.round((today - first.get(id)) / 864e5) + 1));
+  for (const [id, u] of out) u.rate = u.d30 / Math.min(30, Math.max(7, Math.round((today - Math.min(first.get(id), midnight(S.byPart.get(id)?.createdAt || t))) / 864e5) + 1));
   return out;
 }
 const NONE = { d7: 0, d30: 0, rate: 0 };
@@ -45,7 +45,7 @@ export function Parts({ id }) {
   const [tab, setTab] = useState('all');
   const [kw, setKw] = useState('');
   const [max, setMax] = useState(80);
-  const [paste, setPaste] = useState(false), [sort, setSort] = useState(savedSort);
+  const [paste, setPaste] = useState(false), [sort, setSort] = useState(savedSort), toPaste = () => (multi() && S.store === ALL ? toast('先在最上面選一家店，再貼上', { bad: true }) : setPaste(true));
   const all = S.parts || [], used = useMemo(() => usageOf(S.moves || []), [S.moves]), use = (p) => used.get(p.id) || NONE;
   const soon = (p) => !isLow(p) && daysOf(p, use(p)) <= 7, needs = (p) => isLow(p) || soon(p); // 照用量看，一個禮拜內會用完的也算該補貨
   const cats = useMemo(() => PART_CATS.map((c) => [c, all.filter((p) => p.cat === c).length]).filter((x) => x[1]), [all]);
@@ -65,8 +65,8 @@ export function Parts({ id }) {
     <div class="slips">${rows.slice(0, max).map((p) => html`<${Slip} key=${p.id} href=${'#/p/' + p.id} on=${p.id === id} tint=${p.qty <= 0 ? 'pink' : needs(p) ? 'yellow' : 'grey'} stub=${p.qty} sub=${p.qty <= 0 ? '沒貨' : isLow(p) ? '該補貨' : soon(p) ? '快用完' : '個'} title=${p.name}>
       <span class="l2">${[tagOf(p), p.place && `放在 ${p.place}`, cost && p.cost != null && `進價 ${money(p.cost)}`, p.price ? `報價 ${money(p.price)}` : ''].filter(Boolean).join('，') || p.cat}</span><span class="l2 used-n">${usedText(use(p))}${lastText(p, use(p))}${tab === 'low' ? html`，<b>叫 ${wantOf(p, use(p))} 個</b>` : ''}</span></${Slip}>`)}</div>
     ${rows.length > max && html`<button class="btn line more" onClick=${() => setMax(max + 100)}>再看 ${Math.min(100, rows.length - max)} 項</button>`}
-    ${rows.length === 0 && html`<div class="empty"><p>${all.length ? '找不到符合的料件。' : cost ? '還沒有料件。拍一張進貨單，系統會自己建好；有 Excel 清單也可以整批貼上。' : '還沒有料件。'}</p>${!all.length && stock && html`<button class="btn line" onClick=${() => setPaste(true)}>整批貼上清單</button>`}</div>`}
-    ${rows.length > 0 && !k && stock && html`<p style="padding-top:14px;text-align:center"><button class="plain" onClick=${() => setPaste(true)}>整批貼上清單</button></p>`}
+    ${rows.length === 0 && html`<div class="empty"><p>${all.length ? '找不到符合的料件。' : cost ? '還沒有料件。拍一張進貨單，系統會自己建好；有 Excel 清單也可以整批貼上。' : '還沒有料件。'}</p>${!all.length && stock && html`<button class="btn line" onClick=${toPaste}>整批貼上清單</button>`}</div>`}
+    ${rows.length > 0 && !k && stock && html`<p style="padding-top:14px;text-align:center"><button class="plain" onClick=${toPaste}>整批貼上清單</button></p>`}
   </section>
   <${Pane} id=${id} empty="點左邊的料件看內容和進出紀錄">
     ${id === 'new' && stock ? html`<${NewPart} />` : current ? html`<${Part} key=${id} p=${current} />` : html`<${Missing} what="這個料件" to="料件庫存" />`}
@@ -186,7 +186,7 @@ export function readPaste(text) {
   if (heads.filter(Boolean).length >= 2) { order = heads; lines.shift(); }
   return lines.map((cells) => {
     const r = {};
-    cells.forEach((v, i) => { const k = order[i]; if (k) r[k] = ['qty', 'cost', 'price'].includes(k) ? toNum(v.replace(/\.\d+$/, '')) : v.slice(0, 120); });
+    cells.forEach((v, i) => { const k = order[i]; if (k) r[k] = ['qty', 'cost', 'price'].includes(k) ? (/^[-−－(（]/.test(v) ? (k === 'qty' ? 0 : null) : toNum(v)) : v.slice(0, 120); }); // 負的庫存當 0
     if (r.cat && !PART_CATS.includes(r.cat)) r.cat = guessCat(r.cat + r.name);
     return r;
   }).filter((r) => r.name);

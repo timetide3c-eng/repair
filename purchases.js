@@ -1,7 +1,7 @@
 // purchases.js：拍照進貨、進貨單、廠商
-import { Auto, BackBar, Chips, Head, Missing, Modal, Pane, PayBy, Row, S, Slip, amt, ask, backend, can, canStock, cx, dayAt, digits, findVendor, finder, go, gone, guessCat, html, inc, logged, matchPart, money, myName, norm, notLater, now, nowT, partMove, payName, push, put, replace, save, showDate, showPhone, tagOf, toNum, up, useEffect, useMemo, useRef, useState, vendorName, vendorOps, ymd } from './core.js?v=25';
-import { counted } from './money.js?v=25';
-import { Lens, shrink } from './camera.js?v=25';
+import { Auto, BackBar, Chips, DateIn, Head, Missing, Modal, Pane, PayBy, Row, S, Slip, amt, anyPart, ask, backend, can, canStock, cx, dayAt, digits, findVendor, finder, go, gone, guessCat, html, inc, logged, matchPart, money, myName, norm, now, nowT, partMove, payName, push, put, replace, save, showDate, showPhone, tagOf, toNum, up, useEffect, useMemo, useRef, useState, vendorName, vendorOps, ymd } from './core.js?v=26';
+import { counted } from './money.js?v=26';
+import { Lens, shrink } from './camera.js?v=26';
 
 // 進貨單 → 一次完成：廠商建檔、料件建檔或加庫存、更新進價、寫進出紀錄、存照片
 export function purchaseOps(f) {
@@ -189,9 +189,9 @@ function NewPurchase({ fromPhoto }) {
       <div class="sec">
         <${Row} label="廠商" hint=${fresh ? '新廠商，會自動加進名單' : ''}><input list="vendors" maxlength="40" placeholder="廠商名稱" value=${f.vendor} onInput=${(e) => change({ vendor: e.target.value })} /></${Row}>
         <${Row} label="單號" bad hint=${twin ? `這個單號 ${showDate(twin.date)} 進過了` : ''}><input class="n" maxlength="40" placeholder="選填" value=${f.no} onInput=${(e) => change({ no: e.target.value })} /></${Row}>
-        <${Row} label="單子日期"><input type="date" value=${f.date} onInput=${(e) => change({ date: notLater(e.target.value) })} /></${Row}>
+        <${Row} label="單子日期"><${DateIn} value=${f.date} onPick=${(date) => change({ date })} /></${Row}>
         <${Row} group label="付款"><${PayChips} f=${f} change=${change} /></${Row}>
-        ${f.paid && html`<${Row} label="付款日" hint=${!f.paidOn || f.paidOn === ymd() ? '支出會記在今天' : `支出會記在 ${showDate(f.paidOn)}`}><input type="date" value=${f.paidOn || ymd()} max=${ymd()} onInput=${(e) => { const day = notLater(e.target.value); change({ paidOn: day === ymd() ? '' : day }); }} /></${Row}>`}</div>
+        ${f.paid && html`<${Row} label="付款日" hint=${!f.paidOn || f.paidOn === ymd() ? '支出會記在今天' : `支出會記在 ${showDate(f.paidOn)}`}><${DateIn} value=${f.paidOn || ymd()} onPick=${(day) => change({ paidOn: day === ymd() ? '' : day })} /></${Row}>`}</div>
       <div class="sec"><h3>品項</h3>${f.items.map((x) => { const maybe = x.maybe && S.byPart.get(x.maybe), linked = x.partId && S.byPart.get(x.partId); return html`<div class="item" key=${x.key}>
           <textarea rows="1" aria-label="品名" placeholder="品名" maxlength="90" value=${x.name} onInput=${(e) => { const name = e.target.value.replace(/\n/g, ''); const hit = matchPart(name); line(x.key, { name, partId: hit?.sure ? hit.part.id : '', maybe: hit && !hit.sure ? hit.part.id : '' }); }}></textarea>
           <div class="item-num"><label>數量<input class="n" inputmode="numeric" value=${x.qty} onInput=${(e) => line(x.key, { qty: digits(e.target.value).slice(0, 5) })} /></label><label>單價<input class="n" inputmode="numeric" value=${x.cost} onInput=${(e) => line(x.key, { cost: amt(e.target.value, 7) })} /></label><b class="n">${money((toNum(x.qty) || 0) * (toNum(x.cost) || 0))}</b><button class="x" aria-label=${`刪掉 ${x.name || '這一項'}`} onClick=${() => change({ items: f.items.filter((y) => y.key !== x.key) })}>✕</button></div>${/\.\d*[1-9]/.test(x.cost) && html`<p class="fine2 alert">單價只算整數，這一項是 ${money((toNum(x.qty) || 0) * toNum(x.cost))}。差的錢用下面的「加運費」「扣折扣」補。</p>`}
@@ -227,15 +227,15 @@ function Purchase({ x }) {
   // 付過又改成還沒付的，再付一次時問是不是就那一次，不然錢櫃會扣兩遍
   const due = () => { const y = S.purchases.find((z) => z.id === x.id); return y && !y.voided && !y.paidAt; };
   const pay = async () => { if (x.before) { const b = await ask({ still: due, title: '是之前那一次付的嗎？', body: `${showDate(x.before.at)} 記過付${payName(x.before.by)}。同一筆錢的話算回那天，現在的錢櫃不會再扣。`, ok: '就是那次', alt: '現在才付' }); if (!b) return; if (!b.alt) return edit({ paidAt: x.before.at, payBy: x.before.by, before: null }, '已改回付款'); }
-    const r = await ask({ still: due, title: '這張單付款了？', body: `${money(x.total)} 會記在今天的支出。`, ok: '付款了', check: '從錢櫃拿現金付' }); if (r) edit({ paidAt: nowT(), payBy: r.tick ? 'cash' : 'bank', before: null }, '已記成付款'); };
+    const r = await ask({ still: due, title: '這張單付款了？', body: `${money(x.total)} 會記在今天的支出。`, ok: '付款了', check: '從錢櫃拿現金付' }); if (r) edit({ paidAt: nowT(), payBy: r.tick ? 'cash' : 'bank', before: null, paidFirst: null }, '已記成付款'); };
   const show = async () => { setImg(''); try { setImg((await backend.photo(x.id)) || 'none'); } catch { setImg('none'); } };
   const cancel = async () => {
     const short = [...new Set(x.items.map((it) => it.partId))].filter((id) => S.byPart.has(id) && S.byPart.get(id).qty < x.items.reduce((a, it) => a + (it.partId === id ? it.qty : 0), 0)).length;
     const old = x.paidAt && x.payBy !== 'bank' && counted(x.paidAt);
     const r = await ask({ still: () => !S.purchases.find((y) => y.id === x.id)?.voided, title: '作廢這張進貨單？', body: `這 ${x.items.length} 項會從庫存扣回去，報表也不會再算。建錯單、重複進貨時才用。${short ? `其中 ${short} 項已經用掉或賣掉了，作廢後庫存會變成負的，要再盤點。` : ''}`, ok: '作廢', red: true, check: old ? `廠商退了 ${money(x.total)} 現金，放回錢櫃` : '', tick: false });
     if (!r) return;
-    const ops = [up('purchases', x.id, { voided: true, gone: gone(), paidAt: null, ...(old && r.tick ? { backAt: nowT() } : {}) })];
-    for (const it of x.items) if (S.byPart.has(it.partId)) ops.push(up('parts', it.partId, { qty: inc(-it.qty), ...costBefore(x, it.partId) }), partMove(it.partId, { kind: 'void', delta: -it.qty, vendor: vendorName(x), purchaseId: x.id }));
+    const ops = [up('purchases', x.id, { voided: true, gone: { ...gone(), ...(old && r.tick && { paid: x.paidAt }) }, paidAt: null, ...(old && r.tick ? { backAt: nowT() } : {}) })];
+    for (const it of x.items) if (anyPart(it.partId)) ops.push(up('parts', it.partId, { qty: inc(-it.qty), ...(S.byPart.has(it.partId) && costBefore(x, it.partId)) }), partMove(it.partId, { kind: 'void', delta: -it.qty, vendor: vendorName(x), purchaseId: x.id }));
     save(ops, '已作廢，庫存已扣回');
   };
   // 運費、折扣存成料件了：從庫存拿掉，改算進總金額。這張單才建的料件一起刪掉
@@ -259,9 +259,9 @@ function Purchase({ x }) {
         ${!x.voided && html`<p class="adds"><button class="plain" onClick=${() => setFees(true)}>${x.extras?.length ? '改運費、折扣' : '加運費、扣折扣'}</button></p>`}${fees && html`<${FeeDialog} x=${x} onClose=${() => setFees(false)} />`}</div>
       <div class="sec">
         <${Row} label="單號"><${Auto} class="n" value=${x.no} maxlength="40" onSave=${(no) => edit({ no })} /></${Row}>
-        <${Row} label="單子日期"><input type="date" value=${x.date} onChange=${(e) => { const date = notLater(e.target.value); edit({ date, at: dayAt(date, 12) }); }} /></${Row}>
+        <${Row} label="單子日期"><${DateIn} save value=${x.date} onPick=${(date) => edit({ date, at: dayAt(date, 12) })} /></${Row}>
         ${x.paidAt && html`<${Row} group label="怎麼付的"><${PayBy} out value=${x.payBy} onPick=${(payBy) => edit({ payBy })} /></${Row}>`}
-        ${x.paidAt && html`<${Row} label="付款日" hint="報表的支出算在這一天"><input type="date" value=${ymd(x.paidAt)} max=${ymd()} onChange=${(e) => { if (e.target.value) edit({ paidAt: paidOn(x, notLater(e.target.value)), paidFirst: x.paidFirst || x.paidAt }); }} /></${Row}>`}
+        ${x.paidAt && html`<${Row} label="付款日" hint="報表的支出算在這一天"><${DateIn} save value=${ymd(x.paidAt)} onPick=${(day) => edit({ paidAt: paidOn(x, day), paidFirst: x.paidFirst || x.paidAt })} /></${Row}>`}
         <${Row} label="備註"><${Auto} area value=${x.note} maxlength="500" onSave=${(note) => edit({ note })} /></${Row}></div>
       ${x.photo && html`<div class="sec"><h3>進貨單照片${img == null && html`<button class="btn small line" onClick=${show}>打開</button>`}</h3>${img === '' ? html`<p class="fine">讀取中…</p>` : img === 'none' ? html`<p class="fine">照片讀不到，檢查一下網路。</p>` : img && html`<button class=${cx('shot', big && 'open')} aria-label="放大照片" onClick=${() => setBig(!big)}><img src=${img} alt="進貨單照片" /></button>`}</div>`}
     </div>

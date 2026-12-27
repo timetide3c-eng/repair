@@ -1,9 +1,9 @@
 // paper.js：列印。收據（感熱紙或一般紙）、讓渡書、櫃檯立牌。標籤在 label.js
-import { Logo, Modal, OPEN, Row, S, backend, customerOf, device, dueOf, gotOf, html, money, pad, payName, paysOf, set, shopAt, shopKey, showDate, showPhone, storeAt, tail, toast, useEffect, useState, useStore, wall, warrantyEnd, isCare, isFree } from './core.js?v=25';
-import { LabelButton, LabelSettings, SLIPS, Sizes, slipTag, ticketTag, useLabel } from './label.js?v=25';
-import { Ink, agreeText, checkRows } from './check.js?v=25';
-import { batteryText, phoneName } from './phones.js?v=25';
-import { checkSet, codeOf, linkOf } from './cards.js?v=25';
+import { Logo, Modal, OPEN, Row, S, backend, customerOf, device, dueOf, gotOf, html, money, pad, payName, paysOf, set, shopAt, shopKey, showDate, showPhone, storeAt, tail, toast, useEffect, useState, useStore, wall, warrantyEnd, isCare, isFree } from './core.js?v=26';
+import { LabelButton, LabelSettings, SLIPS, Sizes, slipTag, ticketTag, useLabel } from './label.js?v=26';
+import { Ink, agreeText, checkRows } from './check.js?v=26';
+import { batteryText, phoneName } from './phones.js?v=26';
+import { checkSet, codeOf, linkOf } from './cards.js?v=26';
 
 // 用的是瀏覽器自己的列印，電腦裝得起來的印表機都能用。用什麼紙每台裝置自己記，因為每台接的印表機不一樣。
 
@@ -31,10 +31,11 @@ export async function printOut(body, { w, h, margin = 0, fit, area = [w, h] } = 
   if (fit) {
     one.style.width = `${area[0]}mm`;
     for (let f = fit[0]; f >= fit[1]; f -= 0.25) { one.style.setProperty('--f', `${f}pt`); if (tall() <= area[1] - 0.5) break; }
-    const z = (area[1] - 0.5) / tall();
-    if (z < 1) { one.style.width = `${area[0] / z}mm`; one.style.zoom = z; } // 字縮到最小還是放不下，就整張等比例縮
+    let z = 1;
+    while (tall() * z > area[1] - 0.5 && z > 0.4) { z -= 0.02; one.style.width = `${area[0] / z}mm`; }
+    if (z < 1) one.style.zoom = z; // 字縮到最小還是放不下，就整張等比例縮
   }
-  if (w && !h) h = Math.ceil(tall()) + 6;
+  if (w && !h) h = Math.max(Math.ceil(tall()) + 6, w + 1);
   box.classList.remove('measure');
   page.textContent = `@page { size: ${w ? `${w}mm ${h}mm` : 'A4'}; margin: ${margin}mm }`;
   openPrint();
@@ -56,10 +57,10 @@ export function PrintRoom() {
 
 export function useQr(text) {
   const [svg, setSvg] = useState(null);
-  useEffect(() => { let on = true; import('./lib-qr.js?v=25').then((m) => on && setSvg(m.qrSvg(text))); return () => { on = false; }; }, [text]);
+  useEffect(() => { let on = true; import('./lib-qr.js?v=26').then((m) => on && setSvg(m.qrSvg(text))); return () => { on = false; }; }, [text]);
   return svg && html`<svg viewBox=${`0 0 ${svg.size} ${svg.size}`} role="img" aria-label="客人填單 QR 碼" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff" /><path d=${svg.path} fill="#000" /></svg>`;
 }
-const qrOf = async (text) => { const { qrSvg } = await import('./lib-qr.js?v=25'), q = qrSvg(text); return html`<svg class="qrcode" viewBox=${`3 3 ${q.size - 6} ${q.size - 6}`} shape-rendering="crispEdges" aria-hidden="true"><path d=${q.path} /></svg>`; };
+const qrOf = async (text) => { const { qrSvg } = await import('./lib-qr.js?v=26'), q = qrSvg(text); return html`<svg class="qrcode" viewBox=${`3 3 ${q.size - 6} ${q.size - 6}`} shape-rendering="crispEdges" aria-hidden="true"><path d=${q.path} /></svg>`; };
 
 // ═════════ 收據 ═════════
 
@@ -81,7 +82,7 @@ function Receipt({ size, wide, title, no, blocks, words, sign, name, foot, code,
 function slipOut(size, props) {
   if (size === 'tag') return (w, h, k) => slipTag({ ...props, shop: shopAt(props.of) }, w, h, k);
   const [w, h] = (prefs().big || BIG).split('×').map(Number), big = size === 'big';
-  return printOut(html`<${Receipt} size=${size} wide=${big && w} ...${props} />`, big ? { w, h, fit: [12.5, 6.5] } : size === 'a4' ? { margin: 12 } : { w: +size });
+  return printOut(html`<${Receipt} size=${size} wide=${big && w} ...${props} />`, big ? { w, h, fit: [12.5, 6.5] } : size === 'a4' ? { margin: 12, fit: [11.5, 8], area: [150, 273] } : { w: +size });
 }
 // 先問一下他設好密碼了沒（網路慢就不等），設好的就不用印查詢碼
 async function lookup(who) {
@@ -100,7 +101,7 @@ async function intakeSlip(size, t) {
   return slipOut(size, {
     of: t, title: '維修單', no: t.no, name: c.name, code: await lookup(c),
     blocks: [[['收件', `${full(t.createdAt)} ${hour(t.createdAt)}`], ...gear(t), t.contact && ['聯絡電話', showPhone(t.contact)], ['故障', (t.issues || []).join('、')], ['說明', t.desc], isCare(t) && ['出保固', `原單 ${t.redo.no}`]], k ? checkRows(k) : [],
-      sums([['報價', isFree(t) ? '保固內，不收費' : t.price == null ? '檢測後再通知' : money(t.price)], t.deposit > 0 && ['已收訂金', `${money(gotOf(t))}（${payName(t.depositBy)}）`], t.price != null && gotOf(t) > 0 && ['尾款', money(dueOf(t)), true]])],
+      sums([['報價', isFree(t) ? '保固內，不收費' : t.price == null ? '檢測後再通知' : money(t.price)], t.deposit > 0 && ['已收訂金', `${money(gotOf(t))}${paysOf(t).length ? '' : `（${payName(t.depositBy)}）`}`], t.price != null && gotOf(t) > 0 && ['尾款', money(dueOf(t)), true]])],
     words: sheet?.words || agreeText(), sign: sheet || null, foot: ['取件時報手機末三碼，或帶這一張。'],
   });
 }
@@ -139,9 +140,9 @@ export const deedOut = (d, h) => printOut(html`<div class="deedout" data-size=${
   <p>${d.name}（以下稱賣方）把下面這支手機賣給 ${bought(h).name}（以下稱店家）：</p>
   <${Rows} rows=${[['手機', d.title], ['IMEI', d.imei || '沒有填'], ['價錢', `${money(d.price)}（${payName(d.payBy)}）`], ['日期', full(d.t)], ['購買證明', d.proof || '沒有']]} />
   <h2>賣方確認</h2><ol>${String(d.words || '').split('\n').filter((x) => x.trim()).map((x, i) => html`<li key=${i}>${x}</li>`)}</ol>
-  <h2>賣方資料</h2><${Rows} rows=${[['姓名', d.name], ['證件號碼', d.idNo || (d.pics ? '看證件照片' : '沒有填')], ['電話', showPhone(d.phone)], ['地址', d.addr || '沒有填'], ['店家核對', (d.ticks || '').split('、').filter(Boolean).join('、') || '沒有勾選']]} />
+  <h2>賣方資料</h2><${Rows} rows=${[['姓名', d.name], ['證件號碼', d.idNo || (d.pics ? '看證件照片' : '沒有填')], ['電話', showPhone(d.phone)], ['住址', d.addr || '沒有填'], ['店家核對', (d.ticks || '').split('、').filter(Boolean).join('、') || '沒有勾選']]} />
   <div class="sides"><div><span>賣方簽名</span>${d.path ? html`<${Ink} sign=${d} />` : html`<i></i>`}</div><div><span>店家經手</span><b>${d.by}</b></div></div>
-  <footer>${[bought(h).name, bought(h).addr, bought(h).tel].filter(Boolean).join('　')}</footer></div>`, sheet(18, [11, 6.5]));
+  <footer>${[bought(h).name, bought(h).addr, bought(h).tel].filter(Boolean).map((x) => html`<span key=${x}>${x}</span> `)}</footer></div>`, sheet(18, [11, 6.5]));
 
 // 客人自己填的回收同意書：上面是他簽的當下寫的，下面才是店家後來登記的，兩邊分開才不會變成他沒簽過的內容
 export const formOut = (d, h) => printOut(html`<div class="deedout" data-size=${onBig() ? 'big' : null}><h1>手機回收同意書</h1>
@@ -150,7 +151,7 @@ export const formOut = (d, h) => printOut(html`<div class="deedout" data-size=${
   <h2>賣方同意</h2><ol>${String(d.form.words || '').split('\n').filter((x) => x.trim()).map((x, i) => html`<li key=${i}>${x}</li>`)}</ol>
   <div class="sides"><div><span>賣方簽名</span><${Ink} sign=${d.form} /></div><div><span>店家經手</span><b>${d.by}</b></div></div>
   <h2>店家登記</h2><${Rows} rows=${[['手機', d.title], ['IMEI', d.imei || '沒有填'], ['付給賣方', `${money(d.price)}（${payName(d.payBy)}）`], ['收購日', full(d.t)], ['證件號碼', d.idNo || (d.pics ? '看證件照片' : '沒有填')], ['店家核對', (d.ticks || '').split('、').filter(Boolean).join('、') || '沒有勾選']]} />
-  <footer>${[bought(h).name, bought(h).addr, bought(h).tel].filter(Boolean).join('　')}</footer></div>`, sheet(18, [11, 6.5]));
+  <footer>${[bought(h).name, bought(h).addr, bought(h).tel].filter(Boolean).map((x) => html`<span key=${x}>${x}</span> `)}</footer></div>`, sheet(18, [11, 6.5]));
 
 // ═════════ 立牌 ═════════
 

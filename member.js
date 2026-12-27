@@ -3,8 +3,8 @@
 // 兩種密碼：
 //   用查詢碼設的（keys）：查詢碼印在維修單上，所以知道電話真的是他的，看得到維修紀錄，也能預訂
 //   自己設的（buyers）　：沒來過的客人在商城下單時當場設的。電話沒有人確認過，只能預訂、看自己的預訂（self）
-import { BASE, FIREBASE, keyOf } from './config.js?v=25';
-import { hashOf } from './pass.js?v=25';
+import { BASE, FIREBASE, keyOf } from './config.js?v=26';
+import { hashOf } from './pass.js?v=26';
 
 export const cleanPhone = (s) => { const d = String(s).normalize('NFKC').replace(/\D/g, ''); return (d.length >= 11 ? d.replace(/^(00)?8860?/, '0') : d).slice(0, 10); };
 export const showPhone = (p) => (/^09\d{8}$/.test(p || '') ? `${p.slice(0, 4)}-${p.slice(4, 7)}-${p.slice(7)}` : p || '');
@@ -12,8 +12,8 @@ export const okPhone = (p) => /^(09\d{8}|0[1-8]\d{7,8})$/.test(p);
 const wrong = (code) => Object.assign(new Error(code), { code });
 
 export async function connect(demo) {
-  if (demo) return (await import('./demo.js?v=25')).demoMember();
-  const fb = await import('./lib-firebase.js?v=25');
+  if (demo) return (await import('./demo.js?v=26')).demoMember();
+  const fb = await import('./lib-firebase.js?v=26');
   const app = fb.initializeApp(FIREBASE, keyOf('[DEFAULT]'));
   const auth = fb.initializeAuth(app, { persistence: [fb.indexedDBLocalPersistence, fb.browserLocalPersistence] });
   const db = fb.initializeFirestore(app, {}), at = (...p) => fb.doc(db, ...BASE, ...p), now = fb.serverTimestamp;
@@ -34,7 +34,7 @@ export async function connect(demo) {
       if (await step(code && 'wrong', (b) => { if (code) { b.set(at('keys', phone), { hash: proof, code: '', at: now() }); b.delete(at('buyers', phone)); } b.set(me, { phone, at: now() }); b.delete(at('knocks', phone)); done(b); })) return { phone, self: false };
       const self = { phone, self: true }, enter = (b) => { b.set(me, { ...self, at: now() }); done(b); }, make = (b) => { b.set(at('buyers', phone), { hash: proof, createdAt: now() }); enter(b); }, slot = at('limits', 'buyers');
       if (await step('', enter)) return self;
-      if (open && ((await step('', (b) => { make(b); b.update(slot, { id: phone, n: fb.increment(1), at: now() }); })) || (await step('', (b) => { make(b); b.set(slot, { id: phone, n: 1, from: now(), at: now() }); })))) return self;
+      if (open && ((await step('', (b) => { make(b); b.update(slot, { id: phone, n: fb.increment(1), at: now() }); })) || (await step('', (b) => { make(b); b.set(slot, { id: phone, n: 1, from: now(), at: now() }); })) || (await step('', (b) => { make(b); b.update(slot, { id: phone, n: fb.increment(1), at: now() }); })))) return self; // 最後再試一次加一：別人可能剛好先用掉今天的第一個
       throw wrong('wrong');
     },
     async leave() { try { sessionStorage.removeItem(keyOf('shiji-me')); } catch {} // 記著的姓名電話也忘掉

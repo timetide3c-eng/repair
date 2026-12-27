@@ -1,9 +1,9 @@
 // shelf.js：商城。從庫存挑商品上架、客人的預訂、整理給客人看的那一份清單（客人看的頁面是 mall.html）
-import { okPic } from './idphoto.js?v=25';
-import { Auto, BackBar, DEMO, Head, Missing, Pane, Row, S, Slip, ask, backend, canStock, copy, cx, findByPhone, finder, go, html, inStore, locked, money, multi, myName, now, nowT, orderDone, put, save, shopAt, showPhone, showTime, siteUrl, storeName, stores, tagOf, tail, toast, up, useEffect, useState } from './core.js?v=25';
-import { Lens, shrink } from './camera.js?v=25';
-import { clock } from './tickets.js?v=25';
-import { PHONE_STATUS, SellPhone, batteryText, phoneName } from './phones.js?v=25';
+import { okPic } from './idphoto.js?v=26';
+import { Auto, BackBar, DEMO, Head, Missing, Pane, Row, S, Slip, ask, backend, canStock, copy, cx, findByPhone, finder, go, html, inStore, locked, money, multi, myName, now, nowT, orderDone, put, save, shopAt, showPhone, showTime, siteUrl, storeName, stores, tagOf, tail, toast, up, useEffect, useState } from './core.js?v=26';
+import { Lens, shrink } from './camera.js?v=26';
+import { clock } from './tickets.js?v=26';
+import { PHONE_STATUS, SellPhone, batteryText, phoneName } from './phones.js?v=26';
 
 // 上架的資料放在那支手機、那個料件自己身上（mall）：{ on, text, pics, thumb, t, by }。價錢、有沒有貨都照庫存，不用管兩份。
 // 客人不能直接讀庫存（裡面有成本、IMEI）。後台把要給人看的整理成 shelf，賣掉一支，那台裝置就會把它拿下來。
@@ -73,7 +73,7 @@ function Order({ o }) {
   const why = !g ? '這樣商品已經從庫存刪掉了。' : phone && !free && !mine ? (phone.status === 'sold' ? '這支已經賣掉了，跟客人說一聲。' : phone.status === 'hold' ? `這支已經留給${phone.hold?.name || '別的客人'}了。` : '這支還在待整理。') : g.k === 'p' && g.x.qty < o.qty ? `庫存只剩 ${Math.max(0, g.x.qty)} 個，不夠。` : '';
   return html`<${BackBar} to="商城" />
     <div class="sheet"><div class="top" data-tint=${kept ? 'yellow' : 'amber'}><div class="top-row"><span class="big">${tail(o.phone)}</span><div class="who"><h2>${o.name}</h2><p><a class="n" href=${'tel:' + o.phone}>${showPhone(o.phone)}</a></p></div></div></div>
-      <div class="sec"><h3>${kept ? '已經幫他留著' : '客人預訂'}</h3><dl class="facts"><dt>商品</dt><dd>${g ? html`<a href=${`#/${g.k}/${g.x.id}`}>${g.name}</a>${g.name.slice(0, 80) !== o.title ? `（他送出時寫的是「${o.title}」）` : ''}` : o.title}</dd>${o.qty > 1 && html`<dt>數量</dt><dd>${o.qty} 個</dd>`}<dt>價錢</dt><dd>${money(priceOf(o) * o.qty)}${priceOf(o) !== o.price ? `（他送出時寫的是 ${money(o.price * o.qty)}）` : ''}</dd>${o.note && html`<dt>他說</dt><dd>${o.note}</dd>`}<dt>客人</dt><dd>${old ? html`<a href=${'#/c/' + old.id}>${old.name || '來過的客人'}</a>` : '第一次來'}${o.self ? '，電話還沒確認過，先打一通' : ''}</dd><dt>送出</dt><dd>${showTime(o.createdAt)}</dd></dl>
+      <div class="sec"><h3>${kept ? '已經幫他留著' : '客人預訂'}</h3><dl class="facts"><dt>商品</dt><dd>${g ? html`<a href=${`#/${g.k}/${g.x.id}`}>${g.name}</a>${g.name.slice(0, 80) !== o.title ? `（他送出時寫的是「${o.title}」）` : ''}` : o.title}</dd>${o.qty > 1 && html`<dt>數量</dt><dd>${o.qty} 個</dd>`}<dt>價錢</dt><dd>${money(priceOf(o) * o.qty)}${priceOf(o) !== o.price ? `（他送出時寫的是 ${money(o.price * o.qty)}）` : ''}</dd>${o.note && html`<dt>他說</dt><dd>${o.note}</dd>`}<dt>客人</dt><dd>${old ? html`<a href=${'#/c/' + old.id}>${old.name || '來過的客人'}</a>` : '第一次來'}${o.self ? '，電話還沒確認過，先打一通' : ''}</dd>${multi() && html`<dt>哪一家</dt><dd>${storeName((g ? g.x : o).store)}</dd>`}<dt>送出</dt><dd>${showTime(o.createdAt)}</dd></dl>
         ${why && html`<p class="alert" style="padding-bottom:10px">${why}</p>`}
         <div class="acts" style="padding-bottom:12px">${!kept && html`<button class="btn" disabled=${!!why && g?.k === 'h'} onClick=${keep}>幫他留著</button>`}<button class="btn line" onClick=${() => copy(orderNote(o), '訊息已複製，貼到 LINE 或簡訊傳給他')}>複製通知他的訊息</button>
           ${g && (phone ? (free || mine) && html`<button class=${cx('btn', !kept && 'line')} onClick=${() => setSell(true)}>他來拿了，賣出</button>` : html`<a class=${cx('btn', !kept && 'line')} href=${'#/k/new?o=' + encodeURIComponent(o.id)}>他來拿了，結帳</a>`)}</div>
@@ -126,7 +126,7 @@ function Listing({ g }) {
     setBusy(false);
   };
   return html`<${BackBar} to="商城" />
-    <div class="sheet"><div class="top" data-tint=${{ on: 'green', wait: 'yellow' }[state] || 'grey'}><div class="top-row"><span class="big mid">${g.x.price > 0 ? money(g.x.price) : '沒定價'}</span><div class="who"><h2>${g.name}</h2><p>${why}</p></div></div></div>
+    <div class="sheet"><div class="top" data-tint=${{ on: 'green', wait: 'yellow' }[state] || 'grey'}><div class="top-row"><span class="big mid">${g.x.price > 0 ? money(g.x.price) : '沒標價'}</span><div class="who"><h2>${g.name}</h2><p>${why}</p></div></div></div>
       <div class="sec"><h3>照片</h3><div class="album">${f.pics.map((id, i) => html`<${Pic} key=${id} id=${id} first=${i === 0} onMain=${() => may && change({ pics: [id, ...f.pics.filter((x) => x !== id)] })} onDrop=${() => may && change({ pics: f.pics.filter((x) => x !== id) })} />`)}${may && f.pics.length < MOST && html`<button type="button" class="thumb plus" onClick=${() => setLens(true)}><small>加照片</small></button>`}</div>
         ${f.pics.length > 1 && html`<p class="fine">點一張照片，把它設成封面。</p>`}</div>
       <div class="sec"><fieldset disabled=${!may}>
@@ -163,7 +163,7 @@ export function Mall({ id }) {
     ${!open ? html`<div class="sheet" style="margin-top:12px"><div class="sec"><h3>商城還沒開</h3><p class="fine">先把商品上架，看過沒問題再打開。打開以後，客人專區就會多一個「商城」。</p>${boss ? html`<div class="acts" style="padding:4px 0 14px"><button class="btn" onClick=${() => turn(true)}>打開商城</button></div>` : html`<p class="fine">只有老闆可以打開。</p>`}</div></div>`
       : html`<p class="sum"><span>客人看得到 <b>${on.length}</b> 樣${all.length > on.length ? `，${all.length - on.length} 樣暫時看不到` : ''}</span></p><div class="acts"><a class="btn small line" href=${url} target="_blank" rel="noopener">看客人的畫面</a><button class="btn small line" onClick=${() => copy(siteUrl('mall.html'), '商城網址已複製')}>複製網址</button>${boss && html`<button class="btn small line" onClick=${() => turn(false)}>先關起來</button>`}</div>`}
     ${orders.length > 0 && html`<div class="fresh"><h2>客人預訂</h2><div class="slips">${orders.map((o) => html`<${Slip} key=${o.id} href=${'#/m/o-' + o.id} on=${id === 'o-' + o.id} tint=${o.status === 'kept' ? 'yellow' : 'amber'} stub=${tail(o.phone)} sub=${o.status === 'kept' ? '留著了' : clock(o.createdAt)} title=${wareOf(o)} right=${money(priceOf(o) * o.qty)}><span class="l2">${o.name}${o.qty > 1 ? `，${o.qty} 個` : ''}</span></${Slip}>`)}</div></div>`}
-    <div class="wares">${all.map((g) => { const [st, why] = stateOf(g); return html`<a class="ware" key=${g.key} href=${'#/m/' + g.key} aria-current=${id === g.key ? 'true' : null} data-state=${st}><span class="pic">${okPic(g.x.mall.thumb) ? html`<img src=${g.x.mall.thumb} alt="" loading="lazy" />` : html`<small>沒有照片</small>`}</span><span class="t"><strong>${g.name}</strong><span class="n">${g.x.price > 0 ? money(g.x.price) : '沒定價'}</span><small>${[tagOf(g.x), st === 'on' ? (g.k === 'p' ? `剩 ${g.x.qty} 個` : '上架中') : why].filter(Boolean).join('，')}</small></span></a>`; })}</div>
+    <div class="wares">${all.map((g) => { const [st, why] = stateOf(g); return html`<a class="ware" key=${g.key} href=${'#/m/' + g.key} aria-current=${id === g.key ? 'true' : null} data-state=${st}><span class="pic">${okPic(g.x.mall.thumb) ? html`<img src=${g.x.mall.thumb} alt="" loading="lazy" />` : html`<small>沒有照片</small>`}</span><span class="t"><strong>${g.name}</strong><span class="n">${g.x.price > 0 ? money(g.x.price) : '沒標價'}</span><small>${[tagOf(g.x), st === 'on' ? (g.k === 'p' ? `剩 ${g.x.qty} 個` : '上架中') : why].filter(Boolean).join('，')}</small></span></a>`; })}</div>
     ${!all.length && html`<div class="empty"><p>還沒有商品。二手機、保護貼、充電線，庫存裡的東西都可以挑來上架。</p>${canStock() && html`<a class="btn" href="#/m/new">上架第一樣</a>`}</div>`}
   </section>
   <${Pane} id=${id} empty="點左邊的商品改照片和說明">${id === 'new' && canStock() ? html`<${PickThing} />` : cur ? (id.startsWith('o-') ? html`<${Order} key=${id} o=${cur} />` : html`<${Listing} key=${id} g=${cur} />`) : html`<${Missing} what=${id?.startsWith('o-') ? '這筆預訂' : '這樣商品'} to="商城" />`}</${Pane}>`;

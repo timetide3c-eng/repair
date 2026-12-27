@@ -1,7 +1,7 @@
 // check.js：收件檢查、收件照片、客人簽名。
-import { W, pack, strokes } from './ink.js?v=25';
-import { Chips, Modal, OPEN, S, ask, backend, can, customerOf, cx, daysAgo, device, html, logged, money, myName, now, nowT, push, put, save, showDate, showTime, toast, up, useEffect, useMemo, useRef, useState } from './core.js?v=25';
-import { Lens, shrink } from './camera.js?v=25';
+import { W, pack, strokes } from './ink.js?v=26';
+import { Chips, Modal, OPEN, S, ask, backend, can, customerOf, cx, daysAgo, device, gotOf, html, logged, money, myName, now, nowT, push, put, save, showDate, showTime, toast, up, useEffect, useMemo, useRef, useState } from './core.js?v=26';
+import { Lens, shrink } from './camera.js?v=26';
 
 // 維修單上只放重點。簽名（signs）和照片（shots）另外放，點開才讀，不然每台裝置都要把全部照片下載一次。
 
@@ -134,7 +134,7 @@ function CheckDialog({ t, onClose, onSign }) {
 
 export const signRows = (t) => [
   ['手機', [device(t), t.color].filter(Boolean).join('，')], ['故障', [(t.issues || []).join('、'), t.desc].filter(Boolean).join('。') || '沒寫'],
-  ...checkRows(t.check), t.price != null && ['報價', money(t.price)], t.deposit > 0 && ['已收訂金', money(t.deposit)],
+  ...checkRows(t.check), t.price != null && ['報價', money(t.price)], gotOf(t) > 0 && ['已收訂金', money(gotOf(t))],
 ].filter(Boolean);
 
 // 收件檢查、照片、簽名。prints：列印的按鈕（從 tickets.js 帶進來）

@@ -1,8 +1,8 @@
 // care.js：出保固。保固期內、不是人為弄壞的，免費再修好：開一張連著原單的單子、換新的料、壞的退廠商。查出來是人為的就改成收費
-import { ALL, Chips, Modal, OPEN, Row, S, amt, backend, canStock, customerOf, customerOps, daysAgo, daysLeft, device, go, gone, html, inc, isCare, lessPart, logged, money, multi, myName, nextNo, norm, now, nowT, partMove, partsOf, put, sameStore, save, showDate, splitContact, takePartOps, toNum, toast, up, useState, vendorName, warrantyEnd, warrantyText } from './core.js?v=25';
-import { BAD, ngOps } from './ng.js?v=25';
-import { idFor } from './tickets.js?v=25';
-import { GONE } from './customers.js?v=25';
+import { ALL, Chips, Modal, OPEN, Row, S, amt, backend, canStock, customerOf, customerOps, daysAgo, daysLeft, device, go, gone, html, inc, isCare, lessPart, logged, money, multi, myName, nextNo, norm, now, nowT, partMove, partsOf, put, sameStore, save, showDate, splitContact, takePartOps, toNum, toast, up, useState, vendorName, warrantyEnd, warrantyText } from './core.js?v=26';
+import { BAD, ngOps } from './ng.js?v=26';
+import { idFor } from './tickets.js?v=26';
+import { GONE } from './customers.js?v=26';
 
 const NOT = ['摔到', '泡水', '別家拆過', '別的地方壞了'];
 const find = (id) => (S.all.tickets || S.tickets).find((t) => t.id === id);
@@ -14,8 +14,12 @@ export function claimsOf(t) {
   for (let ids = new Set([t.id]), n = 0; ids.size && n < 9; n++) { const next = all.filter((x) => isCare(x) && ids.has(x.redo.id)); out.push(...next); ids = new Set(next.map((x) => x.id)); }
   return out;
 }
+// 最早的那張原單
+export const rootOf = (t) => { for (let n = 0, o; isCare(t) && n < 9 && (o = find(t.redo.id)); n++) t = o; return t; };
+// 保固改到哪一天：照這張算的保固單跟著改。自己「重新算」的那張不動，它後面的照它
+export const untilOps = (t, end) => (S.all.tickets || S.tickets).filter((x) => isCare(x) && x.redo.id === t.id && !x.warrantyDays).flatMap((x) => [up('tickets', x.id, { until: end || null }), ...untilOps(x, end)]);
 // 客人寫的型號常常省略（13 Pro、i13 pro 128G），只要一邊是另一邊的開頭就算
-const short = (m) => norm(m).replace(/^(apple|蘋果)/, '').replace(/^(iphone|i(?=\d))/, '').replace(/\d+(gb?|tb?)$/, '');
+const short = (m) => norm(m).replace(/^(apple|蘋果|samsung|三星)+/, '').replace(/^(iphone|galaxy|i(?=\d))/, '').replace(/(.)(?:(?:16|32|64|128|256|512)gb?|[12]tb?)$/, '$1');
 const alike = (a, b) => { const x = short(a), y = short(b); return !x || !y || x.startsWith(y) || y.startsWith(x); };
 // 這張還在保固內嗎
 export const inCare = (t) => t.status === 'closed' && !!warrantyEnd(t) && daysLeft(warrantyEnd(t)) >= 0;
@@ -58,7 +62,7 @@ export function ClaimDialog({ old, intake, onPaid, onClose }) {
 // 開新單的時候，這位客人有還在保固內的單就提醒，才不會收到不該收的錢
 export function CareHint({ f, intake }) {
   const [old, setOld] = useState(null);
-  const rows = !f.customerId ? [] : (S.all.tickets || S.tickets).filter((t) => t.customerId === f.customerId && inCare(t) && alike(t.model, f.model) && !claimsOf(t).some((x) => OPEN.includes(x.status))).sort((a, b) => b.closedAt - a.closedAt).slice(0, 3);
+  const rows = !f.customerId ? [] : (S.all.tickets || S.tickets).filter((t) => t.customerId === f.customerId && inCare(t) && alike(t.model, f.model) && !claimsOf(rootOf(t)).some((x) => OPEN.includes(x.status))).sort((a, b) => b.closedAt - a.closedAt).slice(0, 3);
   return html`${rows.map((t) => html`<div class="note" key=${t.id}><p><b>還在保固內</b>　${device(t)}，${(t.issues || []).join('、') || t.desc}，原單 ${t.no}，剩 ${daysLeft(warrantyEnd(t))} 天</p><div class="acts"><button type="button" class="btn small" onClick=${() => setOld(t)}>出保固</button></div></div>`)}
     ${old && html`<${ClaimDialog} old=${old} intake=${intake} onPaid=${() => {}} onClose=${() => setOld(null)} />`}`;
 }

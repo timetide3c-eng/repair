@@ -65,7 +65,7 @@
 [data-ui="meter"] .chips span { background: none; box-shadow: inset 0 0 0 1px var(--edge); }
 [data-ui="meter"] .chips input:checked + span { background: var(--go); box-shadow: inset 0 0 0 1px #6DBACD; color: #F2F8F8; }
 [data-ui="meter"] .send { background: var(--go); color: #F2F8F8; }
-[data-ui="meter"] .send:hover { background: #2D8CA4; }
+[data-ui="meter"] .send:hover { background: #1B6478; }
 [data-ui="meter"] .send:disabled { background: #4C4641; color: var(--ink-2); }
 [data-ui="meter"] .me { background: #28331E; box-shadow: inset 0 0 0 1px #6A8A49; color: var(--ink); }
 [data-ui="meter"] .fail { background: #55221C; color: #FFDDD7; }
@@ -83,7 +83,7 @@
 [data-ui="meter"] #app input:focus { background: var(--amber-l); box-shadow: inset 0 0 0 2px var(--amber); }
 [data-ui="meter"] #app input::placeholder { color: #A79E92; }
 [data-ui="meter"] #app .btn { background: var(--go); color: #F2F8F8; }
-[data-ui="meter"] #app .btn:hover { background: #2D8CA4; }
+[data-ui="meter"] #app .btn:hover { background: #1B6478; }
 [data-ui="meter"] #app .btn:disabled { background: #4C4641; color: var(--ink-2); }
 [data-ui="meter"] #app .btn.white { background: none; color: var(--ink); box-shadow: inset 0 0 0 1px var(--edge); }
 [data-ui="meter"] #app .btn.white:hover { background: var(--paper); }
@@ -102,7 +102,7 @@
 [data-ui="meter"] #app .slip[data-k="buy"] .stub::before, [data-ui="meter"] #app .slip[data-k="phone"] .stub::before { border-radius: 1px; }
 [data-ui="meter"] #app .slip .in { padding: 11px 6px 11px 8px; }
 [data-ui="meter"] #app + .slip + .btn, [data-ui="meter"] #app .btn.white { margin-top: 22px; }
-[data-ui="meter"] .btn.grey { background: none; color: var(--ink); box-shadow: inset 0 0 0 1px #A79E92; }
+[data-ui="meter"] #app .btn.grey { background: none; color: var(--ink); box-shadow: inset 0 0 0 1px #A79E92; }
 
 /* ── 商城 ── */
 [data-ui="meter"] nav .mall .stub svg { --lamp: #F0B03C; }

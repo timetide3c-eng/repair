@@ -1,7 +1,7 @@
 // restore.js：備份和還原。只有老闆用得到。
-import { Modal, NO_LOGIN, S, TENANT, backend, download, html, myName, now, nowT, okPhone, partsOf, put, short, showDate, showTime, toast, up, useState, ymd } from './core.js?v=25';
-import { signsOf } from './check.js?v=25';
-import { forgotten } from './customers.js?v=25';
+import { Modal, NO_LOGIN, S, TENANT, backend, download, html, myName, now, nowT, okPhone, partsOf, put, short, showDate, showTime, toast, up, useState, ymd } from './core.js?v=26';
+import { signsOf } from './check.js?v=26';
+import { forgotten } from './customers.js?v=26';
 
 // 備份檔裡是資料庫的原樣（成本另外一張表），時間都是毫秒數字。雲端硬碟每小時存的那一份也是同一種格式。
 
@@ -130,7 +130,7 @@ export function Restore() {
       if (ops.length) ops.push(...loginOps(all ? p.fixAll : p.fix));
       // 換了一個全新的資料庫：店家資訊（還有分店的名單）也一起，要最先寫
       // 店家資訊也不見了（租用的店，開店的時候會先放好店名和租到哪一天，不能用備份的蓋掉）
-      if (p.shop && Object.keys(S.shop).every((k) => ['name', 'logo', 'rent'].includes(k))) ops.unshift({ op: 'merge', path: ['config', 'shop'], data: { ...Object.fromEntries(Object.entries(p.shop).filter(([k]) => k !== 'id' && k !== 'rent')), ...(S.shop.name && { name: S.shop.name }) } });
+      if (p.shop && (p.bare || Object.keys(S.shop).every((k) => ['name', 'logo', 'rent'].includes(k)))) ops.unshift({ op: 'merge', path: ['config', 'shop'], data: Object.fromEntries(Object.entries(p.shop).filter(([k]) => k !== 'id' && k !== 'rent' && !S.shop[k])) });
       if (ops.length) { setBusy('先把現在的樣子存一份…'); if (!(await exportAll(true))) return setBusy(''); }
       for (let i = 0; i < ops.length; i += 200) { setBusy(`寫回去 ${i}／${ops.length}`); await backend.commit(ops.slice(i, i + 200)); }
       let done = 0;

@@ -1,6 +1,6 @@
 // shop.js：店家資訊（電話、LINE、IG、地址、營業時間、分店），老闆在後台「設定」填了才會出現。首頁、填單頁、我的紀錄共用
 // 租用的店：頁面上的店名和 LOGO 也在這裡換成他們的
-import { BASE, FIREBASE, TENANT, keyOf } from './config.js?v=25';
+import { BASE, FIREBASE, TENANT, keyOf } from './config.js?v=26';
 
 // iOS 15.3 以前沒有 <dialog>：當成固定在畫面上的一塊
 if (!document.createElement('dialog').showModal) Object.assign(Object.getPrototypeOf(document.createElement('dialog')), { showModal() { this.open = true; this.setAttribute('open', ''); this.style.cssText += ';display:block;position:fixed;z-index:90;left:0;right:0;bottom:0;top:auto;overflow:auto;max-height:92vh;box-shadow:0 0 0 100vh rgba(8,22,29,.66)'; }, close() { this.open = false; this.remove(); } });
@@ -56,11 +56,12 @@ export function gone(name) {
 
 // 租約停在哪：到期 7 天後只能看（closed），60 天後整個鎖住（shut）。跟 firestore-rent.rules 一樣
 const stopped = (r, days, key) => !!r && (r[key] === true || Date.now() > r.until + days * 864e5);
-// 店家資訊的原樣。gone：沒有這家店。shut：整個鎖住了
+// 店家資訊的原樣。gone：沒有這家店。shut：整個鎖住了。bad：這次沒讀到（額度用完、伺服器忙），不代表商城關了
 export async function getShop() {
   const s = {}, r = await fetch(`https://firestore.googleapis.com/v1/${['projects', FIREBASE.projectId, 'databases/(default)/documents', ...BASE, 'config/shop'].join('/')}?key=${FIREBASE.apiKey}`);
   if (r.ok) for (const [k, v] of Object.entries((await r.json()).fields || {})) s[k] = plain(v);
   else if (TENANT && (r.status === 403 || r.status === 404)) return { gone: true };
+  else if (r.status !== 404) s.bad = true;
   if (TENANT && s.name) keepBrand(s);
   s.shut = stopped(s.rent, 60, 'shut');
   return s;
@@ -72,6 +73,7 @@ export async function shopInfo(box, demo) {
   else {
     s = await getShop();
     if (s.gone) return { ...s, stores: [] };
+    if (s.bad) return { ...s, closed: false, stores: [] }; // 沒讀到：介面、電話都照原本的
     look(s.ui);
   }
   s.closed = s.shut || stopped(s.rent, 7, 'off');
@@ -87,8 +89,9 @@ export async function shopInfo(box, demo) {
   if (s.ig) lines.push(['IG ', link('https://www.instagram.com/' + encodeURIComponent(s.ig.replace(/^.*instagram\.com\//i, '').replace(/^@/, '').split(/[/?#]/)[0]), s.ig)]);
   if (s.addr && !s.stores.length) lines.push([where(s.addr)]);
   if (s.hours && !s.stores.length) lines.push([s.hours]);
-  box.textContent = '';
-  box.append(...lines.map((parts) => { const p = document.createElement('p'); p.append(...parts); return p; }));
+  const next = document.createElement('div');
+  next.append(...lines.map((parts) => { const p = document.createElement('p'); p.append(...parts); return p; }));
+  if (next.innerHTML !== box.innerHTML) { box.textContent = ''; box.append(...next.childNodes); } // 沒變就不要動，客人可能正要點電話
   box.hidden = !lines.length;
   return s;
 }

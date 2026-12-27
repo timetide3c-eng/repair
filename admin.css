@@ -311,7 +311,7 @@ td.r, th.r { text-align: right; font-family: var(--num); }
   .wide-page { grid-column: 2 / -1; }
   .wide-page .list { height: 100%; }
   .cols { columns: 2; column-gap: 16px; max-width: 1040px; }
-  .cols > * { break-inside: avoid; margin-bottom: 16px; }
+  .cols > :not(dialog) { break-inside: avoid; margin-bottom: 16px; }
   .submit { bottom: 0; margin: 0 -24px; padding: 14px 24px 10px; }
   .flow { padding: 16px 16px 8px; gap: 6px; }
   .flow button { font-size: 15px; }
@@ -323,7 +323,7 @@ td.r, th.r { text-align: right; font-family: var(--num); }
   .shell.open .list { display: none; }
   .shell.open .nav { display: none; }
   .shell.open { --nav: 0px; }
-  .cols > * { margin-top: 12px; }
+  .cols > :not(dialog) { margin-top: 12px; }
 }
 
 /* ── 列印：畫面藏起來，只印 .print 裡面的 ── */
@@ -392,7 +392,7 @@ td.r, th.r { text-align: right; font-family: var(--num); }
 .deedout .sides { display: grid; grid-template-columns: 1.6fr 1fr; gap: 10mm; margin-top: 2.3em; }
 .deedout .sides > div { display: grid; align-content: space-between; min-height: 26mm; border-bottom: .3mm solid #000; }
 .deedout .ink { height: 20mm; max-width: 70mm; }
-.deedout footer { margin-top: 1.7em; font-size: .83em; text-align: center; }
+.deedout footer { margin-top: 1.7em; font-size: .83em; text-align: center; } .deedout footer span { display: inline-block; margin: 0 .5em; }
 .deedout[data-size="big"] { padding: 4mm 5mm 2mm; line-height: 1.45; } .deedout[data-size="big"] h1 { margin-bottom: .5em; } .deedout[data-size="big"] h2 { margin: .7em 0 .25em; } .deedout[data-size="big"] dl { margin: .4em 0; gap: .2mm 2mm; }
 .deedout[data-size="big"] .sides { gap: 6mm; margin-top: .5em; } .deedout[data-size="big"] .sides > div { min-height: 14mm; } .deedout[data-size="big"] .ink { height: 11mm; } .deedout[data-size="big"] footer { margin-top: .7em; }
 
@@ -641,7 +641,7 @@ dialog.signer[open] { display: flex; flex-direction: column; }
 .signer header { display: flex; align-items: center; justify-content: space-between; padding: calc(8px + env(safe-area-inset-top)) 6px 4px 18px; }
 .signer h2 { font-size: 22px; color: inherit; }
 .signer .x { width: 48px; height: 48px; border: 0; background: none; color: inherit; font-size: 20px; }
-.signer .read { flex: 1; min-height: 0; overflow-y: auto; padding: 0 18px 10px; }
+.signer .read { flex: 1; min-height: 0; overflow-y: auto; padding: 0 18px 10px; background: linear-gradient(rgba(255, 255, 255, 0), #fff 66%) bottom / 100% 44px no-repeat local, linear-gradient(rgba(21, 36, 45, 0), rgba(21, 36, 45, .3)) bottom / 100% 16px no-repeat #fff; }
 .signer dl { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 7px 0; margin: 0; font-size: 17px; }
 .signer dt { color: #4A5D68; }
 .signer dd { margin: 0; font-weight: 600; }
@@ -718,3 +718,4 @@ a.pick { color: inherit; text-decoration: none; }
 .head .find input::-webkit-search-cancel-button { display: none; }
 /* IMEI 15 碼在手機上要整個看得到 */
 @media (max-width: 480px) { .withbtn input.n { padding-left: 8px; padding-right: 4px; font-size: 16px; letter-spacing: -.02em; } }
+@media (pointer: coarse) { .entry .plain, .static .plain, .fine2 .plain, .sumline .plain { padding-top: 7px; padding-bottom: 7px; margin-top: -7px; margin-bottom: -7px; } .strip button { min-height: 36px; } .toast button { min-width: 44px; } }

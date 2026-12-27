@@ -1,10 +1,10 @@
 // customers.js：客戶與紀錄
-import { Auto, BackBar, Head, Missing, Modal, NO_LOGIN, OPEN, Pane, Row, S, STATUS, Slip, ask, backend, brand, can, cleanPhone, copy, cx, device, dropPhone, findByPhone, finder, freshBuyer, go, html, money, norm, okPhone, replace, save, showDate, showPhone, tail, toast, up, useEffect, useMemo, useState, warrantyText } from './core.js?v=25';
-import { signsOf } from './check.js?v=25';
-import { saleName } from './sales.js?v=25';
-import { phoneName } from './phones.js?v=25';
-import { codeOf, joined, linkOf, markSet, resetOps } from './cards.js?v=25';
-import { dropSell } from './seller.js?v=25';
+import { Auto, BackBar, Head, Missing, Modal, NO_LOGIN, OPEN, Pane, Row, S, STATUS, Slip, ask, backend, brand, can, cleanPhone, copy, cx, device, dropPhone, findByPhone, finder, freshBuyer, go, html, money, norm, okPhone, replace, save, showDate, showPhone, tail, toast, up, useEffect, useMemo, useState, warrantyText } from './core.js?v=26';
+import { signsOf } from './check.js?v=26';
+import { saleName } from './sales.js?v=26';
+import { phoneName } from './phones.js?v=26';
+import { codeOf, joined, linkOf, markSet, resetOps } from './cards.js?v=26';
+import { dropSell } from './seller.js?v=26';
 
 // ═════════ 客戶與維修紀錄 ═════════
 
@@ -90,7 +90,7 @@ export function Customer({ c }) {
   const his = (x) => !!c.phone && x?.phone === c.phone, inbox = () => ['intakes', 'orders', 'sells'].flatMap((t) => (S.all[t] || []).filter(his).map((x) => [t, x.id]));
   const remove = async () => {
     const left = inbox().length;
-    if (!(await ask({ title: `刪除 ${c.name || '這位客人'} 的資料？`, body: `${past.length ? `這位客人有 ${past.length} 筆紀錄。維修單會留著，但姓名電話會一起從維修單上清掉。` : '姓名和電話會刪掉，找不回來。'}${left ? `他剛送來、還沒處理的 ${left} 件（維修單、預訂、同意書）也會一起刪掉。` : ''}他賣過手機給店裡的話，那份賣家資料照同意書留 5 年，不在這裡刪。`, ok: '刪除客戶資料', red: true }))) return;
+    if (!(await ask({ title: `刪除 ${c.name || '這位客人'} 的資料？`, body: `${past.length ? `這位客人有 ${past.length} 筆紀錄。維修單會留著，但姓名電話會一起從維修單上清掉。` : '姓名和電話會刪掉，找不回來。'}${left ? `他剛送來、還沒處理的 ${left} 件（維修單、預訂、同意書）也會一起刪掉。` : ''}他賣過手機給店裡的話，那份賣家資料照同意書留 5 年，不在這裡刪。${can('cost') ? '' : '他剛填、還沒收的回收同意書你看不到，請老闆刪。'}`, ok: '刪除客戶資料', red: true }))) return;
     // 客人要求刪除個資時，維修單上的姓名電話也要一起清掉
     // 收件的照片和簽名也是他的個資，一起刪
     const ops = ownOps(c.id, forgotten);
