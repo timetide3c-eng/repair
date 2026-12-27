@@ -1,8 +1,8 @@
 // care.js：出保固。保固期內、不是人為弄壞的，免費再修好：開一張連著原單的單子、換新的料、壞的退廠商。查出來是人為的就改成收費
-import { ALL, Chips, Modal, OPEN, Row, S, amt, backend, canStock, customerOf, customerOps, daysAgo, daysLeft, device, go, gone, html, inc, isCare, lessPart, logged, money, multi, myName, nextNo, norm, now, nowT, partMove, partsOf, put, sameStore, save, showDate, splitContact, takePartOps, toNum, toast, up, useState, vendorName, warrantyEnd, warrantyText } from './core.js?v=29';
-import { BAD, ngOps } from './ng.js?v=29';
-import { idFor } from './tickets.js?v=29';
-import { GONE } from './customers.js?v=29';
+import { ALL, Chips, Modal, OPEN, Row, S, amt, backend, canStock, customerOf, customerOps, daysAgo, daysLeft, device, go, gone, html, inc, isCare, lessPart, logged, money, multi, myName, nextNo, norm, now, nowT, partMove, partsOf, put, sameStore, save, showDate, splitContact, takePartOps, toNum, toast, up, useState, vendorName, warrantyEnd, warrantyText } from './core.js?v=30';
+import { BAD, ngOps } from './ng.js?v=30';
+import { idFor } from './tickets.js?v=30';
+import { GONE } from './customers.js?v=30';
 
 const NOT = ['摔到', '泡水', '別家拆過', '別的地方壞了'];
 const find = (id) => (S.all.tickets || S.tickets).find((t) => t.id === id);

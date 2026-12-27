@@ -1,19 +1,19 @@
 // settings.js：設定、匯出、立牌
-import { ALL, Auto, Chips, DEMO, Head, MOVE, OWNED, RENT, Row, S, SELL_WORDS, STATUS, TENANT, WARRANTY, ask, backend, brand, copy, csv, customerOf, daysAgo, device, dueOf, extraOf, gotOf, html, keyOf, multi, myName, nowT, partsCost, partsOf, payName, quit, save, set, shopAt, short, showDate, showPhone, showTime, siteUrl, storeName, stores, toast, useState, vendorName, ymd, isCare } from './core.js?v=29';
-import { settle } from './money.js?v=29';
-import { PaperSettings, standOut, useQr } from './paper.js?v=29';
-import { TAG } from './label.js?v=29';
-import { AGREE, agreeText, keepDays } from './check.js?v=29';
-import { DEED, deedText, sellText } from './seller.js?v=29';
-import { eachOf } from './ng.js?v=29';
-import { saleName } from './sales.js?v=29';
-import { PHONE_STATUS, batteryText } from './phones.js?v=29';
-import { StoresBox } from './stores.js?v=29';
-import { BrandBox, LeaseBox } from './lease.js?v=29';
-import { idleMinutes, setIdle } from './door.js?v=29';
-import { People, permText } from './people.js?v=29';
-import { Trail } from './trail.js?v=29';
-import { Restore, exportAll } from './restore.js?v=29';
+import { ALL, Auto, Chips, DEMO, Head, MOVE, OWNED, RENT, Row, S, SELL_WORDS, STATUS, TENANT, WARRANTY, ask, backend, brand, copy, csv, customerOf, daysAgo, device, dueOf, extraOf, gotOf, html, keyOf, multi, myName, ngStage, nowT, partsCost, partsOf, payName, quit, save, set, shopAt, short, showDate, showPhone, showTime, siteUrl, storeName, stores, toast, useState, vendorName, ymd, isCare } from './core.js?v=30';
+import { settle } from './money.js?v=30';
+import { PaperSettings, standOut, useQr } from './paper.js?v=30';
+import { TAG } from './label.js?v=30';
+import { AGREE, agreeText, keepDays } from './check.js?v=30';
+import { DEED, deedText, sellText } from './seller.js?v=30';
+import { eachOf } from './ng.js?v=30';
+import { saleName } from './sales.js?v=30';
+import { PHONE_STATUS, batteryText } from './phones.js?v=30';
+import { StoresBox } from './stores.js?v=30';
+import { BrandBox, LeaseBox } from './lease.js?v=30';
+import { idleMinutes, setIdle } from './door.js?v=30';
+import { People, permText } from './people.js?v=30';
+import { Trail } from './trail.js?v=30';
+import { Restore, exportAll } from './restore.js?v=30';
 
 // ═════════ 設定 ═════════
 
@@ -98,7 +98,7 @@ const EXPORTS = {
   phones: ['手機', () => S.phones, [['狀態', (h) => PHONE_STATUS[h.status]], ['要整理', (h) => (h.status === 'fix' ? h.todo : '')], ['型號', device], ['容量', (h) => h.storage], ['顏色', (h) => h.color], ['版本', (h) => h.ver], ['新舊', (h) => h.kind], ['機況', (h) => h.look], ['電池', batteryText], ['系統', (h) => h.os], ['循環次數', (h) => h.cycles], ['換過的零件', (h) => h.swapped], ['序號', (h) => h.serial, 1], ['IMEI', (h) => h.imei, 1], ['進價', (h) => h.cost], ['標價', (h) => h.price], ['進貨日', (h) => h.inAt], ['來源', (h) => h.source], ['售出日', (h) => h.soldAt && ymd(h.soldAt)], ['售價', (h) => h.soldPrice], ['買家', (h) => customerOf(h).name], ['買家電話', (h) => showPhone(customerOf(h).phone), 1], ['備註', (h) => h.note]]],
   sales: ['銷售', () => S.sales, [['時間', (x) => `${ymd(x.createdAt)} ${showTime(x.createdAt).split(' ')[1]}`], ['狀態', (x) => (x.voided ? '已作廢' : '')], ['品項', saleName], ['金額', (x) => x.total], ['怎麼收的', (x) => payName(x.payBy)], ['成本', (x) => x.items.reduce((a, i) => a + i.qty * (i.cost || 0), 0)], ['客人', (x) => customerOf(x).name], ['電話', (x) => showPhone(customerOf(x).phone), 1], ['經手', (x) => x.by]]],
   purchases: ['進貨單', () => S.purchases.flatMap((x) => [...x.items, ...(x.extras || []).map((e) => ({ name: e.name, qty: 1, cost: e.amount }))].map((i) => ({ x, i }))), [['日期', (r) => r.x.date], ['廠商', (r) => vendorName(r.x)], ['單號', (r) => r.x.no, 1], ['狀態', (r) => (r.x.voided ? '已作廢' : r.x.paidAt ? '已付' : '還沒付')], ['品項', (r) => r.i.name], ['數量', (r) => r.i.qty], ['單價', (r) => r.i.cost], ['小計', (r) => r.i.qty * (r.i.cost || 0)]]],
-  returns: ['NG', () => S.returns, [['日期', (r) => ymd(r.createdAt)], ['品項', (r) => r.name], ['數量', (r) => r.qty], ['單價', (r) => r.cost], ['廠商', vendorName], ['問題', (r) => r.reason], ['維修單', (r) => r.ticketNo], ['結果', (r) => ({ wait: '待退', swap: '換新', refund: '退錢', scrap: '報廢' })[r.status]], ['退款', (r) => r.refund], ['處理日', (r) => r.doneAt && ymd(r.doneAt)]]],
+  returns: ['NG', () => S.returns, [['日期', (r) => ymd(r.createdAt)], ['品項', (r) => r.name], ['數量', (r) => r.qty], ['單價', (r) => r.cost], ['廠商', vendorName], ['問題', (r) => r.reason], ['維修單', (r) => r.ticketNo], ['送出日', (r) => r.sentAt && ymd(r.sentAt)], ['結果', (r) => ({ wait: '待退', sent: '已送廠商', swap: '換新', refund: '退錢', scrap: '報廢' })[ngStage(r)]], ['退款', (r) => r.refund], ['處理日', (r) => r.doneAt && ymd(r.doneAt)]]],
   moves: ['進出紀錄', () => S.moves, [['時間', (m) => `${ymd(m.at)} ${showTime(m.at).split(' ')[1]}`], ['料件', (m) => m.name], ['類型', (m) => MOVE[m.kind]], ['增減', (m) => m.delta], ['單價', eachOf], ['廠商', (m) => m.vendor], ['維修單', (m) => m.ticketNo], ['經手', (m) => m.by]]],
   closes: ['交班', () => S.closes.filter((c) => c.kind === 'close').map(settle), [['日期', (c) => c.date], ['班別', (c) => c.shift], ['這班收現金', (c) => c.cashIn], ['這班收轉帳刷卡', (c) => c.bankIn], ['這班付現金', (c) => c.cashOut], ['時間', (c) => showTime(c.at).split(' ')[1]], ['狀態', (c) => (c.voided ? '已作廢' : '')], ['錢櫃該有', (c) => c.due], ['實際', (c) => c.count], ['差額', (c) => c.off], ['收走', (c) => c.take], ['留在錢櫃', (c) => c.keep], ['交班人員', (c) => c.who], ['登入帳號', (c) => c.acct || c.mail], ['備註', (c) => c.note]]],
   customers: ['客戶', () => S.customers, [['姓名', (c) => c.name], ['電話', (c) => showPhone(c.phone), 1], ['LINE', (c) => c.line], ['備註', (c) => c.note], ['維修次數', (c) => S.all.tickets.filter((t) => t.customerId === c.id).length], ['建檔', (c) => ymd(c.createdAt)]]],

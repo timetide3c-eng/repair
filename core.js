@@ -1,8 +1,8 @@
 // core.js：後台各頁共用的工具、資料狀態、動作和小元件。
-import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=29';
-import { SHOP_NAME, SHORT, BRANDS, GUESS, ISSUES, MODELS, FIREBASE, OWNED, RENT, SELL_WORDS, TENANT, keyOf, pageUrl, shopKey } from './config.js?v=29';
-import { sees } from './pass.js?v=29';
-import { firstOf, okLogo } from './shop.js?v=29';
+import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=30';
+import { SHOP_NAME, SHORT, BRANDS, GUESS, ISSUES, MODELS, FIREBASE, OWNED, RENT, SELL_WORDS, TENANT, keyOf, pageUrl, shopKey } from './config.js?v=30';
+import { sees } from './pass.js?v=30';
+import { firstOf, okLogo } from './shop.js?v=30';
 export { html, render, useState, useEffect, useMemo, useRef, SHOP_NAME, SHORT, BRANDS, GUESS, ISSUES, MODELS, FIREBASE, OWNED, RENT, SELL_WORDS, TENANT, keyOf, pageUrl, shopKey };
 
 export const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO;
@@ -465,9 +465,12 @@ export function Nav({ tab }) {
   </nav>`;
 }
 
+// NG 走到哪一步：待退 wait、已送廠商 sent、處理完的 swap refund scrap。送出去只多記 sentAt，status 還是 wait，資料庫規則照舊
+export const ngStage = (r) => (r.status === 'wait' && r.sentAt ? 'sent' : r.status);
+export const countOf = (list) => list.reduce((n, r) => n + r.qty, 0);
 // 庫存底下的分頁
 export function StockTabs({ on }) {
-  const wait = (S.returns || []).filter((r) => r.status === 'wait').reduce((n, r) => n + r.qty, 0);
+  const wait = countOf((S.returns || []).filter((r) => ngStage(r) === 'wait'));
   const ref = useRef();
   useEffect(() => { const el = ref.current?.querySelector('[aria-current]'); if (el) ref.current.scrollLeft = el.offsetLeft - 60; }, [on]);
   return html`<nav class="subs" ref=${ref} aria-label="庫存分頁">${[['p', '料件'], ['a', '配件'], ['k', '銷售'], can('cost') && ['i', '進貨單'], ['n', 'NG 待退', wait], ['v', '廠商'], ['l', '進出紀錄']].filter(Boolean).map(([k, name, n]) => html`<a key=${k} href=${'#/' + k} aria-current=${on === k ? 'page' : null}>${name}${n > 0 && html`<span class="n">${n}</span>`}</a>`)}</nav>`;

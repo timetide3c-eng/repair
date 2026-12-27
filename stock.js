@@ -1,11 +1,11 @@
 // stock.js：料件和配件的庫存。兩頁共用同一套畫面，網址 #/p 是料件、#/a 是配件
-import { ALL, Auto, BackBar, Chips, Head, Missing, Modal, NumberDialog, PART_CATS, Pane, Row, S, Slip, amt, ask, backend, can, canStock, copy, cx, digits, elsewhere, finder, go, gone, guessCat, html, inc, isAcc, keyOf, midnight, money, multi, norm, now, nowT, partMove, partPath, put, replace, save, showTime, storeName, tagOf, toNum, toast, up, useEffect, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=29';
-import { PayChips, SnapButton, purchaseOps } from './purchases.js?v=29';
-import { MoveText, NgDialog } from './ng.js?v=29';
-import { SendPart, mayMove } from './stores.js?v=29';
-import { MallSec } from './shelf.js?v=29';
-import { LabelButton, partTag } from './label.js?v=29';
-import { FindScan } from './tickets.js?v=29';
+import { ALL, Auto, BackBar, Chips, Head, Missing, Modal, NumberDialog, PART_CATS, Pane, Row, S, Slip, amt, ask, backend, can, canStock, copy, countOf, cx, digits, elsewhere, finder, go, gone, guessCat, html, inc, isAcc, keyOf, midnight, money, multi, ngStage, norm, now, nowT, partMove, partPath, put, replace, save, showTime, storeName, tagOf, toNum, toast, up, useEffect, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=30';
+import { PayChips, SnapButton, purchaseOps } from './purchases.js?v=30';
+import { MoveText, NgDialog } from './ng.js?v=30';
+import { SendPart, mayMove } from './stores.js?v=30';
+import { MallSec } from './shelf.js?v=30';
+import { LabelButton, partTag } from './label.js?v=30';
+import { FindScan } from './tickets.js?v=30';
 
 // ═════════ 庫存 ═════════
 
@@ -129,7 +129,7 @@ export function Part({ p }) {
   const [dlg, setDlg] = useState('');
   const log = useMemo(() => S.moves.filter((m) => m.partId === p.id).sort((a, b) => b.at - a.at), [S.moves, p.id]);
   const [more, setMore] = useState(false), use = useMemo(() => usageOf(S.moves || []).get(p.id) || NONE, [S.moves, p.id]);
-  const waiting = S.returns.filter((r) => r.partId === p.id && r.status === 'wait').reduce((a, r) => a + r.qty, 0), cost = can('cost'), stock = canStock(), away = elsewhere(p), acc = isAcc(p), what = acc ? '配件' : '料件';
+  const ngAt = (at) => countOf(S.returns.filter((r) => r.partId === p.id && ngStage(r) === at)), waiting = ngAt('wait'), sent = ngAt('sent'), cost = can('cost'), stock = canStock(), away = elsewhere(p), acc = isAcc(p), what = acc ? '配件' : '料件';
   const edit = (patch, note = '已儲存') => save([up('parts', p.id, patch)], note);
   const sortTo = (cat) => edit({ cat }, (cat === '配件') === acc ? '已儲存' : `已儲存，搬到「${acc ? '料件' : '配件'}」那一頁了`);
   const remove = async () => {
@@ -143,7 +143,7 @@ export function Part({ p }) {
       <div class="sec"><div class="acts" style="padding-bottom:12px">${acc && html`<a class="btn" href=${'#/k/new?p=' + p.id}>賣出</a>`}${cost && html`<button class=${cx('btn', acc && 'line')} onClick=${() => setDlg('in')}>進貨</button>`}${!acc && html`<a class=${cx('btn', cost && 'line')} href=${'#/k/new?p=' + p.id}>賣出</a>`}<${LabelButton} small=${false} name=${p.name} many=${Math.max(0, p.qty)} draw=${(w, h, k) => partTag(p, w, h, k)} />${stock && html`<button class="btn line" disabled=${p.qty <= 0} onClick=${() => setDlg('ng')}>標 NG</button><button class="btn line" onClick=${() => setDlg('count')}>盤點修正</button>`}${mayMove() && stock && html`<button class="btn line" disabled=${p.qty <= 0} onClick=${() => setDlg('send')}>調到別家店</button>`}</div>
         <p class="fine">${usedText(use, acc)}${lastText(p, use)}。${use.d30 > 0 && lackOf(p, use) > 0 ? `再叫 ${lackOf(p, use)} 個，夠${acc ? '賣' : '用'} 30 天。` : ''}</p>
         ${away.length > 0 && html`<p class="fine">別家店也有：${away.map((x) => `${storeName(x.store)} ${x.qty} 個`).join('、')}</p>`}
-        ${waiting > 0 && html`<p class="fine"><a href="#/n">有 ${waiting} 個 NG 等著退廠商</a></p>`}
+        ${waiting > 0 && html`<p class="fine"><a href="#/n">有 ${waiting} 個 NG 等著退廠商</a></p>`}${sent > 0 && html`<p class="fine"><a href="#/n?at=sent">有 ${sent} 個送去廠商了，還在等</a></p>`}
         <fieldset disabled=${!stock}>
         <${Row} label="名稱"><${Auto} value=${p.name} maxlength="80" onSave=${(name) => name && edit({ name })} /></${Row}>
         <${Row} label="分類" hint=${acc ? '選別的分類，就會搬到「料件」那一頁' : ''}><select value=${p.cat} onChange=${(e) => sortTo(e.target.value)}>${PART_CATS.map((c) => html`<option key=${c}>${c}</option>`)}</select></${Row}>

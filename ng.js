@@ -1,5 +1,5 @@
-// ng.js：NG 待退、進出紀錄（進銷存）
-import { Auto, BackBar, Chips, Head, MOVE, Missing, Modal, NumberDialog, Pane, PayBy, Row, S, Slip, ago, anyPart, ask, backend, can, canStock, copy, cx, daysAgo, digits, finder, go, gone, html, inc, lessPart, money, myName, norm, now, nowT, partMove, put, save, shopAt, showDate, showTime, tagOf, toNum, up, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=29';
+// ng.js：NG（待退、已送廠商、處理完的）、進出紀錄（進銷存）
+import { Auto, BackBar, Chips, Head, MOVE, Missing, Modal, NumberDialog, Pane, PayBy, Row, S, Slip, ago, anyPart, ask, backend, can, canStock, copy, countOf, cx, daysAgo, digits, finder, go, gone, html, inc, isAcc, lessPart, money, myName, ngStage, norm, now, nowT, partMove, partPath, put, save, shopAt, showDate, showTime, single, tagOf, toNum, up, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=30';
 
 export const BAD = ['觸控失靈', '顯示異常', '裝不上', '充不進電', '電量異常', '外觀損傷'];
 // 標 NG：從庫存移出來，進「待退」；從維修單標的，料已經領走了，所以庫存不再扣
@@ -26,38 +26,42 @@ export function NgDialog({ p, max, ticket, onClose }) {
     ${last?.no && html`<p class="fine">最近一次進貨是 ${showDate(last.date)}，單號 ${last.no}</p>`}</${Modal}>`;
 }
 
-const RESULT = { wait: '待退', swap: '廠商換新', refund: '廠商退錢', scrap: '不收，報廢' };
-const TINT = { wait: 'pink', swap: 'green', refund: 'green', scrap: 'grey' };
+const RESULT = { wait: '待退', sent: '已送廠商', swap: '廠商換新', refund: '廠商退錢', scrap: '不收，報廢' };
+const TINT = { wait: 'pink', sent: 'yellow', swap: 'green', refund: 'green', scrap: 'grey' };
+// 送給廠商了。按錯可以馬上復原，之後也能改回待退
+const sendOut = (list) => { const t = nowT(), ids = list.map((r) => r.id); save(ids.map((id) => up('returns', id, { sentAt: t, sentBy: myName() })), `${countOf(list)} 件移到「已送廠商」了`, () => unsent(ids)); };
+const unsent = (ids) => ids.map((id) => up('returns', id, { sentAt: null, sentBy: '' }));
 
 export function Returns({ id, q }) {
-  const [tab, setTab] = useState('wait'), [kw, setKw] = useState(''), only = q.get('v');
-  const wait = S.returns.filter((r) => r.status === 'wait'), k = finder(kw);
-  const rows = S.returns.filter((r) => (k ? k(r.name, vendorName(r), r.reason, r.ticketNo) : (tab === 'wait') === (r.status === 'wait')) && (!only || r.vendorId === only))
-    .sort((a, b) => (tab === 'wait' ? a.createdAt - b.createdAt : (b.doneAt || 0) - (a.doneAt || 0)));
+  const [tab, setTab] = useState(q.get('at') === 'sent' ? 'sent' : 'wait'), [kw, setKw] = useState(''), only = q.get('v');
+  const tabOf = (r) => { const s = ngStage(r); return s === 'wait' || s === 'sent' ? s : 'done'; }, of = (t) => S.returns.filter((r) => tabOf(r) === t), k = finder(kw), open = tab !== 'done';
+  const rows = S.returns.filter((r) => (k ? k(r.name, vendorName(r), r.reason, r.ticketNo) : tabOf(r) === tab) && (!only || r.vendorId === only))
+    .sort((a, b) => (tab === 'wait' ? a.createdAt - b.createdAt : tab === 'sent' ? a.sentAt - b.sentAt : (b.doneAt || 0) - (a.doneAt || 0)));
   const groups = [...rows.reduce((m, r) => { const v = vendorName(r) || '沒填廠商'; m.set(v, [...(m.get(v) || []), r]); return m; }, new Map())];
-  const current = S.returns.find((r) => r.id === id), cost = can('cost');
-  const sum = (list) => list.reduce((a, r) => a + r.qty * r.cost, 0), count = (list) => list.reduce((a, r) => a + r.qty, 0);
-  const listText = (v, list) => `${v}您好，這幾件要退換：\n${list.map((r, i) => { const buy = r.bought ? { date: r.bought.at, no: r.bought.no } : S.purchases.filter((x) => !x.voided && x.items.some((y) => y.partId === r.partId)).sort((a, b) => b.at - a.at)[0]; return `${i + 1}. ${r.name} ×${r.qty}${r.reason ? `，${r.reason}` : ''}${buy ? `（${showDate(buy.date)}${buy.no ? ` 單號 ${buy.no}` : ' 進貨'}）` : ''}`; }).join('\n')}\n共 ${count(list)} 件。${shopAt().name}`;
-  return html`<section class="list"><${Head} title="庫存" sub="n" kw=${kw} setKw=${setKw} hint="品名、廠商、問題" tab=${tab} setTab=${setTab} tabs=${[['wait', '待退', count(wait)], ['done', '處理完的']]} />
+  const current = S.returns.find((r) => r.id === id), cost = can('cost'), stock = canStock();
+  const sum = (list) => list.reduce((a, r) => a + r.qty * r.cost, 0), count = countOf;
+  // 還沒送的：請廠商退換。送出去的：問他處理得怎麼樣
+  const listText = (v, list) => (tab === 'sent' ? `${v}您好，這幾件之前送去退換，想問處理得怎麼樣了：\n${list.map((r, i) => `${i + 1}. ${r.name} ×${r.qty}${r.reason ? `，${r.reason}` : ''}（${showDate(r.sentAt)} 送的）`).join('\n')}` : `${v}您好，這幾件要退換：\n${list.map((r, i) => { const buy = r.bought ? { date: r.bought.at, no: r.bought.no } : S.purchases.filter((x) => !x.voided && x.items.some((y) => y.partId === r.partId)).sort((a, b) => b.at - a.at)[0]; return `${i + 1}. ${r.name} ×${r.qty}${r.reason ? `，${r.reason}` : ''}${buy ? `（${showDate(buy.date)}${buy.no ? ` 單號 ${buy.no}` : ' 進貨'}）` : ''}`; }).join('\n')}`) + `\n共 ${count(list)} 件。${shopAt().name}`;
+  return html`<section class="list"><${Head} title="庫存" sub="n" kw=${kw} setKw=${setKw} hint="品名、廠商、問題" tab=${tab} setTab=${setTab} tabs=${[['wait', '待退', count(of('wait'))], ['sent', '已送廠商', count(of('sent'))], ['done', '處理完的']]} />
     ${only && html`<p class="sum"><a href="#/n">看全部廠商</a></p>`}
-    ${tab === 'wait' && !k && rows.length > 0 && html`<p class="sum"><span>共 <b>${count(rows)}</b> 件</span>${cost && html`<span>壓著 <b>${money(sum(rows))}</b></span>`}</p>`}
-    ${groups.map(([v, list]) => html`<div key=${v}><div class="group"><span>${v}</span><span class="n">${count(list)}</span>${cost && html`<span class="muted n">${money(sum(list))}</span>`}${tab === 'wait' && !k && html`<button class="plain" style="margin-left:auto;padding:0" onClick=${() => copy(listText(v, list), '清單已複製，貼給廠商就可以')}>複製清單</button>`}</div>
-      <div class="slips">${list.map((r) => html`<${Slip} key=${r.id} href=${'#/n/' + r.id} on=${r.id === id} tint=${TINT[r.status]} stub=${r.qty} sub=${r.status === 'wait' ? ago(r.createdAt) : RESULT[r.status].slice(0, 4)} title=${r.name} right=${cost && money(r.qty * r.cost)}><span class="l2">${[tagOf(r), r.reason, r.ticketNo && `${r.worn ? '出保固' : '維修單'} ${r.ticketNo}`].filter(Boolean).join('，') || '沒寫問題'}</span></${Slip}>`)}</div></div>`)}
-    ${rows.length === 0 && html`<div class="empty"><p>${k ? '找不到。' : tab === 'wait' ? '沒有要退的東西。在料件、配件的頁面或維修單按「標 NG」，就會跑到這裡。' : '還沒有處理完的紀錄。'}</p></div>`}
+    ${open && !k && rows.length > 0 && html`<p class="sum"><span>共 <b>${count(rows)}</b> 件</span>${cost && html`<span>壓著 <b>${money(sum(rows))}</b></span>`}</p>`}
+    ${groups.map(([v, list]) => html`<div key=${v}><div class="group"><span>${v}</span><span class="n">${count(list)}</span>${cost && html`<span class="muted n">${money(sum(list))}</span>`}${open && !k && html`<button class="plain" style="margin-left:auto;padding:0" onClick=${() => copy(listText(v, list), tab === 'sent' ? '已複製，貼給廠商問進度' : '清單已複製，貼給廠商就可以')}>${tab === 'sent' ? '複製訊息問進度' : '複製清單'}</button>`}</div>
+      <div class="slips">${list.map((r) => html`<${Slip} key=${r.id} href=${'#/n/' + r.id} on=${r.id === id} tint=${TINT[ngStage(r)]} stub=${r.qty} sub=${ngStage(r) === 'wait' ? ago(r.createdAt) : ngStage(r) === 'sent' && !k ? (daysAgo(r.sentAt) ? `等 ${ago(r.sentAt)}` : '今天送') : RESULT[ngStage(r)].slice(0, 4)} title=${r.name} right=${cost && money(r.qty * r.cost)}><span class="l2">${[tagOf(r), r.reason, r.ticketNo && `${r.worn ? '出保固' : '維修單'} ${r.ticketNo}`].filter(Boolean).join('，') || '沒寫問題'}</span></${Slip}>`)}</div>${tab === 'wait' && !k && stock && html`<p class="sendall"><button class="btn small line" onClick=${single(() => sendOut(list))}>這 ${count(list)} 件送給廠商了</button></p>`}</div>`)}
+    ${rows.length === 0 && html`<div class="empty"><p>${k ? '找不到。' : tab === 'wait' ? '沒有要退的東西。在料件、配件的頁面或維修單按「標 NG」，就會跑到這裡。' : tab === 'sent' ? '沒有送出去還在等的。在「待退」按「送給廠商了」，就會移到這裡。' : '還沒有處理完的紀錄。'}</p></div>`}
   </section>
   <${Pane} id=${id} empty="點左邊的項目處理">${current ? html`<${Return} key=${id} r=${current} />` : html`<${Missing} what="這筆 NG" to="NG 待退" />`}</${Pane}>`;
 }
 
 function Return({ r }) {
-  const [dlg, setDlg] = useState(''), [payBy, setPayBy] = useState('cash'), cost = can('cost'), stock = canStock();
+  const [dlg, setDlg] = useState(''), [payBy, setPayBy] = useState('cash'), cost = can('cost'), stock = canStock(), at = ngStage(r), home = r.sentAt ? '已送廠商' : '待退';
   const edit = (patch) => save([up('returns', r.id, patch)], '已儲存');
   const has = S.byPart.has(r.partId), kept = !!anyPart(r.partId); // 刪掉的料件數量照樣要對，之後才救得回來
   const still = () => S.returns.find((x) => x.id === r.id)?.status === r.status; // 別台可能剛處理完
   const swap = () => still() && save([up('returns', r.id, { status: 'swap', doneAt: nowT() }), ...(kept ? [up('parts', r.partId, { qty: inc(r.qty) }), partMove(r.partId, { kind: 'swap', delta: r.qty, vendor: vendorName(r), returnId: r.id })] : [])], `換新的 ${r.qty} 個已加回庫存`);
-  // 記錯了：改回待退，換新加的庫存、記下的退款一起拿掉
+  // 記錯了：改回待退（送出去過的回到已送廠商），換新加的庫存、記下的退款一起拿掉
   const again = async () => {
-    if (!(await ask({ still, title: '改回待退？', body: r.status === 'swap' ? `剛剛加回庫存的 ${r.qty} 個會扣掉。` : r.status === 'refund' ? `記下的退款 ${money(r.refund)} 會從帳上拿掉。` : '會回到「待退」。', ok: '改回待退' }))) return;
-    save([up('returns', r.id, { status: 'wait', doneAt: null, back: gone(), ...(r.status === 'refund' && { refund: null }) }), ...(r.status === 'swap' && kept ? [up('parts', r.partId, { qty: inc(-r.qty) }), partMove(r.partId, { kind: 'void', delta: -r.qty, returnId: r.id })] : [])], '已改回待退');
+    if (!(await ask({ still, title: `改回${home}？`, body: r.status === 'swap' ? `剛剛加回庫存的 ${r.qty} 個會扣掉。` : r.status === 'refund' ? `記下的退款 ${money(r.refund)} 會從帳上拿掉。` : `會回到「${home}」。`, ok: `改回${home}` }))) return;
+    save([up('returns', r.id, { status: 'wait', doneAt: null, back: gone(), ...(r.status === 'refund' && { refund: null }) }), ...(r.status === 'swap' && kept ? [up('parts', r.partId, { qty: inc(-r.qty) }), partMove(r.partId, { kind: 'void', delta: -r.qty, returnId: r.id })] : [])], `已改回${home}`);
   };
   const scrap = async () => { if (await ask({ still, title: '廠商不收，直接報廢？', body: `${cost ? `這 ${money(r.qty * r.cost)}` : `這 ${r.qty} 個`} 拿不回來，會移到「處理完的」。`, ok: '報廢', red: true })) save([up('returns', r.id, { status: 'scrap', doneAt: nowT() })], '已報廢'); };
   const mistake = async () => {
@@ -66,16 +70,18 @@ function Return({ r }) {
     go('n');
   };
   return html`<${BackBar} to="NG 待退" />
-    <div class="sheet"><div class="top" data-tint=${TINT[r.status]}><div class="top-row"><span class="big">${r.qty}<small>個</small></span><div class="who"><h2>${r.name}</h2><p>${RESULT[r.status]}${r.doneAt ? `，${showDate(r.doneAt)}` : `，放了 ${daysAgo(r.createdAt)} 天`}</p></div></div></div>
-      ${r.status === 'wait' && stock && html`<div class="sec"><h3>廠商怎麼處理</h3><div class="acts" style="padding:4px 0 14px"><button class="btn" onClick=${swap}>換新的給我</button>${cost && html`<button class="btn line" onClick=${() => setDlg('refund')}>退錢</button>`}<button class="btn line" onClick=${scrap}>不收，報廢</button></div>${!cost && html`<p class="fine">廠商要退錢的話，請老闆記。</p>`}</div>`}
+    <div class="sheet"><div class="top" data-tint=${TINT[at]}><div class="top-row"><span class="big">${r.qty}<small>個</small></span><div class="who"><h2>${r.name}</h2><p>${RESULT[at]}${r.doneAt ? `，${showDate(r.doneAt)}` : at === 'sent' ? (daysAgo(r.sentAt) ? `，${ago(r.sentAt)}了` : '，今天送的') : `，放了 ${daysAgo(r.createdAt)} 天`}</p></div></div></div>
+      ${at === 'wait' && stock && html`<div class="sec"><h3>東西送出去了嗎</h3><div class="acts" style="padding:4px 0 14px"><button class="btn" onClick=${single(() => sendOut([r]))}>送給廠商了</button></div></div>`}
+      ${r.status === 'wait' && stock && html`<div class="sec"><h3>廠商怎麼處理</h3>${at === 'wait' && html`<p class="fine">廠商當場就處理好的，直接按這裡。</p>`}<div class="acts" style="padding:4px 0 14px"><button class=${cx('btn', at === 'wait' && 'line')} onClick=${swap}>換新的給我</button>${cost && html`<button class="btn line" onClick=${() => setDlg('refund')}>退錢</button>`}<button class="btn line" onClick=${scrap}>不收，報廢</button></div>${!cost && html`<p class="fine">廠商要退錢的話，請老闆記。</p>`}</div>`}
       <div class="sec"><fieldset disabled=${!stock}>
         <${Row} label="廠商"><${Auto} value=${vendorName(r)} list="vendors" maxlength="40" onSave=${(name) => { const v = vendorOps(name); save([...v.ops, up('returns', r.id, { vendorId: v.id, vendor: v.name })], '已儲存'); }} /></${Row}>
         <${Row} label="問題"><${Auto} value=${r.reason} maxlength="80" onSave=${(reason) => edit({ reason })} /></${Row}>
         ${cost && html`<${Row} group label="金額"><p class="static n">${money(r.cost)} × ${r.qty} = ${money(r.cost * r.qty)}</p></${Row}>`}
         ${cost && r.status === 'refund' && html`<${Row} group label="退了"><p class="static n">${money(r.refund)}</p><${PayBy} out value=${r.payBy} onPick=${(by) => edit({ payBy: by })} /></${Row}>`}
-        <${Row} group label="來源"><p class="static">${showDate(r.createdAt)} ${r.by}${r.ticketId ? html`，${r.worn ? '出保固換下來的' : '維修單'} <a href=${'#/t/' + r.ticketId}>${r.ticketNo}</a>` : ''}${r.bought ? `，${showDate(r.bought.at)} 進的貨${r.bought.no ? `（單號 ${r.bought.no}）` : ''}` : ''}${has ? html`，<a href=${'#/p/' + r.partId}>看料件</a>` : ''}</p></${Row}></fieldset></div></div>
-    ${r.status === 'wait' && stock && html`<div class="foot"><span></span><button class="plain" onClick=${mistake}>${r.worn ? '標錯了，拿掉' : '標錯了，放回庫存'}</button></div>`}
-    ${r.status !== 'wait' && stock && (cost || r.status !== 'refund') && html`<div class="foot"><span></span><button class="plain" onClick=${again}>記錯了，改回待退</button></div>`}
+        ${r.sentAt && html`<${Row} group label="送出"><p class="static">${showDate(r.sentAt)} ${r.sentBy || ''}</p></${Row}>`}
+        <${Row} group label="來源"><p class="static">${showDate(r.createdAt)} ${r.by}${r.ticketId ? html`，${r.worn ? '出保固換下來的' : '維修單'} <a href=${'#/t/' + r.ticketId}>${r.ticketNo}</a>` : ''}${r.bought ? `，${showDate(r.bought.at)} 進的貨${r.bought.no ? `（單號 ${r.bought.no}）` : ''}` : ''}${has ? html`，<a href=${'#/' + partPath(S.byPart.get(r.partId))}>看${isAcc(S.byPart.get(r.partId)) ? '配件' : '料件'}</a>` : ''}</p></${Row}></fieldset></div></div>
+    ${r.status === 'wait' && stock && html`<div class="foot">${at === 'sent' ? html`<button class="plain" onClick=${() => save(unsent([r.id]), '已改回待退')}>還沒送，改回待退</button>` : html`<span></span>`}<button class="plain" onClick=${mistake}>${r.worn ? '標錯了，拿掉' : '標錯了，放回庫存'}</button></div>`}
+    ${r.status !== 'wait' && stock && (cost || r.status !== 'refund') && html`<div class="foot"><span></span><button class="plain" onClick=${again}>記錯了，改回${home}</button></div>`}
     ${dlg === 'refund' && html`<${NumberDialog} title="廠商退錢" label="退了多少" start=${r.qty * r.cost} ok="記下退款" onClose=${() => setDlg('')} extra=${() => html`<${PayBy} out value=${payBy} onPick=${setPayBy} />`} onDone=${(n) => { setDlg(''); if (still()) save([up('returns', r.id, { status: 'refund', refund: n, payBy, doneAt: nowT() })], `已記下退款 ${money(n)}`); }} />`}`;
 }
 
@@ -92,7 +98,7 @@ export function Ledger() {
   const rows = useMemo(() => { const hit = finder(kw); return S.moves.filter((m) => (!KINDS_OF[tab] || KINDS_OF[tab].includes(m.kind)) && (!hit || hit(m.name, m.vendor, m.ticketNo, m.by))).sort((a, b) => b.at - a.at); }, [S.moves, tab, kw]);
   const days = [...rows.slice(0, max).reduce((m, x) => { const d = ymd(x.at); m.set(d, [...(m.get(d) || []), x]); return m; }, new Map())];
   return html`<section class="list wide-page"><${Head} title="庫存" sub="l" kw=${kw} setKw=${(v) => { setKw(v); setMax(120); }} hint="料件、廠商、維修單號、經手人" tab=${tab} setTab=${(t) => { setTab(t); setMax(120); }} tabs=${[['all', '全部'], ['in', '進來的'], ['out', '用掉和賣出'], ['ng', 'NG'], ['fix', '退回、盤點、作廢']]} />
-    <div class="narrow">${days.map(([d, list]) => html`<div key=${d}><h2 class="group">${showDate(d)}<span class="n">${list.length}</span></h2><div class="sheet ledger">${list.map((m) => html`<div class="move" key=${m.id}><b class=${cx('n', m.delta > 0 && 'plus')}>${m.delta > 0 ? '+' : ''}${m.delta || '－'}</b><div><p>${S.byPart.has(m.partId) ? html`<a href=${'#/p/' + m.partId}>${m.name}</a>` : m.name}</p><p class="l2"><span class="n">${showTime(m.at).split(' ')[1]}</span> ${tagOf(m)} <${MoveText} m=${m} /></p></div></div>`)}</div></div>`)}
+    <div class="narrow">${days.map(([d, list]) => html`<div key=${d}><h2 class="group">${showDate(d)}<span class="n">${list.length}</span></h2><div class="sheet ledger">${list.map((m) => html`<div class="move" key=${m.id}><b class=${cx('n', m.delta > 0 && 'plus')}>${m.delta > 0 ? '+' : ''}${m.delta || '－'}</b><div><p>${S.byPart.has(m.partId) ? html`<a href=${'#/' + partPath(S.byPart.get(m.partId))}>${m.name}</a>` : m.name}</p><p class="l2"><span class="n">${showTime(m.at).split(' ')[1]}</span> ${tagOf(m)} <${MoveText} m=${m} /></p></div></div>`)}</div></div>`)}
     ${rows.length > max && html`<button class="btn line more" onClick=${() => setMax(max + 200)}>再看更早的</button>`}
     ${rows.length === 0 && html`<div class="empty"><p>${k ? '找不到符合的紀錄。' : '還沒有紀錄。之後每一次進貨、用料、賣出、盤點都會自動記在這裡。'}</p></div>`}</div></section>`;
 }

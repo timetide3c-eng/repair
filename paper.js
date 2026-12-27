@@ -1,9 +1,9 @@
 // paper.js：列印。收據（感熱紙或一般紙）、讓渡書、櫃檯立牌。標籤在 label.js
-import { Logo, Modal, OPEN, Row, S, backend, customerOf, device, dueOf, gotOf, html, money, pad, payName, paysOf, set, shopAt, shopKey, showDate, showPhone, storeAt, tail, toast, useEffect, useState, useStore, wall, warrantyEnd, isCare, isFree } from './core.js?v=29';
-import { LabelButton, LabelSettings, SLIPS, Sizes, slipTag, ticketTag, useLabel } from './label.js?v=29';
-import { Ink, agreeText, checkRows } from './check.js?v=29';
-import { batteryText, phoneName } from './phones.js?v=29';
-import { checkSet, codeOf, linkOf } from './cards.js?v=29';
+import { Logo, Modal, OPEN, Row, S, backend, customerOf, device, dueOf, gotOf, html, money, pad, payName, paysOf, set, shopAt, shopKey, showDate, showPhone, storeAt, tail, toast, useEffect, useState, useStore, wall, warrantyEnd, isCare, isFree } from './core.js?v=30';
+import { LabelButton, LabelSettings, SLIPS, Sizes, slipTag, ticketTag, useLabel } from './label.js?v=30';
+import { Ink, agreeText, checkRows } from './check.js?v=30';
+import { batteryText, phoneName } from './phones.js?v=30';
+import { checkSet, codeOf, linkOf } from './cards.js?v=30';
 
 // 用的是瀏覽器自己的列印，電腦裝得起來的印表機都能用。用什麼紙每台裝置自己記，因為每台接的印表機不一樣。
 
@@ -57,10 +57,10 @@ export function PrintRoom() {
 
 export function useQr(text) {
   const [svg, setSvg] = useState(null);
-  useEffect(() => { let on = true; import('./lib-qr.js?v=29').then((m) => on && setSvg(m.qrSvg(text))); return () => { on = false; }; }, [text]);
+  useEffect(() => { let on = true; import('./lib-qr.js?v=30').then((m) => on && setSvg(m.qrSvg(text))); return () => { on = false; }; }, [text]);
   return svg && html`<svg viewBox=${`0 0 ${svg.size} ${svg.size}`} role="img" aria-label="客人填單 QR 碼" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff" /><path d=${svg.path} fill="#000" /></svg>`;
 }
-const qrOf = async (text) => { const { qrSvg } = await import('./lib-qr.js?v=29'), q = qrSvg(text); return html`<svg class="qrcode" viewBox=${`3 3 ${q.size - 6} ${q.size - 6}`} shape-rendering="crispEdges" aria-hidden="true"><path d=${q.path} /></svg>`; };
+const qrOf = async (text) => { const { qrSvg } = await import('./lib-qr.js?v=30'), q = qrSvg(text); return html`<svg class="qrcode" viewBox=${`3 3 ${q.size - 6} ${q.size - 6}`} shape-rendering="crispEdges" aria-hidden="true"><path d=${q.path} /></svg>`; };
 
 // ═════════ 收據 ═════════
 

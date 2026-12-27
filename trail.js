@@ -1,7 +1,7 @@
 // trail.js：最近改過、刪掉的。每個人有自己的帳號，誰改了金額、重開、退款、刪除、作廢，老闆在這裡看得到，刪掉的也救得回來
-import { S, STATUS, anyPart, device, gone, html, inStore, isAcc, money, nowT, save, single, showDate, showTime, tagOf, takePartOps, up, useState, vendorName } from './core.js?v=29';
-import { saleName } from './sales.js?v=29';
-import { phoneName } from './phones.js?v=29';
+import { S, STATUS, anyPart, device, gone, html, inStore, isAcc, money, nowT, save, single, showDate, showTime, tagOf, takePartOps, up, useState, vendorName } from './core.js?v=30';
+import { saleName } from './sales.js?v=30';
+import { phoneName } from './phones.js?v=30';
 
 const DAYS = 60;
 // 一般的報價、收訂金不用列，只列動到已經記好的錢

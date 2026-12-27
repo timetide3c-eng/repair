@@ -102,6 +102,7 @@ select.shopat { min-height: 36px; padding: 0 28px 0 10px; border-radius: 5px; ba
 .group .n { color: var(--ink-2); font-size: 14px; }
 .more { margin: 14px auto 0; display: flex; }
 .over { padding: 14px 4px 0; text-align: center; }
+.sendall { padding: 10px 0 2px; }
 .sum { margin: 12px 0 10px; display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 15px; color: var(--ink-2); }
 .sum b { font-family: var(--num); color: var(--ink); }
 .sum:has(.sortby) { align-items: center; }

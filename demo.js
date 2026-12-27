@@ -1,9 +1,9 @@
 // demo.js：示範模式（admin.html?demo）。全部是假資料，只存在這個瀏覽器，不會連到真的資料庫。
-import { SELL_WORDS, SHOP_NAME, TENANT, keyOf, shopKey } from './config.js?v=29';
-import { mark, markOf } from './idphoto.js?v=29';
-import { DEMO_NAME, DEMO_STORES } from './shop.js?v=29';
-import { HIDDEN, cut, hideCosts } from './costs.js?v=29';
-import { PERMS, accountOf, sees } from './pass.js?v=29';
+import { SELL_WORDS, SHOP_NAME, TENANT, keyOf, shopKey } from './config.js?v=30';
+import { mark, markOf } from './idphoto.js?v=30';
+import { DEMO_NAME, DEMO_STORES } from './shop.js?v=30';
+import { HIDDEN, cut, hideCosts } from './costs.js?v=30';
+import { PERMS, accountOf, sees } from './pass.js?v=30';
 
 const TWO = /[?&]stores/.test(location.search); // ?demo&stores：兩家店的樣子
 const KEY = shopKey(TWO ? 'shiji-demo-8-two' : 'shiji-demo-8'), BOX = Object.fromEntries(['intakes', 'sells', 'orders', 'idpics', 'shelf', 'mallpics'].map((k) => [k, shopKey(`shiji-demo-${k}${TWO ? '-two' : ''}`)])), WHO = shopKey('shiji-demo-who');
@@ -99,7 +99,8 @@ function seed() {
   const returns = [
     { id: 'n1', partId: 'p3', name: 'iPhone 14 螢幕（副廠 OLED）', qty: 1, cost: 1500, vendorId: 'v1', vendor: '', reason: '觸控失靈', status: 'wait', ticketId: '', ticketNo: '', by: '店長', createdAt: at(5), updatedAt: at(5) },
     { id: 'n2', partId: 'p8', name: 'iPhone 13 電池', qty: 2, cost: 360, vendorId: 'v1', vendor: '', reason: '電量異常', status: 'wait', ticketId: '', ticketNo: '', by: '店長', createdAt: at(1), updatedAt: at(1) },
-    { id: 'n3', partId: 'p6', name: 'iPhone 11 電池', qty: 1, cost: 280, vendorId: 'v1', vendor: '', reason: '裝不上', status: 'swap', doneAt: at(8), ticketId: '', ticketNo: '', by: '店長', createdAt: at(14), updatedAt: at(8) }];
+    { id: 'n3', partId: 'p6', name: 'iPhone 11 電池', qty: 1, cost: 280, vendorId: 'v1', vendor: '', reason: '裝不上', status: 'swap', doneAt: at(8), sentAt: at(12), sentBy: '店長', ticketId: '', ticketNo: '', by: '店長', createdAt: at(14), updatedAt: at(8) },
+    { id: 'n4', partId: 'p1', name: 'iPhone 13 螢幕（原廠拆機）', qty: 1, cost: 2100, vendorId: 'v1', vendor: '', reason: '顯示異常', status: 'wait', sentAt: at(4), sentBy: '店長', ticketId: '', ticketNo: '', by: '店長', createdAt: at(6), updatedAt: at(4) }];
   const moves = [];
   const log = (partId, t, x) => moves.push({ id: 'm' + moves.length, partId, name: parts.find((y) => y.id === partId).name, by: '店長', at: t, updatedAt: t, ...x });
   for (const b of purchases) for (const i of b.items) log(i.partId, b.at, { kind: 'in', delta: i.qty, cost: i.cost, vendor: vendors.find((v) => v.id === b.vendorId).name, purchaseId: b.id });
