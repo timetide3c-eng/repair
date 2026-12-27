@@ -179,6 +179,8 @@ a.slip[aria-current]::before, a.slip[aria-current]::after { background: var(--in
 
 .row { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: start; border-top: 1px solid var(--rule); }
 .sec > h3 + .row, .rows > .row:first-child { border-top: 0; }
+.sec > h3.here { border-radius: 3px; animation: here 2.4s ease-out; }
+@keyframes here { 0%, 50% { background: var(--amber-l); box-shadow: 0 0 0 8px var(--amber-l); } }
 .row > .lab { padding: 12px 0 10px; color: var(--ink-2); font-size: 15px; }
 .row > .val { min-width: 0; padding: 4px 0; }
 .row input:not([type=checkbox]), .row select, .row textarea { display: block; width: 100%; min-height: 40px; padding: 7px 8px; border: 0; border-radius: 4px; background: transparent; }

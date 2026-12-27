@@ -1,19 +1,19 @@
 // settings.js：設定、匯出、立牌
-import { ALL, Auto, Chips, DEMO, Head, MOVE, OWNED, RENT, Row, S, SELL_WORDS, STATUS, TENANT, WARRANTY, ask, backend, brand, copy, csv, customerOf, daysAgo, device, dueOf, extraOf, gotOf, html, keyOf, multi, myName, nowT, partsCost, partsOf, payName, quit, save, set, shopAt, short, showDate, showPhone, showTime, siteUrl, storeName, stores, toast, useState, vendorName, ymd, isCare } from './core.js?v=27';
-import { settle } from './money.js?v=27';
-import { PaperSettings, standOut, useQr } from './paper.js?v=27';
-import { TAG } from './label.js?v=27';
-import { AGREE, agreeText, keepDays } from './check.js?v=27';
-import { DEED, deedText, sellText } from './seller.js?v=27';
-import { eachOf } from './ng.js?v=27';
-import { saleName } from './sales.js?v=27';
-import { PHONE_STATUS, batteryText } from './phones.js?v=27';
-import { StoresBox } from './stores.js?v=27';
-import { BrandBox, LeaseBox } from './lease.js?v=27';
-import { idleMinutes, setIdle } from './door.js?v=27';
-import { People, permText } from './people.js?v=27';
-import { Trail } from './trail.js?v=27';
-import { Restore, exportAll } from './restore.js?v=27';
+import { ALL, Auto, Chips, DEMO, Head, MOVE, OWNED, RENT, Row, S, SELL_WORDS, STATUS, TENANT, WARRANTY, ask, backend, brand, copy, csv, customerOf, daysAgo, device, dueOf, extraOf, gotOf, html, keyOf, multi, myName, nowT, partsCost, partsOf, payName, quit, save, set, shopAt, short, showDate, showPhone, showTime, siteUrl, storeName, stores, toast, useState, vendorName, ymd, isCare } from './core.js?v=28';
+import { settle } from './money.js?v=28';
+import { PaperSettings, standOut, useQr } from './paper.js?v=28';
+import { TAG } from './label.js?v=28';
+import { AGREE, agreeText, keepDays } from './check.js?v=28';
+import { DEED, deedText, sellText } from './seller.js?v=28';
+import { eachOf } from './ng.js?v=28';
+import { saleName } from './sales.js?v=28';
+import { PHONE_STATUS, batteryText } from './phones.js?v=28';
+import { StoresBox } from './stores.js?v=28';
+import { BrandBox, LeaseBox } from './lease.js?v=28';
+import { idleMinutes, setIdle } from './door.js?v=28';
+import { People, permText } from './people.js?v=28';
+import { Trail } from './trail.js?v=28';
+import { Restore, exportAll } from './restore.js?v=28';
 
 // ═════════ 設定 ═════════
 
@@ -35,6 +35,16 @@ const DOORS = {
   guest: ['客人專區', '', '掃碼進客人專區', '填維修單、查進度、賣手機', '上面這幾樣，客人自己選。'],
 };
 
+// 設定很長，最上面放一排按鈕：[標題的開頭, 按鈕上的字]。按了跳到那一塊，標題閃一下（電腦分兩欄，不閃會看錯邊）
+const SPOTS = [['列印'], ['店家資訊'], ['給客人掃的', 'QR 碼'], ['員工帳號', '員工'], ['維修保固', '保固'], ['收件單', '同意書'], ['分店'], ['最近改過', '改過、刪掉的'], ['驗證過的裝置', '裝置'], ['匯出資料', '匯出、備份'], ['介面']];
+function jump(start) {
+  const h = [...document.querySelectorAll('.cols h3')].find((x) => x.textContent.startsWith(start));
+  if (!h) return;
+  h.style.scrollMarginTop = `${document.querySelector('.head').offsetHeight + 14}px`;
+  h.tabIndex = -1; h.focus({ preventScroll: true }); h.scrollIntoView();
+  h.classList.remove('here'); void h.offsetWidth; h.classList.add('here');
+}
+
 export function Settings() {
   const [at, setAt] = useState(S.store === ALL ? '' : S.store), [to, setTo] = useState('form'); // QR 碼是哪一家店的、掃了到哪一頁
   const door = DOORS[to], desks = to === 'form' || to === 'sell'; // 平板只給客人填單用
@@ -44,7 +54,7 @@ export function Settings() {
   const boss = S.role === 'owner';
   const leave = async () => { if (await ask({ title: '登出這台裝置？', body: '這台裝置上的客戶資料會一起清掉，下次進來要重新用 Google 驗證。只是換人用的話，按「換人登入」就好。', ok: '登出' })) quit(true); };
 
-  return html`<section class="list wide-page"><${Head} title="設定" />
+  return html`<section class="list wide-page"><${Head} title="設定" tabs=${SPOTS.filter(([k]) => boss || ['列印', '給客人掃的', '介面'].includes(k)).map(([k, name]) => [k, name || k])} setTab=${jump} />
     <div class="cols">
       ${TENANT && boss && html`<${LeaseBox} />`}
       <div class="sheet"><div class="sec"><h3>現在是 ${myName()}</h3><p>${S.me.id && `帳號 ${S.me.id}，`}${permText(S.me)}</p>
@@ -52,6 +62,7 @@ export function Settings() {
         <${Row} label="沒人用就自動登出" hint="只改這台裝置。店裡共用的電腦建議打開"><select value=${String(idleMinutes())} onChange=${(e) => setIdle(+e.target.value)}>${[[0, '不用'], [5, '5 分鐘'], [15, '15 分鐘'], [60, '1 小時'], [240, '4 小時']].map(([m, name]) => html`<option key=${m} value=${String(m)}>${name}</option>`)}</select></${Row}></div></div>
       <div class="sheet"><div class="sec"><h3>介面</h3><div class="looks">${LOOKS.map(([k, name, about]) => html`<button key=${k} aria-pressed=${S.ui === k ? 'true' : 'false'} onClick=${() => pickLook(k)}><svg viewBox="0 0 120 80" aria-hidden="true">${MINI[k]}</svg><strong>${name}</strong><small>${about}</small></button>`)}</div>
         <p class="fine">只改這台裝置。客人看到的頁面現在是「${lookName(S.shop.ui)}」。${boss && (S.shop.ui || 'slip') !== S.ui && html`<button class="plain" onClick=${() => shop('ui')(S.ui)}>客人的頁面也改成「${lookName(S.ui)}」</button>`}</p></div></div>
+      <${PaperSettings} />
       <div class="sheet"><div class="sec"><h3>首頁網址</h3><p>記這一個就好。客人填單、客人查紀錄、店家後台，都從這裡進去。</p><p class="link"><a class="n" href=${siteUrl('', DEMO ? 'demo' : '')} target="_blank" rel="noopener">${siteUrl().replace(/^https?:\/\//, '')}</a></p><div class="acts" style="padding-bottom:16px"><button class="btn small" onClick=${() => copy(siteUrl(), '首頁網址已複製')}>複製網址</button></div></div></div>
       <div class="sheet"><div class="sec"><h3>給客人掃的 QR 碼</h3><${Chips} options=${Object.keys(DOORS).filter((k) => k !== 'mall' || S.shop.mall)} names=${(k) => DOORS[k][0]} value=${to} onPick=${(k) => setTo(k || to)} />
         ${multi() && desks && html`<p class="fine">每家店用自己的，客人填的才會到對的店。</p><${Chips} options=${stores().filter((x) => !x.off).map((x) => x.id)} names=${storeName} value=${at} onPick=${(id) => setAt(id || at)} />`}<div class="qr">${qr}<p>放在櫃檯給客人掃。<br />${door[4]}</p><a href=${link} target="_blank" rel="noopener">${form.replace(/^https?:\/\//, '')}</a>
@@ -65,7 +76,6 @@ export function Settings() {
           <${Row} label="保固說明"><${Auto} area value=${S.shop.terms} maxlength="200" placeholder="例：只保這次換的零件，摔到、泡水、別家拆過不算" onSave=${shop('terms')} /></${Row}>
           <${Row} label="評論網址"><${Auto} value=${S.shop.review} maxlength="200" placeholder="Google 評論的連結，選填" onSave=${shop('review')} /></${Row}></div></div>`}
       ${boss && html`<${StoresBox} />`}
-      <${PaperSettings} />
       ${boss && html`<div class="sheet"><div class="sec words-in"><h3>收件單、同意書、標籤</h3><${Row} label="二手機標籤" hint="賣的手機，標籤最上面那一行。"><${Auto} value=${S.shop.tag || TAG} maxlength="14" onSave=${(v) => shop('tag')(v === TAG ? '' : v)} /></${Row}><p class="fine" style="padding-top:12px">下面是給客人簽名的內容，一行一條。這是一般的寫法，不是律師寫的，想更保險可以請人看過。</p>
           <p><b>收件時客人同意</b></p><${Auto} area aria-label="收件時客人同意的內容" class="paste" value=${agreeText()} maxlength="800" onSave=${(v) => shop('agree')(v === AGREE ? '' : v)} />
           <p><b>讓渡書：賣二手機給店裡的人同意</b></p><${Auto} area aria-label="讓渡書的內容" class="paste" value=${deedText()} maxlength="1200" onSave=${(v) => shop('deed')(v === DEED ? '' : v)} />

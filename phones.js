@@ -1,15 +1,15 @@
 // phones.js：手機庫存
-import { Auto, BRANDS, BackBar, Chips, DateIn, GUESS, Head, KINDS, Loading, MODELS, Missing, Modal, ModelInput, Pane, PayBy, Row, S, STORAGE, Slip, WARRANTY, Who, amt, ask, backend, can, canStock, customerOf, customerOps, cx, daysAgo, device, digits, findByPhone, finder, go, gone, html, imeiLooksWrong, isCash, logged, money, now, nowT, okPhone, orderDone, payName, put, replace, save, showDate, showPhone, tagOf, tail, toNum, toast, up, useRef, useState, warrantyText, ymd, useEffect } from './core.js?v=27';
-import { cashOp, counted, redate } from './money.js?v=27';
-import { ScanButton } from './camera.js?v=27';
-import { PhoneSnap, readPhotos, takeKept } from './readphone.js?v=27';
-import { PrintButton, phoneSlip } from './paper.js?v=27';
-import { LabelButton, phoneTag } from './label.js?v=27';
-import { SellerForm, SellerSec, blankSeller, dropSell, saveSeller, sellerFail, sellerOf, sellerOk, sellerWrong } from './seller.js?v=27';
-import { FindScan, clock } from './tickets.js?v=27';
-import { MarketButton } from './market.js?v=27';
-import { SendPhone, mayMovePhone } from './stores.js?v=27';
-import { MallSec } from './shelf.js?v=27';
+import { Auto, BRANDS, BackBar, Chips, DateIn, GUESS, Head, KINDS, Loading, MODELS, Missing, Modal, ModelInput, Pane, PayBy, Row, S, STORAGE, Slip, WARRANTY, Who, amt, ask, backend, can, canStock, customerOf, customerOps, cx, daysAgo, device, digits, findByPhone, finder, go, gone, html, imeiLooksWrong, isCash, logged, money, now, nowT, okPhone, orderDone, payName, put, replace, save, showDate, showPhone, tagOf, tail, toNum, toast, up, useRef, useState, warrantyText, ymd, useEffect } from './core.js?v=28';
+import { cashOp, counted, redate } from './money.js?v=28';
+import { ScanButton } from './camera.js?v=28';
+import { PhoneSnap, readPhotos, takeKept } from './readphone.js?v=28';
+import { PrintButton, PrintSetup, phoneSlip } from './paper.js?v=28';
+import { LabelButton, phoneTag } from './label.js?v=28';
+import { SellerForm, SellerSec, blankSeller, dropSell, saveSeller, sellerFail, sellerOf, sellerOk, sellerWrong } from './seller.js?v=28';
+import { FindScan, clock } from './tickets.js?v=28';
+import { MarketButton } from './market.js?v=28';
+import { SendPhone, mayMovePhone } from './stores.js?v=28';
+import { MallSec } from './shelf.js?v=28';
 
 // ═════════ 手機庫存 ═════════
 
@@ -168,10 +168,10 @@ export function Phone({ h }) {
           <${Row} group label="賣給"><p class="static">${h.customerId && S.byCustomer.has(h.customerId) ? html`<a href=${'#/c/' + h.customerId}>${buyer.name || showPhone(buyer.phone)}</a>` : '沒留資料'}</p></${Row}>
           <${Row} group label="保固"><p class="static">${warrantyText(h) || '不保固'}</p></${Row}>
           <${Row} group label="怎麼收的"><${PayBy} value=${h.payBy} onPick=${(payBy) => edit({ payBy, log: logged('edit', `收法從${payName(h.payBy)}改成${payName(payBy)}`) })} /></${Row}></div>
-          <div class="due"><span>售價</span><span class="n">${money(h.soldPrice)}</span></div>${cost && html`<p class="fine">毛利 <span class="n">${money((h.soldPrice || 0) - (h.cost || 0))}</span></p>`}<div class="acts" style="padding:10px 0 12px"><${PrintButton} label="印銷售單" job=${(s) => phoneSlip(s, h)} /></div></div>`
+          <div class="due"><span>售價</span><span class="n">${money(h.soldPrice)}</span></div>${cost && html`<p class="fine">毛利 <span class="n">${money((h.soldPrice || 0) - (h.cost || 0))}</span></p>`}<div class="acts" style="padding:10px 0 12px"><${PrintButton} label="印銷售單" job=${(s) => phoneSlip(s, h)} /><${PrintSetup} /></div></div>`
         : html`<div class="sec">${h.status === 'hold' && h.hold && html`<p style="padding-top:12px">${h.hold.name} 在商城預訂的，<a class="n" href=${'tel:' + h.hold.phone}>${showPhone(h.hold.phone)}</a></p>`}${h.status === 'fix' && html`<div class="rows"><${Row} label="要整理什麼"><${Auto} area rows="2" value=${h.todo} maxlength="60" placeholder="例：換螢幕、換電池、清資料" onSave=${(todo) => edit({ todo })} /></${Row}></div>`}
           <div class="acts" style="padding-bottom:12px">${h.status === 'fix' ? html`<button class="btn" onClick=${() => edit({ status: 'stock' }, '整理好了，放到在庫')}>整理好了，可以賣</button><button class="btn line" onClick=${() => setSell(true)}>直接賣出</button>`
-            : html`<button class="btn" onClick=${() => setSell(true)}>賣出</button><button class="btn line" onClick=${h.status === 'hold' ? release : () => edit({ status: 'hold' }, '已保留')}>${h.status === 'hold' ? '取消保留' : '保留給客人'}</button>${h.status === 'stock' && html`<button class="btn line" onClick=${() => edit({ status: 'fix' }, '放到待整理')}>放到待整理</button>`}`}${stock && html`<a class="btn line" href=${'#/h/new?like=' + h.id}>再加一支同款</a>`}<${LabelButton} small=${false} name=${phoneName(h)} draw=${(w, H, k) => phoneTag(h, w, H, k)} />${mayMovePhone() && html`<button class="btn line" onClick=${() => setSend(true)}>調到別家店</button>`}</div></div>`}
+            : html`<button class="btn" onClick=${() => setSell(true)}>賣出</button><button class="btn line" onClick=${h.status === 'hold' ? release : () => edit({ status: 'hold' }, '已保留')}>${h.status === 'hold' ? '取消保留' : '保留給客人'}</button>${h.status === 'stock' && html`<button class="btn line" onClick=${() => edit({ status: 'fix' }, '放到待整理')}>放到待整理</button>`}`}${stock && html`<a class="btn line" href=${'#/h/new?like=' + h.id}>再加一支同款</a>`}<${LabelButton} small=${false} name=${phoneName(h)} draw=${(w, H, k) => phoneTag(h, w, H, k)} />${mayMovePhone() && html`<button class="btn line" onClick=${() => setSend(true)}>調到別家店</button>`}<${PrintSetup} /></div></div>`}
       <div class="sec"><h3>手機資料</h3><fieldset disabled=${!stock}>
         <${Row} label="型號"><${Auto} value=${h.model} maxlength="40" list=${MODELS[h.brand] ? 'models-' + h.brand : null} onSave=${(model) => model && edit({ model })} /></${Row}>
         <${Row} label="品牌"><select value=${h.brand} onChange=${(e) => edit({ brand: e.target.value })}>${[...new Set([h.brand, ...BRANDS])].filter(Boolean).map((b) => html`<option key=${b}>${b}</option>`)}</select></${Row}>

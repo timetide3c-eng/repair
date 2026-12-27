@@ -1,8 +1,8 @@
 // core.js：後台各頁共用的工具、資料狀態、動作和小元件。
-import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=27';
-import { SHOP_NAME, SHORT, BRANDS, GUESS, ISSUES, MODELS, FIREBASE, OWNED, RENT, SELL_WORDS, TENANT, keyOf, pageUrl, shopKey } from './config.js?v=27';
-import { sees } from './pass.js?v=27';
-import { firstOf, okLogo } from './shop.js?v=27';
+import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=28';
+import { SHOP_NAME, SHORT, BRANDS, GUESS, ISSUES, MODELS, FIREBASE, OWNED, RENT, SELL_WORDS, TENANT, keyOf, pageUrl, shopKey } from './config.js?v=28';
+import { sees } from './pass.js?v=28';
+import { firstOf, okLogo } from './shop.js?v=28';
 export { html, render, useState, useEffect, useMemo, useRef, SHOP_NAME, SHORT, BRANDS, GUESS, ISSUES, MODELS, FIREBASE, OWNED, RENT, SELL_WORDS, TENANT, keyOf, pageUrl, shopKey };
 
 export const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO;

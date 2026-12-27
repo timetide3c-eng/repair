@@ -1,9 +1,9 @@
 // paper.js：列印。收據（感熱紙或一般紙）、讓渡書、櫃檯立牌。標籤在 label.js
-import { Logo, Modal, OPEN, Row, S, backend, customerOf, device, dueOf, gotOf, html, money, pad, payName, paysOf, set, shopAt, shopKey, showDate, showPhone, storeAt, tail, toast, useEffect, useState, useStore, wall, warrantyEnd, isCare, isFree } from './core.js?v=27';
-import { LabelButton, LabelSettings, SLIPS, Sizes, slipTag, ticketTag, useLabel } from './label.js?v=27';
-import { Ink, agreeText, checkRows } from './check.js?v=27';
-import { batteryText, phoneName } from './phones.js?v=27';
-import { checkSet, codeOf, linkOf } from './cards.js?v=27';
+import { Logo, Modal, OPEN, Row, S, backend, customerOf, device, dueOf, gotOf, html, money, pad, payName, paysOf, set, shopAt, shopKey, showDate, showPhone, storeAt, tail, toast, useEffect, useState, useStore, wall, warrantyEnd, isCare, isFree } from './core.js?v=28';
+import { LabelButton, LabelSettings, SLIPS, Sizes, slipTag, ticketTag, useLabel } from './label.js?v=28';
+import { Ink, agreeText, checkRows } from './check.js?v=28';
+import { batteryText, phoneName } from './phones.js?v=28';
+import { checkSet, codeOf, linkOf } from './cards.js?v=28';
 
 // 用的是瀏覽器自己的列印，電腦裝得起來的印表機都能用。用什麼紙每台裝置自己記，因為每台接的印表機不一樣。
 
@@ -57,10 +57,10 @@ export function PrintRoom() {
 
 export function useQr(text) {
   const [svg, setSvg] = useState(null);
-  useEffect(() => { let on = true; import('./lib-qr.js?v=27').then((m) => on && setSvg(m.qrSvg(text))); return () => { on = false; }; }, [text]);
+  useEffect(() => { let on = true; import('./lib-qr.js?v=28').then((m) => on && setSvg(m.qrSvg(text))); return () => { on = false; }; }, [text]);
   return svg && html`<svg viewBox=${`0 0 ${svg.size} ${svg.size}`} role="img" aria-label="客人填單 QR 碼" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff" /><path d=${svg.path} fill="#000" /></svg>`;
 }
-const qrOf = async (text) => { const { qrSvg } = await import('./lib-qr.js?v=27'), q = qrSvg(text); return html`<svg class="qrcode" viewBox=${`3 3 ${q.size - 6} ${q.size - 6}`} shape-rendering="crispEdges" aria-hidden="true"><path d=${q.path} /></svg>`; };
+const qrOf = async (text) => { const { qrSvg } = await import('./lib-qr.js?v=28'), q = qrSvg(text); return html`<svg class="qrcode" viewBox=${`3 3 ${q.size - 6} ${q.size - 6}`} shape-rendering="crispEdges" aria-hidden="true"><path d=${q.path} /></svg>`; };
 
 // ═════════ 收據 ═════════
 
@@ -166,16 +166,22 @@ export function PrintButton({ label, job, name = label }) {
   const go = async (size) => { try { const draw = await job(size); if (draw) tag.start(draw); } catch (e) { console.error('列印', e); toast('印不出來，檢查一下網路再試一次', { bad: true }); } };
   return html`<button type="button" class="btn small line" disabled=${tag.busy} onClick=${() => { const size = prefs().slip; if (size) go(size); else setAsk(true); }}>${tag.busy ? '準備中…' : label}</button>${ask && html`<${Modal} title="用什麼紙印？" onClose=${() => setAsk(false)}>
     <div class="stack">${PAPERS.map((x) => html`<button key=${x[0]} class="btn line full" onClick=${() => { keep({ slip: x[0] }); setAsk(false); go(x[0]); }}>${paperName(x)}</button>`)}</div>
-    <p class="fine" style="padding-top:12px">${IPHONE ? 'iPhone 只找得到支援 AirPrint 的印表機。用精臣的話選最下面那個。' : ''}這台裝置會記住，之後在「設定」的「列印」可以改。</p></${Modal}>`}${tag.box}`;
+    <p class="fine" style="padding-top:12px">${IPHONE ? 'iPhone 只找得到支援 AirPrint 的印表機。用精臣的話選最下面那個。' : ''}這台裝置會記住，要換紙按「列印設定」。</p></${Modal}>`}${tag.box}`;
 }
-export function PaperSettings() {
+// test：要不要放試印的按鈕
+function PaperRows({ test }) {
   const t = S.tickets.find((x) => x.status !== 'closed') || S.tickets[0], p = prefs();
-  return html`<div class="sheet"><div class="sec"><h3>列印</h3><p class="fine">只改這台裝置。</p>
-    <${Row} label="單據用紙" hint=${p.slip === 'tag' ? '維修單、收據整理成標籤大小，放不下的不印。怎麼印跟下面的標籤一樣。' : '印維修單、收據用的。先在電腦裝好印表機，列印視窗裡的紙張大小選一樣的。'}><select value=${p.slip || ''} onChange=${(e) => keep({ slip: e.target.value })}><option value="">印的時候再問</option>${PAPERS.map((x) => html`<option key=${x[0]} value=${x[0]}>${paperName(x)}</option>`)}</select></${Row}>
+  return html`<${Row} label="單據用紙" hint=${p.slip === 'tag' ? '維修單、收據整理成標籤大小，放不下的不印。怎麼印跟下面的標籤一樣。' : '印維修單、收據用的。先在電腦裝好印表機，列印視窗裡的紙張大小選一樣的。'}><select value=${p.slip || ''} onChange=${(e) => keep({ slip: e.target.value })}><option value="">印的時候再問</option>${PAPERS.map((x) => html`<option key=${x[0]} value=${x[0]}>${paperName(x)}</option>`)}</select></${Row}>
     ${p.slip === 'big' && html`<${Row} group label="貼紙多大" hint="拿尺量一張貼紙的寬和高。"><${Sizes} list=${[BIG, '100×100', '100×180']} top=${[120, 300]} value=${p.big || BIG} onPick=${(big) => keep({ big })} /></${Row}>`}
     ${p.slip === 'tag' && html`<${Row} group label="印在多大的標籤"><${Sizes} list=${SLIPS} value=${p.slipSize} onPick=${(slipSize) => keep({ slipSize })} /></${Row}>`}
-    ${t && html`<div class="acts" style="padding:10px 0 14px"><${PrintButton} label="試印收據" job=${(s) => intakeSlip(s, t)} /></div>`}
-    <${LabelSettings} t=${t} /></div></div>`;
+    ${test && t && html`<div class="acts" style="padding:10px 0 14px"><${PrintButton} label="試印收據" job=${(s) => intakeSlip(s, t)} /></div>`}
+    <${LabelSettings} t=${t} test=${test} />`;
+}
+export const PaperSettings = () => html`<div class="sheet"><div class="sec"><h3>列印</h3><p class="fine">只改這台裝置。</p><${PaperRows} test /></div></div>`;
+// 放在印的按鈕旁邊：紙選錯了就在這裡換，不用到「設定」裡找
+export function PrintSetup() {
+  const [on, setOn] = useState(false), close = () => setOn(false);
+  return html`<button type="button" class="plain" onClick=${() => setOn(true)}>列印設定</button>${on && html`<${Modal} title="列印設定" onClose=${close} end=${html`<button class="btn full" onClick=${close}>好了</button>`}><p class="fine">只改這台裝置，改了就記住。</p><${PaperRows} /></${Modal}>`}`;
 }
 const tag = (t) => (w, h, k) => ticketTag(t, w, h, k);
-export const TicketPrints = ({ t }) => (OPEN.includes(t.status) ? html`<${PrintButton} label="印維修單" name=${`維修單 ${t.no}`} job=${(s) => intakeSlip(s, t)} /><${LabelButton} name=${`${t.no} ${device(t)}`} draw=${tag(t)} />` : html`<${PrintButton} label="印收據" name=${`維修收據 ${t.no}`} job=${(s) => doneSlip(s, t)} />`);
+export const TicketPrints = ({ t }) => html`${OPEN.includes(t.status) ? html`<${PrintButton} label="印維修單" name=${`維修單 ${t.no}`} job=${(s) => intakeSlip(s, t)} /><${LabelButton} name=${`${t.no} ${device(t)}`} draw=${tag(t)} />` : html`<${PrintButton} label="印收據" name=${`維修收據 ${t.no}`} job=${(s) => doneSlip(s, t)} />`}<${PrintSetup} />`;

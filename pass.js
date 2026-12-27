@@ -1,5 +1,5 @@
 // pass.js：帳號、密碼和權限。後台畫面和資料層共用
-import { BASE, FIREBASE } from './config.js?v=27';
+import { BASE, FIREBASE } from './config.js?v=28';
 
 // 每個人可以分開開關的權限。老闆全部都有
 export const PERMS = [
