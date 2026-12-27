@@ -52,8 +52,10 @@ nav { display: flex; flex-direction: column; }
 .staff #front .form { min-height: 112px; } .staff #front .form strong { font-size: 24px; }
 /* 首頁和客人專區是同一頁，一次只看到一邊 */
 #guest, .guest #front, .crumb { display: none; } .guest #guest { display: flex; }
-.guest .crumb { display: flex; align-items: baseline; margin-top: 14px; } .crumb a { padding: 8px 0; color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; } .crumb b { margin-left: 14px; font-size: 22px; }
-.guest header img { width: 112px; } .guest header { padding-bottom: 16px; } .guest h1 { margin-top: 12px; font-size: 21px; }
+.guest .crumb { display: flex; align-items: baseline; margin-top: 8px; grid-column: 1 / -1; } .crumb a { padding: 8px 0; color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; } .crumb b { margin-left: 14px; font-size: 22px; }
+/* 客人專區：四個入口在手機上不用往下滑就要全部看得到 */
+.guest { --plate: 48px; } .guest header { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: center; padding: 16px 6px 12px; } .guest header img:not(.plate) { width: 84px; } .guest h1 { margin: 0; font-size: 18px; }
+#guest .slip { min-height: 88px; margin-bottom: 10px; } #guest .form { min-height: 100px; } #guest .in { padding-top: 10px; padding-bottom: 10px; }
 .sell .stub { background: #CBEACD; }
 footer { padding: 20px 6px 0; color: #D5E5EB; font-size: 15px; line-height: 1.8; }
 footer p { margin: 0; } footer a { color: #fff; } .own { font-size: 13px; line-height: 1.7; }
@@ -67,7 +69,7 @@ footer p { margin: 0; } footer a { color: #fff; } .own { font-size: 13px; line-h
 <div class="wrap">
   <header><img data-shop="logo" src="logo.svg" alt="拾機" width="168" height="95"><h1 data-shop="name">拾機手機現場快速維修</h1><p class="crumb"><a href="#" id="up">‹ 首頁</a><b id="here" tabindex="-1">客人專區</b></p></header>
   <nav id="front" aria-label="首頁">
-    <a class="slip form" href="#guest"><span class="stub"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.8-4 3.7-6 7.5-6s6.7 2 7.5 6"/></svg></span><span class="in"><strong>客人專區</strong><span>填維修單、查進度、賣手機</span></span></a>
+    <a class="slip form" href="#guest"><span class="stub"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.8-4 3.7-6 7.5-6s6.7 2 7.5 6"/></svg></span><span class="in"><strong>客人專區</strong><span id="about">填維修單、查進度、賣手機</span></span></a>
     <a class="slip admin" href="admin.html"><span class="stub"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M14.9 6.1a4.6 4.6 0 0 0-6 5.9l-6 6a2.1 2.1 0 0 0 3 3l6-6a4.6 4.6 0 0 0 5.9-6l-2.8 2.8-2.7-.6-.6-2.7z"/></svg></span><span class="in"><strong>店家後台</strong><span>店裡的人登入</span></span></a>
   </nav>
   <nav id="guest" aria-label="客人專區">
@@ -94,10 +96,33 @@ const tag = /^#\/[thp]\/[\w-]+$/.test(location.hash) ? location.hash : ''; // �
 document.querySelectorAll('nav a').forEach((a) => { const to = a.getAttribute('href'); if (to[0] !== '#') a.href = pageUrl(to, demo ? 'demo' : '') + (to === 'admin.html' ? tag : ''); });
 // 首頁 ↔ 客人專區
 const turn = () => { const on = location.hash === '#guest'; document.documentElement.classList.toggle('guest', on); scrollTo(0, 0); };
-addEventListener('hashchange', () => { turn(); document.getElementById('here').focus({ preventScroll: true }); });
+addEventListener('hashchange', () => { turn(); document.getElementById('here').focus({ preventScroll: true }); look(); });
 document.getElementById('up').onclick = (e) => { e.preventDefault(); history.replaceState(null, '', location.pathname + location.search); turn(); };
 turn();
-dressed(document.getElementById('shop'), demo).then((s) => { const mall = document.getElementById('mall'); if (mall) mall.hidden = !s.mall; }).catch(() => {}); // 沒有這家店的話，整頁會換成說明
+// 店家資訊、商城開了沒。這一頁常常開著沒關，所以切回來、按上一頁回來、點進客人專區的時候都再看一次，老闆剛打開商城才不用自己重新整理
+let at = 0, page = Date.now();
+function look() {
+  if (document.hidden || Date.now() - at < 3e3) return;
+  at = Date.now();
+  dressed(document.getElementById('shop'), demo).then((s) => { // 沒有這家店的話，整頁會換成說明
+    if (s.bad) return; // 這次沒讀到，照原本的
+    const mall = document.getElementById('mall'), about = document.getElementById('about');
+    if (mall) mall.hidden = !s.mall;
+    if (about) about.textContent = s.mall ? '送修、查進度、賣手機、商城' : '填維修單、查進度、賣手機';
+  }).catch(() => {});
+  // 網站換過新版，這一頁還是舊的：整頁重來。同一版只試一次
+  if (demo || at - page < 6e4) return;
+  page = at;
+  fetch(location.pathname, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).then((t) => {
+    const mine = /shop\.js\?v=(\d+)/, now = +(t.match(mine) || [])[1], KEY = 'shiji-home';
+    if (!(now > +(document.documentElement.innerHTML.match(mine) || [])[1]) || sessionStorage.getItem(KEY) === String(now)) return;
+    sessionStorage.setItem(KEY, now);
+    location.reload();
+  }).catch(() => {});
+}
+look();
+document.addEventListener('visibilitychange', look);
+addEventListener('pageshow', look);
 window.appReady = true; document.getElementById('late')?.remove();
 </script>
 </body>
