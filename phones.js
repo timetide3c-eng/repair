@@ -1,15 +1,15 @@
 // phones.js：手機庫存
-import { Auto, BRANDS, BackBar, Chips, DateIn, GUESS, Head, KINDS, Loading, MODELS, Missing, Modal, ModelInput, Pane, PayBy, Row, S, STORAGE, Slip, WARRANTY, Who, amt, ask, backend, can, canStock, customerOf, customerOps, cx, daysAgo, device, digits, findByPhone, finder, go, gone, html, imeiLooksWrong, isCash, logged, money, now, nowT, okPhone, orderDone, payName, put, replace, save, showDate, showPhone, tagOf, tail, toNum, toast, up, useRef, useState, warrantyText, ymd, useEffect } from './core.js?v=28';
-import { cashOp, counted, redate } from './money.js?v=28';
-import { ScanButton } from './camera.js?v=28';
-import { PhoneSnap, readPhotos, takeKept } from './readphone.js?v=28';
-import { PrintButton, PrintSetup, phoneSlip } from './paper.js?v=28';
-import { LabelButton, phoneTag } from './label.js?v=28';
-import { SellerForm, SellerSec, blankSeller, dropSell, saveSeller, sellerFail, sellerOf, sellerOk, sellerWrong } from './seller.js?v=28';
-import { FindScan, clock } from './tickets.js?v=28';
-import { MarketButton } from './market.js?v=28';
-import { SendPhone, mayMovePhone } from './stores.js?v=28';
-import { MallSec } from './shelf.js?v=28';
+import { Auto, BRANDS, BackBar, Chips, DateIn, GUESS, Head, KINDS, Loading, MODELS, Missing, Modal, ModelInput, Pane, PayBy, Row, S, STORAGE, Slip, WARRANTY, Who, amt, ask, backend, can, canStock, customerOf, customerOps, cx, daysAgo, device, digits, findByPhone, finder, go, gone, html, imeiLooksWrong, isCash, logged, money, now, nowT, okPhone, orderDone, payName, put, replace, save, showDate, showPhone, tagOf, tail, toNum, toast, up, useRef, useState, warrantyText, ymd, useEffect } from './core.js?v=29';
+import { cashOp, counted, redate } from './money.js?v=29';
+import { ScanButton } from './camera.js?v=29';
+import { PhoneSnap, readPhotos, takeKept } from './readphone.js?v=29';
+import { PrintButton, PrintSetup, phoneSlip } from './paper.js?v=29';
+import { LabelButton, phoneTag } from './label.js?v=29';
+import { SellerForm, SellerSec, blankSeller, dropSell, saveSeller, sellerFail, sellerOf, sellerOk, sellerWrong } from './seller.js?v=29';
+import { FindScan, clock } from './tickets.js?v=29';
+import { MarketButton } from './market.js?v=29';
+import { SendPhone, mayMovePhone } from './stores.js?v=29';
+import { MallSec } from './shelf.js?v=29';
 
 // ═════════ 手機庫存 ═════════
 

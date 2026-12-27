@@ -1,6 +1,6 @@
 // stores.js：分店。選哪一家店、調貨、轉到別家店修、設定裡的分店名單。只有一家店的時候都不會出現
-import { ALL, Auto, Chips, Modal, Row, S, STATUS, ask, backend, can, customerOf, device, html, inStore, inc, logged, movedTo, multi, myStores, norm, now, opened, partMove, put, replace, save, setStore, storeName, storeOf, stores, tail, toNum, toast, up, useEffect, useState } from './core.js?v=28';
-import { phoneName } from './phones.js?v=28';
+import { ALL, Auto, Chips, Modal, Row, S, STATUS, ask, backend, can, customerOf, device, html, inStore, inc, logged, movedTo, multi, myStores, norm, now, opened, partMove, put, replace, save, setStore, storeName, storeOf, stores, tail, toNum, toast, up, useEffect, useState } from './core.js?v=29';
+import { phoneName } from './phones.js?v=29';
 
 // ═════════ 選店 ═════════
 
@@ -13,7 +13,7 @@ function Hop({ to }) {
 }
 // 不能用那家店的人：只告訴他東西在哪裡、什麼狀況
 function Away({ x, tab }) {
-  const s = storeOf(x.store), back = { t: '維修單', h: '手機庫存' }[tab] || '料件';
+  const s = storeOf(x.store), back = { t: '維修單', h: '手機庫存' }[tab] || '庫存';
   return html`<section class="list wide-page"><div class="sheet pickstore"><div class="sec"><h2>這筆在${s?.name || '別家店'}</h2>
     <p>${tab === 't' ? `${x.no}，${device(x)}，${STATUS[x.status]?.name || ''}${customerOf(x).phone ? `，客人末三碼 ${tail(customerOf(x).phone)}` : ''}` : tab === 'h' ? phoneName(x) : x.name || ''}</p>${(s?.tel || (!s?.id && S.shop.tel)) && html`<p>電話 <a class="n" href=${'tel:' + (s?.tel || S.shop.tel)}>${s?.tel || S.shop.tel}</a></p>`}
     <div class="acts" style="padding:12px 0 16px"><button class="btn line" onClick=${() => replace(tab)}>回${back}</button></div></div></div></section>`;

@@ -1,8 +1,8 @@
 // sales.js：賣配件
-import { BackBar, Head, Loading, Missing, Pane, PayBy, Row, S, Slip, Who, amt, ask, backend, can, customerOf, customerOps, daysAgo, findByPhone, finder, gone, html, inc, isCash, anyPart, logged, money, myName, now, nowT, okPhone, orderDone, partMove, payName, put, replace, save, showDate, showPhone, showTime, tagOf, toNum, up, useRef, useState, norm, toast } from './core.js?v=28';
-import { cashOp, counted } from './money.js?v=28';
-import { PrintButton, PrintSetup, saleSlip } from './paper.js?v=28';
-import { ScanButton, tagsIn } from './camera.js?v=28';
+import { BackBar, Head, Loading, Missing, Pane, PayBy, Row, S, Slip, Who, amt, ask, backend, can, customerOf, customerOps, daysAgo, findByPhone, finder, gone, html, inc, isCash, anyPart, logged, money, myName, now, nowT, okPhone, orderDone, partMove, partPath, payName, put, replace, save, showDate, showPhone, showTime, tagOf, toNum, up, useRef, useState, norm, toast } from './core.js?v=29';
+import { cashOp, counted } from './money.js?v=29';
+import { PrintButton, PrintSetup, saleSlip } from './paper.js?v=29';
+import { ScanButton, tagsIn } from './camera.js?v=29';
 
 export function saleOps(f) {
   const id = backend.newId();
@@ -19,7 +19,7 @@ export function Sales({ id, q }) {
   const [kw, setKw] = useState(''), [max, setMax] = useState(60), k = finder(kw);
   const rows = S.sales.filter((x) => !k || k(saleName(x), customerOf(x).name, customerOf(x).phone)).sort((a, b) => b.createdAt - a.createdAt);
   const today = S.sales.filter((x) => !x.voided && daysAgo(x.createdAt) === 0), current = S.sales.find((x) => x.id === id);
-  return html`<section class="list"><${Head} title="料件" sub="k" kw=${kw} setKw=${setKw} hint="品名、客人、電話" action=${html`<a class="btn" href="#/k/new">賣配件</a>`} />
+  return html`<section class="list"><${Head} title="庫存" sub="k" kw=${kw} setKw=${setKw} hint="品名、客人、電話" action=${html`<a class="btn" href="#/k/new">賣配件</a>`} />
     ${!k && today.length > 0 && html`<p class="sum">今天賣了 <b>${money(today.reduce((a, x) => a + x.total, 0))}</b></p>`}
     <div class="slips" style="margin-top:12px">${rows.slice(0, max).map((x) => { const c = customerOf(x); return html`<${Slip} key=${x.id} href=${'#/k/' + x.id} on=${x.id === id} tint=${x.voided ? 'grey' : 'green'} zh stub=${showDate(x.createdAt)} sub=${x.voided ? '已作廢' : showTime(x.createdAt).split(' ')[1]} title=${saleName(x)} right=${money(x.total)}><span class="l2">${tagOf(x) && `${tagOf(x)}，`}${x.customerId ? `${c.name || '沒留姓名'}${c.phone ? ` ${showPhone(c.phone)}` : ''}` : '沒留客人資料'}</span></${Slip}>`; })}</div>
     ${rows.length > max && html`<button class="btn line more" onClick=${() => setMax(max + 100)}>再看 ${Math.min(100, rows.length - max)} 筆</button>`}
@@ -66,7 +66,7 @@ function NewSale({ partId, customerId, orderId }) {
         ${f.items.map((x) => html`<div class="item" key=${x.key}>${x.partId ? html`<p>${x.name}</p>` : html`<input class="free" aria-label="品名" maxlength="60" placeholder="品名，例：資料轉移、貼膜工錢" value=${x.name} onInput=${(e) => line(x.key, { name: e.target.value })} />`}<div class="item-num"><span class="step"><button aria-label="少一個" disabled=${x.qty <= 1} onClick=${() => line(x.key, { qty: x.qty - 1 })}>−</button><b class="n">${x.qty}</b><button aria-label="多一個" onClick=${() => line(x.key, { qty: x.qty + 1 })}>＋</button></span><label>單價<input class="n" inputmode="numeric" value=${x.price} onInput=${(e) => line(x.key, { price: amt(e.target.value) })} /></label><b class="n">${money(x.qty * (toNum(x.price) || 0))}</b><button class="x" aria-label=${`拿掉 ${x.name}`} onClick=${() => change({ items: f.items.filter((y) => y.key !== x.key), all: '' })}>✕</button></div>${x.qty > stock(x) && html`<p class="fine2 alert">庫存顯示${stock(x) > 0 ? `只剩 ${stock(x)} 個` : '沒貨'}，結帳後會變成負的，有空再盤點</p>`}</div>`)}
         <div class="find withscan" style="margin:8px 0 6px"><input type="search" placeholder="找品項：保護貼、充電線…" aria-label="找品項" value=${kw} onInput=${(e) => setKw(e.target.value)} /><${ScanButton} title="掃配件的標籤" hint="把標籤上的 QR 碼放進框裡" read=${tagsIn} onCode=${scanned} /></div>
         ${hits.map((p) => html`<button class="pick" key=${p.id} onClick=${() => { change({ items: [...f.items, lineOf(p)], all: '' }); setKw(''); }}><span><strong>${p.name}</strong><small>${p.qty > 0 ? `剩 ${p.qty} 個` : '沒庫存'}</small></span><span class="n">${p.price != null ? money(p.price) : ''}</span></button>`)}
-        ${hits.length === 0 && html`<p class="fine">${k ? '找不到，換個關鍵字試試。' : '還沒有「配件」分類的料件，可以直接搜尋名稱。'}</p>`}
+        ${hits.length === 0 && html`<p class="fine">${k ? '找不到，換個關鍵字試試。' : '還沒有配件，可以直接搜尋料件的名稱。'}</p>`}
         <p style="padding:6px 0 12px"><button class="plain" onClick=${() => { change({ items: [...f.items, { key: 'x' + Math.random(), name: kw.trim(), qty: 1, price: '' }], all: '' }); setKw(''); }}>沒建庫存的，自己打品名</button></p></div>
       ${sum > 0 && html`<div class="sec"><${Row} label="總共收" hint=${total !== sum ? `原價 ${money(sum)}，${total < sum ? '少收' : '多收'} ${money(Math.abs(total - sum))}` : '算便宜的話，直接改這裡'}><input class="n" inputmode="numeric" placeholder=${String(sum)} value=${f.all} onInput=${(e) => change({ all: amt(e.target.value) })} /></${Row}><${Row} group label="怎麼收"><${PayBy} value=${f.payBy} onPick=${(payBy) => change({ payBy })} /></${Row}></div>`}
       <div class="sec"><h3>客人</h3><div class="rows"><${Who} f=${f} change=${change} line=${false} /></div><p class="fine">可以不填。有填的話，客人登入就看得到這筆。</p></div>
@@ -87,7 +87,7 @@ function Sale({ x }) {
   };
   return html`<${BackBar} to="銷售" />
     <div class="sheet"><div class="top" data-tint=${x.voided ? 'grey' : 'green'}><div class="top-row"><span class="big mid">${money(x.total)}</span><div class="who"><h2>${x.voided ? '已作廢' : '賣配件'}</h2><p>${showTime(x.createdAt)}</p></div></div></div>
-      <div class="sec"><h3>品項</h3>${x.items.map((i, n) => html`<div class="used" key=${n}><div><p>${S.byPart.has(i.partId) ? html`<a href=${'#/p/' + i.partId}>${i.name}</a>` : i.name}</p><p class="n">${money(i.price)} × ${i.qty}</p></div><span></span><b class="n">${money(i.price * i.qty)}</b></div>`)}${full !== x.total && html`<div class="due"><span>原價 ${money(full)}</span><span class="n">${money(x.total)}</span></div>`}${can('cost') && html`<p class="fine" style="padding-top:8px">成本 <span class="n">${money(cost)}</span>，毛利 <span class="n">${money(x.total - cost)}</span></p>`}</div>
+      <div class="sec"><h3>品項</h3>${x.items.map((i, n) => html`<div class="used" key=${n}><div><p>${S.byPart.has(i.partId) ? html`<a href=${'#/' + partPath(S.byPart.get(i.partId))}>${i.name}</a>` : i.name}</p><p class="n">${money(i.price)} × ${i.qty}</p></div><span></span><b class="n">${money(i.price * i.qty)}</b></div>`)}${full !== x.total && html`<div class="due"><span>原價 ${money(full)}</span><span class="n">${money(x.total)}</span></div>`}${can('cost') && html`<p class="fine" style="padding-top:8px">成本 <span class="n">${money(cost)}</span>，毛利 <span class="n">${money(x.total - cost)}</span></p>`}</div>
       <div class="sec"><${Row} group label="客人"><p class="static">${x.customerId && S.byCustomer.has(x.customerId) ? html`<a href=${'#/c/' + x.customerId}>${c.name || showPhone(c.phone)}</a>` : '沒留資料'}</p></${Row}>${!x.voided && html`<${Row} group label="怎麼收的"><${PayBy} value=${x.payBy} onPick=${(payBy) => save([up('sales', x.id, { payBy, log: logged('edit', `收法從${payName(x.payBy)}改成${payName(payBy)}`) })], '已儲存')} /></${Row}>`}<${Row} group label="經手"><p class="static">${x.by}</p></${Row}></div></div>
     ${!x.voided && html`<div class="foot"><span class="acts"><${PrintButton} label="印收據" job=${(s) => saleSlip(s, x)} /><${PrintSetup} /></span>${can('void') && html`<button class="plain red" onClick=${cancel}>作廢這筆</button>`}</div>`}`;
 }

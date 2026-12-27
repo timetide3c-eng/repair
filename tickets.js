@@ -1,13 +1,13 @@
 // tickets.js：維修單清單、開單、內頁
-import { ALL, Auto, BRANDS, BackBar, Chips, FLOW, GUESS, Head, ISSUES, Loading, MODELS, Missing, Modal, ModelInput, NumberDialog, OPEN, PAY_NAMES, Pane, PayBy, Row, S, STATUS, Slip, WARRANTY, Who, amt, ask, backend, can, canStock, cleanPhone, copy, customerOf, customerOps, cx, daysAgo, daysLeft, device, digits, dueOf, elsewhere, extraOf, findByPhone, finder, go, gone, gotOf, html, imeiLooksWrong, inStore, inc, isCash, keyOf, lessPart, logged, money, moveOp, multi, myName, nextNo, norm, now, nowT, okPhone, partMove, partsCost, partsOf, payName, paysOf, push, put, replace, returnPartOps, sameStore, save, single, searchTickets, shopAt, showDate, showPhone, showTime, storeAt, storeName, tagOf, tail, takePartOps, toNum, toast, up, useEffect, useMemo, useRef, useState, waited, warrantyEnd, warrantyText, ymd, isCare, isFree, reach, splitContact } from './core.js?v=28';
-import { cashOp, counted, everyMoney } from './money.js?v=28';
-import { ScanButton, tagsIn } from './camera.js?v=28';
-import { TicketPrints } from './paper.js?v=28';
-import { CheckFirst, CheckSec, checkFirst } from './check.js?v=28';
-import { NgDialog } from './ng.js?v=28';
-import { checkSet, codeOf, isSet, linkOf } from './cards.js?v=28';
-import { CareHint, ClaimDialog, OldParts, PaidDialog, backToCare, careEnd, claimsOf, rootOf, untilOps } from './care.js?v=28';
-import { SendTicket, mayMove } from './stores.js?v=28';
+import { ALL, Auto, BRANDS, BackBar, Chips, FLOW, GUESS, Head, ISSUES, Loading, MODELS, Missing, Modal, ModelInput, NumberDialog, OPEN, PAY_NAMES, Pane, PayBy, Row, S, STATUS, Slip, WARRANTY, Who, amt, ask, backend, can, canStock, cleanPhone, copy, customerOf, customerOps, cx, daysAgo, daysLeft, device, digits, dueOf, elsewhere, extraOf, findByPhone, finder, go, gone, gotOf, html, imeiLooksWrong, inStore, inc, isCash, keyOf, lessPart, logged, money, moveOp, multi, myName, nextNo, norm, now, nowT, okPhone, partMove, partsCost, partsOf, payName, paysOf, push, put, replace, returnPartOps, sameStore, save, single, searchTickets, shopAt, showDate, showPhone, showTime, storeAt, storeName, tagOf, tail, takePartOps, toNum, toast, up, useEffect, useMemo, useRef, useState, waited, warrantyEnd, warrantyText, ymd, isCare, isFree, reach, splitContact } from './core.js?v=29';
+import { cashOp, counted, everyMoney } from './money.js?v=29';
+import { ScanButton, tagsIn } from './camera.js?v=29';
+import { TicketPrints } from './paper.js?v=29';
+import { CheckFirst, CheckSec, checkFirst } from './check.js?v=29';
+import { NgDialog } from './ng.js?v=29';
+import { checkSet, codeOf, isSet, linkOf } from './cards.js?v=29';
+import { CareHint, ClaimDialog, OldParts, PaidDialog, backToCare, careEnd, claimsOf, rootOf, untilOps } from './care.js?v=29';
+import { SendTicket, mayMove } from './stores.js?v=29';
 
 // ═════════ 維修單 ═════════
 
@@ -384,7 +384,7 @@ export function PartPicker({ t, onClose }) {
   return html`<${Modal} title="用哪個料件" onClose=${onClose}>
     <div class="stick find" style="margin:0"><input type="search" placeholder="料件名稱、機型、位置" aria-label="搜尋料件" value=${kw} onInput=${(e) => setKw(e.target.value)} /></div>
     ${rows.map((p) => html`<button class="pick" key=${p.id} disabled=${p.qty <= 0} onClick=${() => take(p)}><span><strong>${p.name}</strong><small>${[p.cat, p.place && `放在 ${p.place}`, labor(p) && `報價 ${money(p.price)}`, p.qty <= 0 && elsewhere(p).map((x) => `${storeName(x.store)}有 ${x.qty} 個`).join('、')].filter(Boolean).join('，')}</small></span><span class="n">${p.qty > 0 ? p.qty : html`<small>沒庫存</small>`}</span></button>`)}
-    ${rows.length === 0 && html`<div class="empty"><p>${all.length ? '找不到這個料件。' : '還沒有建料件庫存，先到「料件」新增。'}</p></div>`}
+    ${rows.length === 0 && html`<div class="empty"><p>${all.length ? '找不到這個料件。' : '還沒有料件，先到「庫存」新增。'}</p></div>`}
     <p class="fine" style="padding-top:12px">${can('cost') ? '臨時跟別人調的料，不用建庫存，直接把金額填在「其他成本」。' : '臨時跟別人調的料不用選，跟老闆說一聲，他會記成本。'}</p></${Modal}>`;
 }
 

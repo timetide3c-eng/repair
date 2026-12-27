@@ -1,8 +1,8 @@
 // core.js：後台各頁共用的工具、資料狀態、動作和小元件。
-import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=28';
-import { SHOP_NAME, SHORT, BRANDS, GUESS, ISSUES, MODELS, FIREBASE, OWNED, RENT, SELL_WORDS, TENANT, keyOf, pageUrl, shopKey } from './config.js?v=28';
-import { sees } from './pass.js?v=28';
-import { firstOf, okLogo } from './shop.js?v=28';
+import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=29';
+import { SHOP_NAME, SHORT, BRANDS, GUESS, ISSUES, MODELS, FIREBASE, OWNED, RENT, SELL_WORDS, TENANT, keyOf, pageUrl, shopKey } from './config.js?v=29';
+import { sees } from './pass.js?v=29';
+import { firstOf, okLogo } from './shop.js?v=29';
 export { html, render, useState, useEffect, useMemo, useRef, SHOP_NAME, SHORT, BRANDS, GUESS, ISSUES, MODELS, FIREBASE, OWNED, RENT, SELL_WORDS, TENANT, keyOf, pageUrl, shopKey };
 
 export const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO;
@@ -90,11 +90,17 @@ export const FLOW = ['check', 'wait', 'fix', 'ready', 'closed'];
 export const OPEN = ['check', 'wait', 'fix', 'ready'];
 export const WARRANTY = [0, 30, 90, 180, 365];
 export const PART_CATS = ['螢幕', '電池', '充電孔', '鏡頭', '背蓋', '聲音', '按鍵', '排線', '配件', '耗材', '其他'];
+// 料件是修手機用的，配件是拿來賣的。存在同一份，照分類分成兩頁
+export const isAcc = (p) => p?.cat === '配件';
+export const partPath = (p) => `${isAcc(p) ? 'a' : 'p'}/${p.id}`;
+// 名稱看得出來是賣的東西。長得像、其實是修手機用的（後殼、耳機孔、螢幕支架、充電排線）不算
+const GOODS = /保護貼|玻璃貼|滿版|鏡頭貼|[亮霧]面貼|防窺|藍光貼|鋼化|水凝膜|保護膜|包膜|鏡頭圈|手機殼|保護[殼套]|[明摔軟硬吸膠]殼|空壓殼|手機套|皮套|掛繩|充電線|傳輸線|快充線|數據線|編織線|充電頭|豆腐頭|快充頭|[旅車]充|充電[器盤]|轉接[頭線]|耳機|耳塞|藍[牙芽]喇叭|行動電源|支架|指環扣|記憶卡|隨身碟|讀卡機|觸控筆|自拍/;
+const INSIDE = /排線|總成|中框|(^|[^手])機殼|[後背中外底前]殼|耳機[孔插座]|(螢幕|液晶|鏡頭|電池|主板|喇叭|充電孔|尾插)支架|卡[座槽托]/;
 export const guessCat = (name) => {
+  if (GOODS.test(name) && !INSIDE.test(name)) return '配件';
   const rules = [
-    [/保護貼|玻璃貼|滿版|鏡頭貼|手機殼|保護殼|皮套|充電線|傳輸線|快充線|充電頭|豆腐頭|耳機|行動電源|支架|記憶卡|充電器/, '配件'],
     [/^膠|膠(\(|（|$)|(電池|防水|液晶|背|框)膠/, '耗材'], [/側鍵|按鍵|開機鍵|音量鍵|home鍵|開機排/i, '按鍵'], [/螢幕|總成|面板|oled|lcd|液晶/i, '螢幕'], [/電池/, '電池'], [/尾插|充電|type-?c/i, '充電孔'],
-    [/鏡頭/, '鏡頭'], [/背蓋|後蓋|背板|後玻璃/, '背蓋'], [/聽筒|喇叭|麥克風|揚聲/, '聲音'], [/排線/, '排線'], [/膠|螺絲|膜|工具|清潔/, '耗材']];
+    [/鏡頭/, '鏡頭'], [/背蓋|後蓋|背板|後玻璃|[後背]殼/, '背蓋'], [/聽筒|喇叭|麥克風|揚聲/, '聲音'], [/排線/, '排線'], [/膠|螺絲|膜|工具|清潔/, '耗材']];
   return (rules.find(([re]) => re.test(name)) || [0, '其他'])[1];
 };
 export const KINDS = ['二手', '全新', '福利品', '零件機'];
@@ -201,7 +207,7 @@ export const sameStore = (a, b) => !multi() || (a.store || '') === (b.store || '
 export const storeAt = (x, t) => { let s = x.store || ''; for (const m of [...(x.moved || [])].reverse()) if (t < m.t) s = m.from; else break; return s; };
 export const movedTo = (x, to) => ({ store: to, moved: push({ t: nowT(), from: x.store || '', to, by: myName() }) });
 // 打開的這一筆，還有它是哪一家店的。新開的單、扣的庫存、退的錢都記在同一家
-const PAGES = { t: 'tickets', p: 'parts', k: 'sales', i: 'purchases', n: 'returns', h: 'phones' };
+const PAGES = { t: 'tickets', p: 'parts', a: 'parts', k: 'sales', i: 'purchases', n: 'returns', h: 'phones' };
 export const opened = (r = S.route) => (r.id && r.id !== 'new' && PAGES[r.tab] && (S.all[PAGES[r.tab]] || []).find((x) => x.id === r.id)) || null;
 export const hereStore = () => { if (!multi()) return ''; const x = opened(); return x ? x.store || '' : S.store === ALL ? '' : S.store; };
 export function setStore(id) { try { localStorage.setItem(keyOf('shiji-store'), id); } catch {} set({ store: id }); hooks.store(); }
@@ -385,7 +391,7 @@ export function searchTickets(kw, from = S.tickets) {
 export function readRoute() {
   const [path, qs = ''] = (location.hash.replace(/^#\/?/, '') || 't').split('?');
   const [tab, id] = path.split('/');
-  return { tab: /^[tpknivlhmcrsd]$/.test(tab) ? tab : 't', id: id || '', q: new URLSearchParams(qs) };
+  return { tab: /^[tpaknivlhmcrsd]$/.test(tab) ? tab : 't', id: id || '', q: new URLSearchParams(qs) };
 }
 export let depth = 0, listY = 0;
 export const go = (path) => { location.hash = '#/' + path; };
@@ -449,8 +455,8 @@ export function Logo({ home, big, full, alt = '' }) {
 }
 
 export function Nav({ tab }) {
-  const items = [['t', '維修單'], ['p', '料件'], ['h', '手機'], ['m', '商城'], ['c', '客戶'], can('report') ? ['r', '報表'] : ['d', '交班'], ['s', '設定']];
-  const here = 'pknivl'.includes(tab) ? 'p' : tab === 'd' && can('report') ? 'r' : tab, fresh = { t: S.intakes.length, h: S.sells.length, m: S.orders.filter((x) => x.status !== 'kept').length };
+  const items = [['t', '維修單'], ['p', '庫存'], ['h', '手機'], ['m', '商城'], ['c', '客戶'], can('report') ? ['r', '報表'] : ['d', '交班'], ['s', '設定']];
+  const here = 'paknivl'.includes(tab) ? 'p' : tab === 'd' && can('report') ? 'r' : tab, fresh = { t: S.intakes.length, h: S.sells.length, m: S.orders.filter((x) => x.status !== 'kept').length };
   return html`<nav class="nav" aria-label="主選單">
     <${Logo} home alt="1" />
     ${items.map(([k, name]) => html`<a key=${k} href=${'#/' + k} class=${k === 's' ? 'last' : ''} aria-current=${here === k ? 'page' : null}>
@@ -459,12 +465,12 @@ export function Nav({ tab }) {
   </nav>`;
 }
 
-// 料件底下的分頁
+// 庫存底下的分頁
 export function StockTabs({ on }) {
   const wait = (S.returns || []).filter((r) => r.status === 'wait').reduce((n, r) => n + r.qty, 0);
   const ref = useRef();
   useEffect(() => { const el = ref.current?.querySelector('[aria-current]'); if (el) ref.current.scrollLeft = el.offsetLeft - 60; }, [on]);
-  return html`<nav class="subs" ref=${ref} aria-label="料件分頁">${[['p', '庫存'], ['k', '銷售'], can('cost') && ['i', '進貨單'], ['n', 'NG 待退', wait], ['v', '廠商'], ['l', '進出紀錄']].filter(Boolean).map(([k, name, n]) => html`<a key=${k} href=${'#/' + k} aria-current=${on === k ? 'page' : null}>${name}${n > 0 && html`<span class="n">${n}</span>`}</a>`)}</nav>`;
+  return html`<nav class="subs" ref=${ref} aria-label="庫存分頁">${[['p', '料件'], ['a', '配件'], ['k', '銷售'], can('cost') && ['i', '進貨單'], ['n', 'NG 待退', wait], ['v', '廠商'], ['l', '進出紀錄']].filter(Boolean).map(([k, name, n]) => html`<a key=${k} href=${'#/' + k} aria-current=${on === k ? 'page' : null}>${name}${n > 0 && html`<span class="n">${n}</span>`}</a>`)}</nav>`;
 }
 
 // 現在看哪一家店。只能用一家的人就只寫店名

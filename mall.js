@@ -1,13 +1,13 @@
 // mall.js：客人看的商城。商品是後台照庫存整理好的一份（shelf），這裡只讀那一份，讀不到庫存
-import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=28';
-import { BASE, FIREBASE, OWNED, TENANT, keyOf, pageUrl } from './config.js?v=28';
-import { firstOf, gone, lastBrand, okLogo, shopInfo, tabIcon } from './shop.js?v=28';
-import { okPic } from './idphoto.js?v=28';
-import { randomId, sendIn } from './inbox.js?v=28';
-import { badPassword } from './pass.js?v=28';
-import { DOWN, WAIT, cleanPhone, connect, okPhone, showPhone } from './member.js?v=28';
+import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=29';
+import { BASE, FIREBASE, OWNED, TENANT, keyOf, pageUrl } from './config.js?v=29';
+import { firstOf, gone, lastBrand, okLogo, shopInfo, tabIcon } from './shop.js?v=29';
+import { okPic } from './idphoto.js?v=29';
+import { randomId, sendIn } from './inbox.js?v=29';
+import { badPassword } from './pass.js?v=29';
+import { DOWN, WAIT, cleanPhone, connect, okPhone, showPhone } from './member.js?v=29';
 
-const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO, demo = () => import('./demo.js?v=28');
+const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO, demo = () => import('./demo.js?v=29');
 const money = (n) => '$' + Math.round(n || 0).toLocaleString('en-US');
 const back = pageUrl('', DEMO ? 'demo' : '') + '#guest';
 

@@ -1,26 +1,26 @@
 // admin.js：版面、進門、開始同步資料
-import { HIDDEN, JOINED, dropCosts, joinCosts, leaked } from './costs.js?v=28';
-import { DEMO_NAME, getShop, keepBrand, lastBrand, tabIcon } from './shop.js?v=28';
-import { ALL, AskBox, DEMO, Logo, ModelLists, Nav, READY, S, TENANT, ToastBox, backend, can, cx, hooks, html, inStore, keyOf, locked, multi, myStores, pageUrl, render, set, setBackend, short, splitUp, toast, useStore } from './core.js?v=28';
-import { mirrorOps } from './money.js?v=28';
-import { PrintRoom } from './paper.js?v=28';
-import { oldShotOps } from './check.js?v=28';
-import { oldSellOps, oldSellerOps } from './seller.js?v=28';
-import { Tickets } from './tickets.js?v=28';
-import { Parts } from './stock.js?v=28';
-import { Purchases, Vendors } from './purchases.js?v=28';
-import { Ledger, Returns } from './ng.js?v=28';
-import { Sales } from './sales.js?v=28';
-import { Phones } from './phones.js?v=28';
-import { Customers } from './customers.js?v=28';
-import { refreshCards, sweepOld } from './cards.js?v=28';
-import { gateOf } from './stores.js?v=28';
-import { Mall, oldMallOps, oldOrderOps, refreshShelf } from './shelf.js?v=28';
-import { Gone, Shut, leaseOf, leaseStrip, lockGate } from './lease.js?v=28';
-import { Daily } from './drawer.js?v=28';
-import { Report } from './report.js?v=28';
-import { Door, dozed, watchIdle } from './door.js?v=28';
-import { Settings } from './settings.js?v=28';
+import { HIDDEN, JOINED, dropCosts, joinCosts, leaked } from './costs.js?v=29';
+import { DEMO_NAME, getShop, keepBrand, lastBrand, tabIcon } from './shop.js?v=29';
+import { ALL, AskBox, DEMO, Logo, ModelLists, Nav, READY, S, TENANT, ToastBox, backend, can, cx, hooks, html, inStore, keyOf, locked, multi, myStores, pageUrl, render, set, setBackend, short, splitUp, toast, useStore } from './core.js?v=29';
+import { mirrorOps } from './money.js?v=29';
+import { PrintRoom } from './paper.js?v=29';
+import { oldShotOps } from './check.js?v=29';
+import { oldSellOps, oldSellerOps } from './seller.js?v=29';
+import { Tickets } from './tickets.js?v=29';
+import { Parts } from './stock.js?v=29';
+import { Purchases, Vendors } from './purchases.js?v=29';
+import { Ledger, Returns } from './ng.js?v=29';
+import { Sales } from './sales.js?v=29';
+import { Phones } from './phones.js?v=29';
+import { Customers } from './customers.js?v=29';
+import { refreshCards, sweepOld } from './cards.js?v=29';
+import { gateOf } from './stores.js?v=29';
+import { Mall, oldMallOps, oldOrderOps, refreshShelf } from './shelf.js?v=29';
+import { Gone, Shut, leaseOf, leaseStrip, lockGate } from './lease.js?v=29';
+import { Daily } from './drawer.js?v=29';
+import { Report } from './report.js?v=29';
+import { Door, dozed, watchIdle } from './door.js?v=29';
+import { Settings } from './settings.js?v=29';
 
 const spell = (ms) => (ms < 72e5 ? `${Math.round(ms / 6e4)} 分鐘` : ms < 1728e5 ? `${Math.round(ms / 36e5)} 小時` : `${Math.round(ms / 864e5)} 天`);
 function App() {
@@ -34,7 +34,7 @@ function App() {
   if (leaseOf().state === 'shut') return html`<${Shut} /><${AskBox} /><${ToastBox} />`;
   const loading = TABLES.some((k) => !S[k]), Till = can('report') ? Report : Daily;
   const gate = !loading && (lockGate(r) || gateOf(r)); // 有分店的時候：先選哪一家店，或這一筆是別家店的
-  const Page = { t: Tickets, p: Parts, m: Mall, k: Sales, i: can('cost') ? Purchases : Parts, n: Returns, v: Vendors, l: Ledger, h: Phones, c: Customers, r: Till, d: Till, s: Settings }[r.tab];
+  const Page = { t: Tickets, p: Parts, a: Parts, m: Mall, k: Sales, i: can('cost') ? Purchases : Parts, n: Returns, v: Vendors, l: Ledger, h: Phones, c: Customers, r: Till, d: Till, s: Settings }[r.tab];
   const wide = 'lrsd'.includes(r.tab);
   const strip = S.newer ? html`<p class="strip" role="status">後台有新版本<button onClick=${() => location.reload()}>更新</button></p>`
     : S.stuck ? html`<p class="strip" role="status">連不上資料庫（沒網路，或今天的免費額度用完了），${S.waiting} 筆修改會在連上後自動存</p>`
@@ -42,7 +42,7 @@ function App() {
     : S.cold && !loading ? html`<p class="strip" role="status">連不上資料庫（沒網路，或今天的免費額度用完了），看到的是這台上次存的資料</p>`
     : Math.abs(S.off) > 18e4 ? html`<p class="strip" role="status">這台的時間${S.off > 0 ? '快' : '慢'}了 ${spell(Math.abs(S.off))}，後台照正確的時間記帳。到這台的設定把日期時間改成自動</p>` : leaseStrip() || (DEMO ? html`<p class="strip">示範版，都是假資料，隨便點沒關係</p>` : backend.root ? html`<p class="strip">老闆備用入口，重新整理就會登出</p>` : null);
   return html`${strip}<div class=${cx('shell', r.id && !wide && !gate && 'open', strip && 'has-strip')} data-tab=${r.tab}><${Nav} tab=${r.tab} />
-    ${loading ? html`<section class="list wide-page"><p class="boot">${S.error || ['讀取資料中…', '這台第一次用，要先下載全部資料，大約 1 分鐘，先不要關掉。', '還沒下載完。可能是網路慢，或今天的免費額度用完了（下午 4 點左右恢復）。放著就好，連上會自己繼續。'][S.slow]}</p></section>` : gate || html`<${Page} key=${S.store} id=${wide ? '' : r.id} q=${r.q} />`}</div>
+    ${loading ? html`<section class="list wide-page"><p class="boot">${S.error || ['讀取資料中…', '這台第一次用，要先下載全部資料，大約 1 分鐘，先不要關掉。', '還沒下載完。可能是網路慢，或今天的免費額度用完了（下午 4 點左右恢復）。放著就好，連上會自己繼續。'][S.slow]}</p></section>` : gate || html`<${Page} key=${S.store + (r.tab === 'a' ? '~a' : '')} id=${wide ? '' : r.id} q=${r.q} />`}</div>
     <${ModelLists} /><datalist id="vendors">${(S.vendors || []).map((v) => html`<option key=${v.id} value=${v.name} />`)}</datalist><${AskBox} /><${ToastBox} />`;
 }
 
@@ -184,7 +184,7 @@ if (TENANT) {
   if (READY && !DEMO) getShop().then((s) => (s.gone || (s.shut && S.step !== 'in') ? set({ step: 'gone', shop: { ...S.shop, name: s.name || '', logo: s.logo || '' } }) : set({ shop: { ...S.shop, name: s.name || '', logo: s.logo || '' } }))).catch(() => {});
 }
 
-const { createBackend } = await (DEMO ? import('./demo.js?v=28') : import('./data.js?v=28'));
+const { createBackend } = await (DEMO ? import('./demo.js?v=29') : import('./data.js?v=29'));
 if (READY) {
   const b = createBackend(), send = b.commit;
   // 租約到期的店，自動整理的那些也不用送，送了也會被擋下來
