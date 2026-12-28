@@ -46,6 +46,13 @@
 
 /* 商城 */
 [data-ui="board"] main > h1, [data-ui="board"] .lead { color: var(--ink); } [data-ui="board"] .lead { color: var(--ink-2); }
+[data-ui="board"] #app .find input { height: 54px; border-radius: 27px; padding-left: 50px; background: #fff; } [data-ui="board"] .find svg { left: 18px; } [data-ui="board"] .find button { right: 4px; }
+[data-ui="board"] .bar, [data-ui="board"] .nothing, [data-ui="board"] .chosen .link { color: var(--ink); }
+[data-ui="board"] .tool { min-height: 46px; padding: 4px 18px; border: 2px solid var(--ink); border-radius: 23px; color: var(--ink); } [data-ui="board"] select.tool { padding-right: 38px; background-position: right 22px center, right 16px center; }
+[data-ui="board"] .tool[aria-expanded="true"], [data-ui="board"] .tool[data-on] { border-color: var(--ink); background: var(--ink); color: #fff; }
+[data-ui="board"] .sift { padding: 6px 20px 0; border-radius: 22px; } [data-ui="board"] .g { border-bottom: 1.5px solid var(--rule); } [data-ui="board"] .end { border-radius: 0 0 22px 22px; }
+[data-ui="board"] .opts button { min-height: 46px; padding: 4px 17px; border-radius: 23px; } [data-ui="board"] .opts button[aria-pressed="true"] { background: var(--ink); }
+[data-ui="board"] .chosen button:not(.link) { min-height: 44px; padding: 4px 16px; border-radius: 22px; }
 [data-ui="board"] .ware { border-radius: 20px; } [data-ui="board"] .ware .t { padding: 12px 15px 15px; border-top: 0; } [data-ui="board"] .ware .t::before, [data-ui="board"] .ware .t::after { display: none; }
 [data-ui="board"] .ware strong { font-size: 17.5px; }
 [data-ui="board"] .item { border-radius: 26px 26px 0 0; } [data-ui="board"] .info { padding: 20px 22px calc(24px + env(safe-area-inset-bottom)); } [data-ui="board"] .ok, [data-ui="board"] .fail { border-radius: 16px; }

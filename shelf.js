@@ -1,9 +1,9 @@
 // shelf.js：商城。從庫存挑商品上架、客人的預訂、整理給客人看的那一份清單（客人看的頁面是 mall.html）
-import { okPic } from './idphoto.js?v=31';
-import { Auto, BackBar, DEMO, Head, Missing, Pane, Row, S, Slip, ask, backend, canStock, copy, cx, findByPhone, finder, go, html, inStore, locked, money, multi, myName, now, nowT, orderDone, put, save, shopAt, showPhone, showTime, siteUrl, storeName, stores, tagOf, tail, toast, up, useEffect, useState } from './core.js?v=31';
-import { Lens, shrink } from './camera.js?v=31';
-import { clock } from './tickets.js?v=31';
-import { PHONE_STATUS, SellPhone, batteryText, phoneName } from './phones.js?v=31';
+import { okPic } from './idphoto.js?v=32';
+import { Auto, BackBar, DEMO, Head, Missing, Pane, Row, S, Slip, ask, backend, canStock, copy, cx, daysAgo, findByPhone, finder, go, html, inStore, locked, money, multi, myName, now, nowT, orderDone, put, save, shopAt, showPhone, showTime, siteUrl, storeName, stores, tagOf, tail, toast, up, useEffect, useState } from './core.js?v=32';
+import { Lens, shrink } from './camera.js?v=32';
+import { clock } from './tickets.js?v=32';
+import { PHONE_STATUS, SellPhone, batteryText, phoneName } from './phones.js?v=32';
 
 // 上架的資料放在那支手機、那個料件自己身上（mall）：{ on, text, pics, thumb, t, by }。價錢、有沒有貨都照庫存，不用管兩份。
 // 客人不能直接讀庫存（裡面有成本、IMEI）。後台把要給人看的整理成 shelf，賣掉一支，那台裝置就會把它拿下來。
@@ -154,16 +154,24 @@ function PickThing() {
 
 // ═════════ 商城這一頁 ═════════
 
+const SORTS = { new: '最新上架', old: '放最久的', low: '價格低到高', high: '價格高到低' };
+const ORDER = { old: (a, b) => (a.x.mall.t || 0) - (b.x.mall.t || 0), low: (a, b) => (a.x.price || 0) - (b.x.price || 0), high: (a, b) => (b.x.price || 0) - (a.x.price || 0) };
 export function Mall({ id }) {
-  const all = listed().filter((g) => inStore(g.x)), on = all.filter((g) => stateOf(g)[0] === 'on'), boss = S.role === 'owner', open = !!S.shop.mall;
+  const [kw, setKw] = useState(''), [tab, setTab] = useState(''), [sort, setSort] = useState('new'), k = finder(kw);
+  const all = listed().filter((g) => inStore(g.x)), off = all.filter((g) => stateOf(g)[0] !== 'on'), n = all.length - off.length, boss = S.role === 'owner', open = !!S.shop.mall;
+  const kindOf = (g) => (g.k === 'h' ? '手機' : g.x.cat || '其他'), kinds = [...new Set(all.map(kindOf))].sort((a, b) => (b === '手機') - (a === '手機')), at = tab === 'off' ? (off.length ? tab : '') : kinds.includes(tab) ? tab : '';
+  const rows = k ? all.filter((g) => k(g.name, about(g), kindOf(g), g.x.mall.text)) : at === 'off' ? off : at ? all.filter((g) => kindOf(g) === at) : all, list = ORDER[sort] ? [...rows].sort(ORDER[sort]) : rows;
+  const tabs = (kinds.length > 1 || off.length > 0) && [['', '全部', all.length], ...(kinds.length > 1 ? kinds.map((x) => [x, x, all.filter((g) => kindOf(g) === x).length]) : []), off.length > 0 && ['off', '客人看不到', off.length]];
   const orders = [...S.orders].sort((a, b) => (a.status === 'kept') - (b.status === 'kept') || b.createdAt - a.createdAt), url = siteUrl('mall.html', DEMO ? 'demo' : '');
   const turn = async (v) => { if (!v && !(await ask({ title: '商城先關起來？', body: '客人專區會看不到商城。商品和照片都留著，隨時可以再打開。', ok: '關起來' }))) return; save([{ op: 'merge', path: ['config', 'shop'], data: { mall: v } }], v ? '商城開了，客人專區看得到了' : '商城關起來了'); refreshShelf(900); };
   const cur = id && id !== 'new' && (id.startsWith('o-') ? S.orders.find((o) => 'o-' + o.id === id) : thingOf(id));
-  return html`<section class="list"><${Head} title="商城" action=${canStock() && html`<a class="btn" href="#/m/new">上架商品</a>`} />
+  return html`<section class="list"><${Head} title="商城" action=${canStock() && html`<a class="btn" href="#/m/new">上架商品</a>`} kw=${kw} setKw=${all.length > 0 && setKw} hint="型號、品名、顏色" tab=${at} setTab=${setTab} tabs=${tabs} />
     ${!open ? html`<div class="sheet" style="margin-top:12px"><div class="sec"><h3>商城還沒開</h3><p class="fine">先把商品上架，看過沒問題再打開。打開以後，客人專區就會多一個「商城」。</p>${boss ? html`<div class="acts" style="padding:4px 0 14px"><button class="btn" onClick=${() => turn(true)}>打開商城</button></div>` : html`<p class="fine">只有老闆可以打開。</p>`}</div></div>`
-      : html`<p class="sum"><span>客人看得到 <b>${on.length}</b> 樣${all.length > on.length ? `，${all.length - on.length} 樣暫時看不到` : ''}</span></p><div class="acts"><a class="btn small line" href=${url} target="_blank" rel="noopener">看客人的畫面</a><button class="btn small line" onClick=${() => copy(siteUrl('mall.html'), '商城網址已複製')}>複製網址</button>${boss && html`<button class="btn small line" onClick=${() => turn(false)}>先關起來</button>`}</div>`}
+      : html`<div class="acts" style="margin-top:12px"><a class="btn small line" href=${url} target="_blank" rel="noopener">看客人的畫面</a><button class="btn small line" onClick=${() => copy(siteUrl('mall.html'), '商城網址已複製')}>複製網址</button>${boss && html`<button class="btn small line" onClick=${() => turn(false)}>先關起來</button>`}</div>`}
     ${orders.length > 0 && html`<div class="fresh"><h2>客人預訂</h2><div class="slips">${orders.map((o) => html`<${Slip} key=${o.id} href=${'#/m/o-' + o.id} on=${id === 'o-' + o.id} tint=${o.status === 'kept' ? 'yellow' : 'amber'} stub=${tail(o.phone)} sub=${o.status === 'kept' ? '留著了' : clock(o.createdAt)} title=${wareOf(o)} right=${money(priceOf(o) * o.qty)}><span class="l2">${o.name}${o.qty > 1 ? `，${o.qty} 個` : ''}</span></${Slip}>`)}</div></div>`}
-    <div class="wares">${all.map((g) => { const [st, why] = stateOf(g); return html`<a class="ware" key=${g.key} href=${'#/m/' + g.key} aria-current=${id === g.key ? 'true' : null} data-state=${st}><span class="pic">${okPic(g.x.mall.thumb) ? html`<img src=${g.x.mall.thumb} alt="" loading="lazy" />` : html`<small>沒有照片</small>`}</span><span class="t"><strong>${g.name}</strong><span class="n">${g.x.price > 0 ? money(g.x.price) : '沒標價'}</span><small>${[tagOf(g.x), st === 'on' ? (g.k === 'p' ? `剩 ${g.x.qty} 個` : '上架中') : why].filter(Boolean).join('，')}</small></span></a>`; })}</div>
+    ${all.length > 0 && html`<p class="sum"><span>${k ? html`找到 <b>${list.length}</b> 樣` : open ? html`客人看得到 <b>${n}</b> 樣${off.length > 0 ? `，${off.length} 樣暫時看不到` : ''}` : html`上架 <b>${all.length}</b> 樣`}</span>${all.length > 1 && html`<select class="sortby" aria-label="排序" value=${sort} onChange=${(e) => setSort(e.target.value)}>${Object.entries(SORTS).map(([v, name]) => html`<option key=${v} value=${v}>${name}</option>`)}</select>`}</p>`}
+    <div class="wares">${list.map((g) => { const [st, why] = stateOf(g); return html`<a class="ware" key=${g.key} href=${'#/m/' + g.key} aria-current=${id === g.key ? 'true' : null} data-state=${st}><span class="pic">${okPic(g.x.mall.thumb) ? html`<img src=${g.x.mall.thumb} alt="" loading="lazy" />` : html`<small>沒有照片</small>`}</span><span class="t"><strong>${g.name}</strong><span class="n">${g.x.price > 0 ? money(g.x.price) : '沒標價'}</span><small>${[tagOf(g.x), sort === 'old' && g.x.mall.t && `上架 ${daysAgo(g.x.mall.t)} 天`, st !== 'on' ? why : g.k === 'p' ? `剩 ${g.x.qty} 個` : sort !== 'old' && '上架中'].filter(Boolean).join('，')}</small></span></a>`; })}</div>
+    ${k && !list.length && html`<div class="empty"><p>找不到符合的商品。</p></div>`}
     ${!all.length && html`<div class="empty"><p>還沒有商品。二手機、保護貼、充電線，庫存裡的東西都可以挑來上架。</p>${canStock() && html`<a class="btn" href="#/m/new">上架第一樣</a>`}</div>`}
   </section>
   <${Pane} id=${id} empty="點左邊的商品改照片和說明">${id === 'new' && canStock() ? html`<${PickThing} />` : cur ? (id.startsWith('o-') ? html`<${Order} key=${id} o=${cur} />` : html`<${Listing} key=${id} g=${cur} />`) : html`<${Missing} what=${id?.startsWith('o-') ? '這筆預訂' : '這樣商品'} to="商城" />`}</${Pane}>`;

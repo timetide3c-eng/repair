@@ -1,9 +1,10 @@
 // core.js：後台各頁共用的工具、資料狀態、動作和小元件。
-import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=31';
-import { SHOP_NAME, SHORT, BRANDS, GUESS, ISSUES, MODELS, FIREBASE, OWNED, RENT, SELL_WORDS, TENANT, keyOf, pageUrl, shopKey } from './config.js?v=31';
-import { sees } from './pass.js?v=31';
-import { firstOf, okLogo } from './shop.js?v=31';
-export { html, render, useState, useEffect, useMemo, useRef, SHOP_NAME, SHORT, BRANDS, GUESS, ISSUES, MODELS, FIREBASE, OWNED, RENT, SELL_WORDS, TENANT, keyOf, pageUrl, shopKey };
+import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=32';
+import { SHOP_NAME, SHORT, BRANDS, GUESS, ISSUES, MODELS, FIREBASE, OWNED, RENT, SELL_WORDS, TENANT, keyOf, pageUrl, shopKey } from './config.js?v=32';
+import { sees } from './pass.js?v=32';
+import { firstOf, okLogo } from './shop.js?v=32';
+import { finder, norm } from './find.js?v=32';
+export { html, render, finder, norm, useState, useEffect, useMemo, useRef, SHOP_NAME, SHORT, BRANDS, GUESS, ISSUES, MODELS, FIREBASE, OWNED, RENT, SELL_WORDS, TENANT, keyOf, pageUrl, shopKey };
 
 export const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO;
 export const READY = DEMO || !!FIREBASE.projectId;
@@ -21,17 +22,6 @@ export const showPhone = (p) => (/^09\d{8}$/.test(p || '') ? `${p.slice(0, 4)}-$
 // 手機要 09 開頭共 10 碼，市話要有區碼
 export const okPhone = (p) => /^(09\d{8}|0[1-8]\d{7,8})$/.test(p || '');
 export const tail = (p) => (p ? p.slice(-3) : '');
-export const norm = (s) => String(s ?? '').toLowerCase().replace(/[\s\-－（）()／/]/g, '');
-// 找東西：空白隔開的每個字都要有，順序不管。同一樣東西的不同叫法當成一樣
-const SAME = [[/三星/g, 'samsung'], [/蘋果/g, 'iphone'], [/滿版(玻璃)?貼|玻璃貼/g, '保護貼'], [/尾插/g, '充電孔'], [/紅米/g, '小米']];
-const plain = (s) => SAME.reduce((t, [re, to]) => t.replace(re, to), norm(s));
-// 「13」不要找到 2013、130
-const hasWord = (text, w) => { if (!/^\d{1,2}$/.test(w)) return text.includes(w); for (let i = text.indexOf(w); i >= 0; i = text.indexOf(w, i + 1)) if (!/\d/.test(text[i - 1] || '') && !/\d/.test(text[i + w.length] || '')) return true; return false; };
-export function finder(kw) {
-  const words = String(kw ?? '').trim().split(/\s+/).map(plain).filter(Boolean);
-  const hit = (...texts) => { const t = plain(texts.filter(Boolean).join('|')); return words.every((w) => hasWord(t, w)); };
-  return words.length ? hit : null;
-}
 export const money = (n) => (n < 0 ? '-$' : '$') + Math.abs(Math.round(Number(n) || 0)).toLocaleString('en-US');
 export const toNum = (s) => { const d = amt(s, 9).split('.')[0]; return d === '' ? null : Number(d); };
 // 打金額用的：只留數字和小數點，貼上「$1,200.00」也對。小數算錢的時候不算（toNum）

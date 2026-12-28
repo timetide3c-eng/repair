@@ -1,19 +1,19 @@
 // settings.js：設定、匯出、立牌
-import { ALL, Auto, Chips, DEMO, Head, MOVE, OWNED, RENT, Row, S, SELL_WORDS, STATUS, TENANT, WARRANTY, ask, backend, brand, copy, csv, customerOf, daysAgo, device, dueOf, extraOf, gotOf, html, keyOf, multi, myName, ngStage, nowT, partsCost, partsOf, payName, quit, save, set, shopAt, short, showDate, showPhone, showTime, siteUrl, storeName, stores, toast, useState, vendorName, ymd, isCare } from './core.js?v=31';
-import { settle } from './money.js?v=31';
-import { PaperSettings, standOut, useQr } from './paper.js?v=31';
-import { TAG } from './label.js?v=31';
-import { AGREE, agreeText, keepDays } from './check.js?v=31';
-import { DEED, deedText, sellText } from './seller.js?v=31';
-import { eachOf } from './ng.js?v=31';
-import { saleName } from './sales.js?v=31';
-import { PHONE_STATUS, batteryText } from './phones.js?v=31';
-import { StoresBox } from './stores.js?v=31';
-import { BrandBox, LeaseBox } from './lease.js?v=31';
-import { idleMinutes, setIdle } from './door.js?v=31';
-import { People, permText } from './people.js?v=31';
-import { Trail } from './trail.js?v=31';
-import { Restore, exportAll } from './restore.js?v=31';
+import { ALL, Auto, Chips, DEMO, Head, MOVE, OWNED, RENT, Row, S, SELL_WORDS, STATUS, TENANT, WARRANTY, ask, backend, brand, copy, csv, customerOf, daysAgo, device, dueOf, extraOf, gotOf, html, keyOf, multi, myName, ngStage, nowT, partsCost, partsOf, payName, quit, save, set, shopAt, short, showDate, showPhone, showTime, siteUrl, storeName, stores, toast, useState, vendorName, ymd, isCare } from './core.js?v=32';
+import { settle } from './money.js?v=32';
+import { PaperSettings, standOut, useQr } from './paper.js?v=32';
+import { TAG } from './label.js?v=32';
+import { AGREE, agreeText, keepDays } from './check.js?v=32';
+import { DEED, deedText, sellText } from './seller.js?v=32';
+import { eachOf } from './ng.js?v=32';
+import { saleName } from './sales.js?v=32';
+import { PHONE_STATUS, batteryText } from './phones.js?v=32';
+import { StoresBox } from './stores.js?v=32';
+import { BrandBox, LeaseBox } from './lease.js?v=32';
+import { idleMinutes, setIdle } from './door.js?v=32';
+import { People, permText } from './people.js?v=32';
+import { Trail } from './trail.js?v=32';
+import { Restore, exportAll } from './restore.js?v=32';
 
 // ═════════ 設定 ═════════
 

@@ -1,5 +1,5 @@
 // ng.js：NG（待退、已送廠商、處理完的）、進出紀錄（進銷存）
-import { Auto, BackBar, Chips, Head, MOVE, Missing, Modal, NumberDialog, Pane, PayBy, Row, S, Slip, ago, anyPart, ask, backend, can, canStock, copy, countOf, cx, daysAgo, digits, finder, go, gone, html, inc, isAcc, lessPart, money, myName, ngStage, norm, now, nowT, partMove, partPath, put, save, shopAt, showDate, showTime, single, tagOf, toNum, up, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=31';
+import { Auto, BackBar, Chips, Head, MOVE, Missing, Modal, NumberDialog, Pane, PayBy, Row, S, Slip, ago, anyPart, ask, backend, can, canStock, copy, countOf, cx, daysAgo, digits, finder, go, gone, html, inc, isAcc, lessPart, money, myName, ngStage, norm, now, nowT, partMove, partPath, put, save, shopAt, showDate, showTime, single, tagOf, toNum, up, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=32';
 
 export const BAD = ['觸控失靈', '顯示異常', '裝不上', '充不進電', '電量異常', '外觀損傷'];
 // 標 NG：從庫存移出來，進「待退」；從維修單標的，料已經領走了，所以庫存不再扣

@@ -23,7 +23,7 @@
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; min-height: 100vh; padding: 0 12px calc(28px + env(safe-area-inset-bottom)); color: var(--ink); font: 400 17px/1.55 system-ui, -apple-system, "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", "Microsoft JhengHei UI", "Microsoft JhengHei", sans-serif; background-color: var(--mat); background-image: linear-gradient(rgba(255,255,255,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.07) 1px, transparent 1px); background-size: 32px 32px; overflow-wrap: anywhere; }
 h1, h2, h3, p { margin: 0; }
-button, input { font: inherit; color: inherit; }
+button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
 .n { font-family: var(--num); font-variant-numeric: tabular-nums; }
@@ -40,6 +40,38 @@ h1 { padding: 8px 4px 0; color: #fff; font-size: 29px; line-height: 1.3; font-we
 .tabs button { flex: none; min-height: 44px; margin-right: 8px; padding: 4px 16px; border: 0; border-radius: 6px; background: rgba(255,255,255,.16); color: #fff; font-weight: 600; }
 .tabs button[aria-pressed="true"] { background: #fff; color: var(--ink); }
 .wait { padding: 48px 4px; color: #fff; text-align: center; }
+
+/* 找、分類、篩選、排序 */
+.tools { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 14px; }
+.tools .tabs { margin-top: 0; }
+.find { position: relative; margin: 0; }
+.find svg { position: absolute; left: 14px; top: 50%; width: 22px; height: 22px; margin-top: -11px; color: var(--ink-2); pointer-events: none; }
+.find input { display: block; width: 100%; height: 50px; margin: 0; padding: 0 48px 0 46px; border: 0; border-radius: 6px; background: var(--paper); color: var(--ink); -webkit-appearance: none; appearance: none; }
+.find input::placeholder { color: #5C6970; opacity: 1; }
+.find input::-webkit-search-cancel-button, .find input::-webkit-search-decoration { display: none; }
+.find button { position: absolute; right: 0; top: 50%; width: 48px; height: 48px; margin-top: -24px; padding: 0; border: 0; background: none; color: var(--ink-2); font-size: 17px; }
+.bar { display: flex; align-items: center; color: #D5E5EB; }
+.bar p { margin-right: auto; padding-left: 4px; }
+.tool { min-height: 44px; margin-left: 8px; padding: 4px 16px; border: 1.5px solid rgba(255,255,255,.62); border-radius: 6px; background-color: transparent; color: #fff; font-weight: 600; }
+.tool[aria-expanded="true"], .tool[data-on] { border-color: #fff; background: #fff; color: var(--ink); }
+.tool b { margin-left: 3px; }
+select.tool { max-width: 62%; padding-right: 33px; -webkit-appearance: none; appearance: none; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(-45deg, transparent 50%, currentColor 50%); background-size: 6px 6px; background-position: right 18px center, right 12px center; background-repeat: no-repeat; }
+.tool option { background: var(--paper); color: var(--ink); }
+.sift { padding: 2px 16px 0; border-radius: 6px; background: var(--paper); }
+.g { padding: 13px 0 9px; border-bottom: 2px dotted var(--rule); }
+.g > span { font-weight: 700; }
+.opts { display: flex; flex-wrap: wrap; margin: 4px -4px 0; }
+.opts button { min-height: 44px; margin: 4px; padding: 4px 15px; border: 0; border-radius: 5px; background: var(--grey-p); }
+.opts button[aria-pressed="true"] { background: var(--mat); color: #fff; font-weight: 600; }
+.opts button:disabled { opacity: .42; cursor: default; }
+.end { position: sticky; bottom: 0; display: flex; align-items: center; padding: 12px 0 14px; border-radius: 0 0 6px 6px; background: var(--paper); }
+.end .btn { flex: 1; margin: 0; } .end .link { flex: none; margin-left: 10px; padding: 6px; }
+.chosen { display: flex; flex-wrap: wrap; align-items: center; margin: -4px; }
+.chosen button:not(.link) { min-height: 42px; margin: 4px; padding: 4px 13px; border: 0; border-radius: 5px; background: var(--paper); color: var(--ink); font-size: 16px; font-weight: 600; }
+.chosen i { margin-left: 8px; font-style: normal; font-weight: 400; color: var(--ink-2); }
+.chosen .link { margin: 4px 8px; color: #fff; }
+.nothing { padding: 40px 4px 20px; color: #fff; text-align: center; }
+.btn.white { max-width: 340px; margin-left: auto; margin-right: auto; background: #fff; color: var(--ink); }
 
 /* 一格一張吊牌：上面照片，撕線下面品名和價錢 */
 .wares { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(46%, 210px), 1fr)); gap: 10px; padding-top: 16px; }
@@ -97,10 +129,16 @@ h1 { padding: 8px 4px 0; color: #fff; font-size: 29px; line-height: 1.3; font-we
 footer { padding: 22px 4px 0; color: #D5E5EB; font-size: 15px; line-height: 1.8; }
 footer a { color: #fff; } .own { font-size: 13px; line-height: 1.7; }
 .strip { margin: 0 -12px; padding: 8px 14px; background: var(--amber); font-size: 14px; font-weight: 600; text-align: center; }
+@media (min-width: 700px) {
+  .tools { grid-template-columns: minmax(0, 1fr) auto; } .tools > * { grid-column: 1 / -1; }
+  .tools > .tabs { grid-column: 1; margin: 0; padding: 0; } .tools > .tabs + .bar { grid-column: 2; } .tools > .tabs + .bar p { margin: 0 6px 0 16px; }
+  .g { display: grid; grid-template-columns: 88px minmax(0, 1fr); align-items: baseline; padding: 9px 0; } .opts { margin-top: 0; }
+  .end .btn { flex: none; width: auto; min-width: 210px; }
+}
 @media (min-width: 700px) { .item { margin: auto; border-radius: 10px; } .info { padding: 22px 26px 26px; } }
 </style>
-<link rel="stylesheet" href="look-board.css?v=31">
-<link rel="stylesheet" href="look-meter.css?v=31">
+<link rel="stylesheet" href="look-board.css?v=32">
+<link rel="stylesheet" href="look-meter.css?v=32">
 </head>
 <body>
 <div id="app"><p class="wait">開啟中…</p></div>
@@ -110,6 +148,6 @@ footer a { color: #fff; } .own { font-size: 13px; line-height: 1.7; }
   try { new Function('a?.b ?? c'); } catch (e) { tell('這支手機的系統太舊，這一頁用不了。請直接跟店員說，或換一支手機打開。'); return; }
   setTimeout(function () { if (!window.appReady) tell('這一頁還沒開完整，可能是網路太慢。等一下還是這樣的話，重新整理一次，或直接跟店員說。'); }, 12000);
 })();</script>
-<script type="module" src="mall.js?v=31"></script>
+<script type="module" src="mall.js?v=32"></script>
 </body>
 </html>
