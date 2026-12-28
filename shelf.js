@@ -1,9 +1,9 @@
 // shelf.js：商城。從庫存挑商品上架、客人的預訂、整理給客人看的那一份清單（客人看的頁面是 mall.html）
-import { okPic } from './idphoto.js?v=30';
-import { Auto, BackBar, DEMO, Head, Missing, Pane, Row, S, Slip, ask, backend, canStock, copy, cx, findByPhone, finder, go, html, inStore, locked, money, multi, myName, now, nowT, orderDone, put, save, shopAt, showPhone, showTime, siteUrl, storeName, stores, tagOf, tail, toast, up, useEffect, useState } from './core.js?v=30';
-import { Lens, shrink } from './camera.js?v=30';
-import { clock } from './tickets.js?v=30';
-import { PHONE_STATUS, SellPhone, batteryText, phoneName } from './phones.js?v=30';
+import { okPic } from './idphoto.js?v=31';
+import { Auto, BackBar, DEMO, Head, Missing, Pane, Row, S, Slip, ask, backend, canStock, copy, cx, findByPhone, finder, go, html, inStore, locked, money, multi, myName, now, nowT, orderDone, put, save, shopAt, showPhone, showTime, siteUrl, storeName, stores, tagOf, tail, toast, up, useEffect, useState } from './core.js?v=31';
+import { Lens, shrink } from './camera.js?v=31';
+import { clock } from './tickets.js?v=31';
+import { PHONE_STATUS, SellPhone, batteryText, phoneName } from './phones.js?v=31';
 
 // 上架的資料放在那支手機、那個料件自己身上（mall）：{ on, text, pics, thumb, t, by }。價錢、有沒有貨都照庫存，不用管兩份。
 // 客人不能直接讀庫存（裡面有成本、IMEI）。後台把要給人看的整理成 shelf，賣掉一支，那台裝置就會把它拿下來。

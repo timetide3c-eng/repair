@@ -1,6 +1,6 @@
 // drawer.js：錢櫃和交班。老闆在「報表」的日報裡用；店員的選單上直接就是「交班」。
-import { ALL, Chips, DateIn, Head, Modal, NumberDialog, PayBy, Row, S, amt, ask, backend, can, cx, dayAt, gone, html, midnight, money, multi, myName, myStores, now, nowT, payName, put, quit, save, showDate, showTime, tagOf, toNum, up, useEffect, useState, wall, ymd } from './core.js?v=30';
-import { SOON, bizDay, cashOp, closeOf, counts, drawerNow, gapOf, gapText, passed, recount, redate, splitText, when } from './money.js?v=30';
+import { ALL, Chips, DateIn, Head, Modal, NumberDialog, PayBy, Row, S, amt, ask, backend, can, cx, dayAt, gone, html, midnight, money, multi, myName, myStores, now, nowT, payName, put, quit, save, showDate, showTime, tagOf, toNum, up, useEffect, useState, wall, ymd } from './core.js?v=31';
+import { SOON, bizDay, cashOp, closeOf, counts, drawerNow, gapOf, gapText, passed, recount, redate, splitText, when } from './money.js?v=31';
 
 const clock = (t) => showTime(t).split(' ')[1];
 const WD = '日一二三四五六';

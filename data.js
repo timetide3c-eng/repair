@@ -6,10 +6,10 @@
 //
 // 省流量的做法：每台裝置會把看過的資料存一份在自己身上，下次打開只跟資料庫要
 // 「上次之後有變動的」。這樣資料累積到幾千筆，還是在免費額度內，搜尋也不用等網路。
-import { AI_MODELS, BASE, FIREBASE, RECAPTCHA_KEY, TENANT, keyOf } from './config.js?v=30';
-import * as fb from './lib-firebase.js?v=30';
-import { cut, hideCosts } from './costs.js?v=30';
-import { accountOf, deviceName, hashOf, sees } from './pass.js?v=30';
+import { AI_MODELS, BASE, FIREBASE, RECAPTCHA_KEY, TENANT, keyOf } from './config.js?v=31';
+import * as fb from './lib-firebase.js?v=31';
+import { cut, hideCosts } from './costs.js?v=31';
+import { accountOf, deviceName, hashOf, sees } from './pass.js?v=31';
 
 // ── 存在這台裝置上的快取（IndexedDB） ─────────────────────────────
 const local = (() => {
@@ -616,15 +616,15 @@ export function createBackend() {
         model: text('機型名稱，例如 iPhone 17 Pro、Galaxy S24。不要寫容量'),
         code: text('機型型號（料號），照畫面上的字，例如 MG8G4ZP/A'),
         storage: text('總容量，例如 256GB'),
-        color: text('顏色。畫面上有寫才填，不要從料號猜'),
+        color: text('顏色。畫面上有寫才填，不要從料號猜。簡體字換成繁體字'),
         os: text('系統版本，只要數字，例如 27.2.1'),
-        battery: num('電池的「最大容量」百分比，只要數字。右上角狀態列的電量不是這個'),
-        cycles: num('電池循環使用次數'),
+        battery: num('電池健康度：「最大容量」或「电池寿命」的百分比，只要數字。右上角狀態列的電量、「剩余电量」都不是'),
+        cycles: num('電池循環使用次數，或「充电次数」'),
         imei: text('IMEI，15 個數字。有兩組填第一組'),
-        serial: text('序號'),
+        serial: text('手機的序號，或「序列号」。主板、电池、屏幕、基带的序列号都不是'),
         parts: Schema.array({ description: '「零件與維修」畫面列出來的零件。沒有這個畫面就給空的', items: Schema.object({ properties: { name: Schema.string({ description: '零件，例如 螢幕、電池、相機' }), state: text('畫面上寫的狀態，照字，例如 二手、未知零件、正品 Apple 零件') } }) }),
       } });
-      return look(images, responseSchema, '這是同一支手機「設定」畫面的截圖，或是用另一支手機拍的照片（可能歪、有反光）。可能有好幾張：關於本機、電池健康度、零件與維修記錄。把看得到的填進對應的欄位，看不到、看不清楚的填 null，不要猜。不要輸出手機的名稱（通常有主人的名字）、電話號碼、EID。', 9e3);
+      return look(images, responseSchema, '這是同一支手機「設定」畫面的截圖，或是用另一支手機拍的照片（可能歪、有反光）。可能有好幾張：關於本機、電池健康度、零件與維修記錄。也可能是電腦軟體「爱思助手」的「设备详情」（簡體字）：「设备型号」是機型名稱，「容量颜色」前面是容量、後面是顏色，「销售型号」是料號（例如 MLVD3 TA/A），「固件版本」是系統版本。把看得到的填進對應的欄位，看不到、看不清楚的填 null，不要猜。不要輸出手機的名稱（通常有主人的名字）、電話號碼、EID。', 9e3);
     },
 
     newId: () => fb.doc(listOf('tickets')).id,

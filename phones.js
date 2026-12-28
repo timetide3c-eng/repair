@@ -1,15 +1,15 @@
 // phones.js：手機庫存
-import { Auto, BRANDS, BackBar, Chips, DateIn, GUESS, Head, KINDS, Loading, MODELS, Missing, Modal, ModelInput, Pane, PayBy, Row, S, STORAGE, Slip, WARRANTY, Who, amt, ask, backend, can, canStock, customerOf, customerOps, cx, daysAgo, device, digits, findByPhone, finder, go, gone, html, imeiLooksWrong, isCash, logged, money, now, nowT, okPhone, orderDone, payName, put, replace, save, showDate, showPhone, tagOf, tail, toNum, toast, up, useRef, useState, warrantyText, ymd, useEffect } from './core.js?v=30';
-import { cashOp, counted, redate } from './money.js?v=30';
-import { ScanButton } from './camera.js?v=30';
-import { PhoneSnap, readPhotos, takeKept } from './readphone.js?v=30';
-import { PrintButton, PrintSetup, phoneSlip } from './paper.js?v=30';
-import { LabelButton, phoneTag } from './label.js?v=30';
-import { SellerForm, SellerSec, blankSeller, dropSell, saveSeller, sellerFail, sellerOf, sellerOk, sellerWrong } from './seller.js?v=30';
-import { FindScan, clock } from './tickets.js?v=30';
-import { MarketButton } from './market.js?v=30';
-import { SendPhone, mayMovePhone } from './stores.js?v=30';
-import { MallSec } from './shelf.js?v=30';
+import { Auto, BRANDS, BackBar, Chips, DateIn, GUESS, Head, KINDS, Loading, MODELS, Missing, Modal, ModelInput, Pane, PayBy, Row, S, STORAGE, Slip, WARRANTY, Who, amt, ask, backend, can, canStock, customerOf, customerOps, cx, daysAgo, device, digits, findByPhone, finder, go, gone, html, imeiLooksWrong, isCash, logged, money, now, nowT, okPhone, orderDone, payName, put, replace, save, showDate, showPhone, tagOf, tail, toNum, toast, up, useRef, useState, warrantyText, ymd, useEffect } from './core.js?v=31';
+import { cashOp, counted, redate } from './money.js?v=31';
+import { ScanButton } from './camera.js?v=31';
+import { ON_PC, PhonePaste, PhoneSnap, openWith, readAny, takeKept, usePaste } from './readphone.js?v=31';
+import { PrintButton, PrintSetup, phoneSlip } from './paper.js?v=31';
+import { LabelButton, phoneTag } from './label.js?v=31';
+import { SellerForm, SellerSec, blankSeller, dropSell, saveSeller, sellerFail, sellerOf, sellerOk, sellerWrong } from './seller.js?v=31';
+import { FindScan, clock } from './tickets.js?v=31';
+import { MarketButton } from './market.js?v=31';
+import { SendPhone, mayMovePhone } from './stores.js?v=31';
+import { MallSec } from './shelf.js?v=31';
 
 // ═════════ 手機庫存 ═════════
 
@@ -45,9 +45,10 @@ export function Phones({ id, q }) {
     .sort((a, b) => (tab === 'sold' && !k ? (b.soldAt || 0) - (a.soldAt || 0) : b.createdAt - a.createdAt));
   const instock = rows.filter((h) => h.status !== 'sold');
   const current = all.find((h) => h.id === id), cost = can('cost');
+  usePaste((x) => { if (id || !canStock()) return false; openWith(x); return true; }); // 清單開著就按 Ctrl+V，直接開「新增手機」
   return html`<section class="list">
     <${Head} title="手機" kw=${kw} setKw=${setKw} hint="型號、顏色、IMEI、買家" scan=${html`<${FindScan} kind="h" onText=${setKw} />`} tab=${tab} setTab=${(t) => { setTab(t); setMax(60); }}
-      action=${canStock() && html`<div class="acts"><${PhoneSnap} /><a class="btn line" href="#/h/new">手動</a></div>`} tabs=${[['fix', '待整理', num('fix')], ['stock', '在庫', num('stock')], ['hold', '保留中', num('hold')], ['sold', '已售出', num('sold')]]} />
+      action=${canStock() && html`<div class="acts"><${PhoneSnap} /><${PhonePaste} /><a class="btn line" href="#/h/new">手動</a></div>`} tabs=${[['fix', '待整理', num('fix')], ['stock', '在庫', num('stock')], ['hold', '保留中', num('hold')], ['sold', '已售出', num('sold')]]} />
     ${S.sells.length > 0 && html`<div class="fresh"><h2>客人剛填的回收同意書，點開核對後收進來</h2><div class="slips">${S.sells.map((x) => html`<${Slip} key=${x.id} href=${'#/h/new?s=' + encodeURIComponent(x.id)} on=${id === 'new' && q.get('s') === x.id} tint="amber" stub=${tail(x.phone)} sub=${clock(x.createdAt)} title=${x.model} right=${x.price ? money(x.price) : ''}><span class="l2">${x.name}</span></${Slip}>`)}</div></div>`}
     ${instock.length > 0 && html`<p class="sum"><span><b>${instock.length}</b> 支</span>${cost && instock.some((h) => h.cost) && html`<span>成本 <b>${money(instock.reduce((a, h) => a + (h.cost || 0), 0))}</b></span>`}<span>標價 <b>${money(instock.reduce((a, h) => a + (h.price || 0), 0))}</b></span>${cost && instock.some((h) => !h.cost) && html`<span>${instock.filter((h) => !h.cost).length} 支沒填進價</span>`}</p>`}
     <div class="slips" style=${instock.length ? '' : 'margin-top:12px'}>${rows.slice(0, max).map((h) => html`<${Slip} key=${h.id} href=${'#/h/' + h.id} on=${h.id === id} tint=${PHONE_TINT[h.status]} zh=${typeof h.battery !== 'number' || h.kind === '全新'} stub=${h.kind === '全新' ? '全新' : batteryText(h) || h.kind || '二手'} sub=${h.kind === '全新' || !batteryText(h) ? '' : '電池'}
@@ -63,7 +64,7 @@ export function Phones({ id, q }) {
 }
 
 const twin = (imei, id) => imei && S.all.phones.find((x) => x.imei === imei && x.id !== id && x.status !== 'sold');
-// 拍照讀到的才有的欄位：循環次數、序號、換過的零件
+// 拍照、從愛思助手讀到的才有的欄位：循環次數、序號、換過的零件
 const EXTRA = [['cycles', '循環次數', { class: 'n', inputmode: 'numeric', maxlength: 5 }], ['swapped', '換過的零件', { maxlength: 80 }], ['serial', '序號', { class: 'n', maxlength: 20 }]];
 const GOT = { model: '型號', storage: '容量', color: '顏色', ver: '版本', battery: '電池', cycles: '循環次數', os: '系統', imei: 'IMEI', swapped: '換過的零件', serial: '序號' };
 const ON_DEED = ['brand', 'model', 'storage', 'color', 'imei', 'cost', 'costBy']; // 寫在讓渡書上的：簽名以後改了這幾樣要重簽
@@ -73,19 +74,20 @@ export function NewPhone({ like, sellId, shot }) {
   const [err, setErr] = useState(''), [from, setFrom] = useState(sell ? 'person' : 'shop'), [who, setWho] = useState(() => (sell ? sellerOf(sell) : blankSeller())), [busy, setBusy] = useState(false), own = useRef(sell?.id || backend.newId()); // 從同意書收的，手機就用同意書的編號：兩台同時收同一份，也只會進來一支
   const [reading, setReading] = useState(shot), [got, setGot] = useState(null);
   const change = (patch) => { setErr(''); if (from === 'person' && ON_DEED.some((k) => k in patch && patch[k] !== f[k])) setWho((w) => (w.sign ? { ...w, sign: null } : w)); setF((o) => ({ ...o, ...patch })); };
-  const read = async (files) => {
+  const read = async (x) => {
     setReading(true); setGot(null);
-    const { patch: { born, shared, ...patch }, fail } = await readPhotos(files, (x) => backend.readPhone(x)).catch((e) => { console.error(e); return { patch: {}, fail: '照片打不開，換一張試試。' }; });
+    const { patch: { born, shared, ...patch }, fail, more } = await readAny(x, (images) => backend.readPhone(images)).catch((e) => { console.error(e); return { patch: {}, fail: '照片打不開，換一張試試。' }; });
     const dup = twin(patch.imei);
     // 換一支拍了：上一支讀到、這次沒讀到的先清掉，才不會混在一起
     const other = got?.patch && ['model', 'imei', 'serial'].some((k) => patch[k] && got.patch[k] && patch[k] !== got.patch[k]);
-    setReading(false); setGot({ list: Object.keys(GOT).filter((k) => patch[k]).map((k) => GOT[k]), born, shared, fail, patch: { ...(!other && got?.patch), ...patch }, note: born || (!other && got?.note) || '' });
+    setReading(false); setGot({ list: Object.keys(GOT).filter((k) => patch[k]).map((k) => GOT[k]), born, shared, fail, more: more && !(patch.storage || (!other && got?.patch.storage)) ? more : '', patch: { ...(!other && got?.patch), ...patch }, note: born || (!other && got?.note) || '' });
     change({ ...(other && Object.fromEntries(Object.keys(got.patch).map((k) => [k, k === 'brand' ? 'iPhone' : '']))), ...patch });
     if (other && got.note) setF((o) => ({ ...o, note: o.note.split('，').filter((x) => x !== got.note).join('，') }));
     if (born) setF((o) => ({ ...o, note: o.note.includes(born) ? o.note : [o.note, born].filter(Boolean).join('，') }));
     if (dup) setErr(`這個 IMEI 已經在庫存裡了（${phoneName(dup)}）`);
   };
-  useEffect(() => { if (!shot) return; const files = takeKept(); if (files?.length) read(files); else setReading(false); }, []);
+  useEffect(() => { if (!shot) return; const x = takeKept(); if (x) read(x); else setReading(false); }, []);
+  usePaste((x) => { if (reading || !canStock()) return false; read(x); return true; });
   if (sellId && !sell) return html`<${Missing} what="這份同意書" to="手機庫存" />`;
   const submit = async () => {
     if (reading) return;
@@ -115,7 +117,7 @@ export function NewPhone({ like, sellId, shot }) {
   const seller = html`<${SellerForm} f=${who} change=${(patch) => { setErr(''); setWho((o) => ({ ...o, ...patch })); }} h=${f} price=${toNum(f.cost)} payBy=${f.costBy} />`;
   return html`<${BackBar} to="手機庫存" />
     <div class="sheet"><div class="top" data-tint="green"><h2>${sell ? `跟${sell.name}收手機` : like ? '再加一支同款' : '新增手機'}</h2>${sell && html`<p>他寫的是「${sell.model}」${sell.price ? `，${money(sell.price)}` : ''}</p>`}</div>${sell && seller}
-      ${reading ? html`<div class="note" style="margin-top:12px"><p role="status" style="margin:0">正在讀照片，大概 10 秒…</p></div>` : got ? html`<div class=${cx('note', (got.fail || !got.list.length) && 'warn')} style="margin-top:12px"><p role="status">${got.list.length ? html`讀到了：${got.list.join('、')}。${got.shared ? (got.list.includes('版本') ? '版本先選台版，料號 ZP/A 港版也可能是這一組。' : '料號 ZP/A，台版、港版都有可能，版本自己選。') : ''}${got.born ? `料號看起來是 ${got.born}。` : ''}對一下再存。` : got.fail ? '' : '照片裡沒讀到手機資料。要拍的是「設定」裡的畫面，字拍清楚一點。'}${got.fail}</p><div class="acts"><${PhoneSnap} small label="再拍" onFiles=${read} /></div></div>` : html`<div class="sec"><div class="acts" style="padding:4px 0 2px"><${PhoneSnap} small label="拍設定畫面，自動填" onFiles=${read} /></div></div>`}<div class="sec">
+      ${reading ? html`<div class="note" style="margin-top:12px"><p role="status" style="margin:0">正在讀，大概 10 秒…</p></div>` : got ? html`<div class=${cx('note', (got.fail || !got.list.length) && 'warn')} style="margin-top:12px"><p role="status">${got.list.length ? html`讀到了：${got.list.join('、')}。${got.shared ? (got.list.includes('版本') ? '版本先選台版，料號 ZP/A 港版也可能是這一組。' : '料號 ZP/A，台版、港版都有可能，版本自己選。') : ''}${got.born ? `料號看起來是 ${got.born}。` : ''}對一下再存。` : got.fail ? '' : '沒讀到手機資料。要的是手機「設定」裡的畫面，或愛思助手的「設備詳情」，字要清楚。'}${got.fail}${got.more}</p><div class="acts"><${PhoneSnap} small label="再拍" onFiles=${(files) => read({ files })} /><${PhonePaste} small onGet=${read} /></div></div>` : html`<div class="sec"><div class="acts" style="padding:4px 0 2px"><${PhoneSnap} small label="拍設定畫面，自動填" onFiles=${(files) => read({ files })} /><${PhonePaste} small onGet=${read} /></div>${ON_PC && html`<p class="fine" style="padding-bottom:4px">手機接著電腦的話：愛思助手的「設備詳情」按「截圖到剪貼板」，回來這裡按 Ctrl+V 就會填好。</p>`}</div>`}<div class="sec">
       <${Row} group label="品牌"><${Chips} options=${BRANDS} value=${f.brand} onPick=${(brand) => change({ brand })} /></${Row}>
       <${Row} label="型號"><${ModelInput} brand=${f.brand} maxlength="40" placeholder=${f.brand === 'iPhone' ? '例：iPhone 14 Pro' : '例：Galaxy S24'} value=${f.model} onInput=${(e) => { const model = e.target.value, hit = GUESS.find(([, re]) => re.test(model))?.[0]; change({ model, ...(hit && (f.brand === 'iPhone' || hit === 'iPhone') && { brand: hit }) }); }} /></${Row}>
       <${Row} group label="容量"><${Chips} options=${STORAGE} value=${f.storage} onPick=${(storage) => change({ storage })} /></${Row}>
@@ -136,7 +138,7 @@ export function NewPhone({ like, sellId, shot }) {
       ${f.status === 'fix' && html`<${Row} label="要整理什麼"><textarea rows="2" maxlength="60" placeholder="例：換螢幕、換電池、清資料" value=${f.todo} onInput=${(e) => change({ todo: e.target.value })}></textarea></${Row}>`}
       <${Row} label="備註"><textarea maxlength="500" placeholder="例：右下角小碰傷，附盒裝" value=${f.note} onInput=${(e) => change({ note: e.target.value })}></textarea></${Row}>
     </div>${from === 'person' && !sell && seller}</div>
-    <div class="submit">${err && html`<p class="alert" role="alert" style="padding:6px 4px">${err}</p>`}<button class="btn full" disabled=${busy || reading} onClick=${submit}>${busy ? '存檔中…' : reading ? '讀照片中…' : '加入庫存'}</button></div>${sell && html`<div class="foot"><span></span><button class="plain red" onClick=${drop}>不收了，刪掉同意書</button></div>`}`;
+    <div class="submit">${err && html`<p class="alert" role="alert" style="padding:6px 4px">${err}</p>`}<button class="btn full" disabled=${busy || reading} onClick=${submit}>${busy ? '存檔中…' : reading ? '讀取中…' : '加入庫存'}</button></div>${sell && html`<div class="foot"><span></span><button class="plain red" onClick=${drop}>不收了，刪掉同意書</button></div>`}`;
 }
 
 // 這支是幫商城預訂的客人留的：那筆預訂還在的話，要一起處理
