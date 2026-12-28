@@ -1,18 +1,18 @@
 // core.js：後台各頁共用的工具、資料狀態、動作和小元件。
-import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=35';
-import { SHOP_NAME, SHORT, BRANDS, GUESS, ISSUES, MODELS, FIREBASE, OWNED, RENT, SELL_WORDS, TENANT, keyOf, pageUrl, shopKey } from './config.js?v=35';
-import { sees } from './pass.js?v=35';
-import { firstOf, okLogo } from './shop.js?v=35';
-import { finder, norm } from './find.js?v=35';
-export { html, render, finder, norm, useState, useEffect, useMemo, useRef, SHOP_NAME, SHORT, BRANDS, GUESS, ISSUES, MODELS, FIREBASE, OWNED, RENT, SELL_WORDS, TENANT, keyOf, pageUrl, shopKey };
+import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=36';
+import { SHOP_NAME, SHORT, BRANDS, GUESS, ISSUES, MODELS, FIREBASE, OWNED, RENT, SELL_WORDS, TENANT, keyOf, pageUrl, shopKey, shopPage } from './config.js?v=36';
+import { sees } from './pass.js?v=36';
+import { firstOf, okLogo } from './shop.js?v=36';
+import { finder, norm } from './find.js?v=36';
+export { html, render, finder, norm, useState, useEffect, useMemo, useRef, SHOP_NAME, SHORT, BRANDS, GUESS, ISSUES, MODELS, FIREBASE, OWNED, RENT, SELL_WORDS, TENANT, keyOf, pageUrl, shopKey, shopPage };
 
 export const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO;
 export const READY = DEMO || !!FIREBASE.projectId;
 export const HOME_URL = new URL('./', location.href.split(/[?#]/)[0]).href;
 // 給客人的完整網址。租用的店會帶著是哪一家
 export const siteUrl = (file = '', q = '') => HOME_URL + pageUrl(file, q).replace(/^\.\//, '');
-// 印在標籤上的方塊碼：開的是首頁。店裡的裝置會直接跳到後台那一筆，客人掃到只會看到首頁
-export const tagUrl = (kind, id) => `${siteUrl('', DEMO ? 'demo' : '')}#/${kind}/${id}`;
+// 印在標籤上的方塊碼：開的是首頁。店裡的裝置會直接跳到後台那一筆，客人掃到只會看到首頁。租用的店也用最短的網址（打開會自己轉過去），方塊碼才不會太密
+export const tagUrl = (kind, id) => `${HOME_URL}${pageUrl('', DEMO ? 'demo' : '').replace(/^[^?]*/, '')}#/${kind}/${id}`;
 
 // ═════════ 小工具 ═════════
 

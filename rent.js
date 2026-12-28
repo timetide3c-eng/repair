@@ -1,6 +1,6 @@
 // rent.js：拾機老闆管租用的店：開一家店、收月費、停用。只有拾機老闆的 Google 進得去，每次打開都要登入一次。
-import { byGoogle, cameBack, leaveFor, viaPage } from './google.js?v=35';
-import { AskBox, Auto, BackBar, Chips, DEMO, KEEP, LATE, Logo, Modal, OWNED, RENT, Row, S, Slip, ToastBox, amt, ask, copy, dayAt, html, midnight, money, nowT, payName, render, set, setBackend, showDate, siteUrl, toNum, toast, useEffect, useState, useStore, wall, ymd } from './core.js?v=35';
+import { byGoogle, cameBack, leaveFor, viaPage } from './google.js?v=36';
+import { AskBox, Auto, BackBar, Chips, DEMO, HOME_URL, KEEP, LATE, Logo, Modal, OWNED, RENT, Row, S, Slip, ToastBox, amt, ask, copy, dayAt, html, midnight, money, nowT, payName, render, set, setBackend, shopPage, showDate, toNum, toast, useEffect, useState, useStore, wall, ymd } from './core.js?v=36';
 
 // 看得到的只有「哪一家店、租到哪一天、收過多少」，店家自己的客戶和帳這裡看不到（firestore-rent.rules）。
 
@@ -14,7 +14,7 @@ export const months = (t, n) => { const d = wall(t), y = d.getUTCFullYear(), m =
 // ═════════ 資料 ═════════
 
 async function real() {
-  const fb = await import('./lib-firebase.js?v=35'), { apiKey, authDomain, projectId, appId } = RENT;
+  const fb = await import('./lib-firebase.js?v=36'), { apiKey, authDomain, projectId, appId } = RENT;
   const app = fb.initializeApp({ apiKey, authDomain, projectId, appId }, 'rent'), db = fb.initializeFirestore(app, { ignoreUndefinedProperties: true });
   const auth = fb.initializeAuth(app, { persistence: fb.inMemoryPersistence, popupRedirectResolver: fb.browserPopupRedirectResolver });
   const plain = (d) => ({ id: d.id, ...Object.fromEntries(Object.entries(d.data({ serverTimestamps: 'estimate' })).map(([k, v]) => [k, v instanceof fb.Timestamp ? v.toMillis() : v])) });
@@ -65,9 +65,9 @@ function stateOf(x) {
   if (left < 0) return { left, k: 'late', tint: 'pink', stub: `${-left} 天`, sub: '過期', text: `${word}到 ${showDate(x.until)}，${showDate(x.until + LATE * DAY)} 以後就只能看` };
   return { left, k: left <= 7 ? 'soon' : 'ok', tint: left <= 7 ? 'yellow' : x.trial ? 'blue' : 'green', stub: left ? `${left} 天` : '今天', sub: left ? (x.trial ? '試用還有' : '還有') : '到期', text: `${word}到 ${showDate(x.until)}` };
 }
-const links = (id) => { const at = (f, q = '') => siteUrl(f, `s=${id}${q}`); return { home: at(''), admin: at('admin.html'), form: at('form.html'), my: at('my.html') }; };
+const links = (id) => { const at = (file) => `${HOME_URL}${shopPage(file)}?s=${id}`; return { home: at(''), admin: at('admin.html'), form: at('form.html'), my: at('my.html') }; };
 const feeText = (x) => [x.fee ? `月費 ${money(x.fee)}` : '', info().pay || ''].filter(Boolean).join('，');
-const hello = (x) => { const u = links(x.id); return `${x.name}您好，維修系統開好了，${x.trial ? '試用' : '租用'}到 ${showDate(x.until)}。\n\n後台：${u.admin}\n第一次打開按「用 Google 驗證這台裝置」，用 ${x.owner} 登入，設好自己的帳號密碼就能用。電腦用 Chrome，手機用 Safari 或 Chrome。\n\n客人填維修單：${u.form}\n客人查自己的紀錄：${u.my}\n\n店名、LOGO、電話在「設定」裡改，員工的帳號也在那裡加。`; };
+const hello = (x) => { const u = links(x.id); return `${x.name}您好，維修系統開好了，${x.trial ? '試用' : '租用'}到 ${showDate(x.until)}。\n\n後台：${u.admin}\n第一次打開按「用 Google 驗證這台裝置」，用 ${x.owner} 登入，設好自己的帳號密碼就能用。電腦用 Chrome，手機用 Safari 或 Chrome。\n\n客人用的首頁（可以放在 LINE、IG）：${u.home}\n客人填維修單：${u.form}\n客人查自己的紀錄：${u.my}\n\n店名、LOGO、電話在「設定」裡改，員工的帳號也在那裡加。`; };
 const remind = (x) => { const s = stateOf(x), end = showDate(x.until); return `${x.name}您好，維修系統${x.trial ? '試用' : '租用'}到 ${end}${s.left < 0 ? '，已經過期了' : s.left === 0 ? '，就是今天' : `，還有 ${s.left} 天`}。\n要繼續用的話，${feeText(x) || '跟我說一聲'}。\n${s.k === 'read' || s.k === 'shut' ? '續租以後馬上就能照常用，以前的資料都在。' : `過期 ${LATE} 天內照常用，之後只能看不能改，資料都會留著。`}`; };
 
 let db;

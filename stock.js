@@ -1,11 +1,11 @@
 // stock.js：料件和配件的庫存。兩頁共用同一套畫面，網址 #/p 是料件、#/a 是配件
-import { ALL, Auto, BackBar, Chips, Head, Missing, Modal, NumberDialog, PART_CATS, Pane, Row, S, Slip, amt, ask, backend, can, canStock, copy, countOf, cx, digits, elsewhere, finder, go, gone, guessCat, html, inc, isAcc, keyOf, midnight, money, multi, ngStage, norm, now, nowT, partMove, partPath, put, replace, save, showTime, storeName, tagOf, toNum, toast, up, useEffect, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=35';
-import { PayChips, SnapButton, purchaseOps } from './purchases.js?v=35';
-import { MoveText, NgDialog } from './ng.js?v=35';
-import { SendPart, mayMove } from './stores.js?v=35';
-import { MallSec } from './shelf.js?v=35';
-import { LabelButton, partTag } from './label.js?v=35';
-import { FindScan } from './tickets.js?v=35';
+import { ALL, Auto, BackBar, Chips, Head, Missing, Modal, NumberDialog, PART_CATS, Pane, Row, S, Slip, amt, ask, backend, can, canStock, copy, countOf, cx, digits, elsewhere, finder, go, gone, guessCat, html, inc, isAcc, keyOf, midnight, money, multi, ngStage, norm, now, nowT, partMove, partPath, put, replace, save, showTime, storeName, tagOf, toNum, toast, up, useEffect, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=36';
+import { PayChips, SnapButton, purchaseOps } from './purchases.js?v=36';
+import { MoveText, NgDialog } from './ng.js?v=36';
+import { SendPart, mayMove } from './stores.js?v=36';
+import { MallSec } from './shelf.js?v=36';
+import { LabelButton, partTag } from './label.js?v=36';
+import { FindScan } from './tickets.js?v=36';
 
 // ═════════ 庫存 ═════════
 

@@ -1,7 +1,7 @@
 // ng.js：NG（待退、已送廠商、處理完的）、進出紀錄（進銷存）
-import { Auto, BackBar, Chips, Head, MOVE, Missing, Modal, NumberDialog, Pane, PayBy, Row, S, Slip, ago, anyPart, ask, backend, buyOf, can, canStock, copy, countOf, cx, daysAgo, digits, finder, go, gone, html, inc, isAcc, lessPart, money, myName, ngStage, norm, now, nowT, partMove, partPath, put, replace, save, shopAt, showDate, showTime, single, tagOf, toNum, up, useEffect, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=35';
-import { PrintButton, PrintSetup, ngSlip } from './paper.js?v=35';
-import { LabelButton, ngTag } from './label.js?v=35';
+import { Auto, BackBar, Chips, Head, MOVE, Missing, Modal, NumberDialog, Pane, PayBy, Row, S, Slip, ago, anyPart, ask, backend, buyOf, can, canStock, copy, countOf, cx, daysAgo, digits, finder, go, gone, html, inc, isAcc, lessPart, money, myName, ngStage, norm, now, nowT, partMove, partPath, put, replace, save, shopAt, showDate, showTime, single, tagOf, toNum, up, useEffect, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=36';
+import { PrintButton, PrintSetup, ngSlip } from './paper.js?v=36';
+import { LabelButton, ngTag } from './label.js?v=36';
 
 export const BAD = ['觸控失靈', '顯示異常', '裝不上', '充不進電', '電量異常', '外觀損傷'];
 // 標 NG：從庫存移出來，進「待退」；從維修單標的，料已經領走了，所以庫存不再扣

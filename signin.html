@@ -33,7 +33,7 @@ a:focus-visible { outline: 3px solid #FFC62B; outline-offset: 3px; }
   } catch (e) {}
   /* 對不起來：不登入，給一個回去的按鈕。state 後面記著是從哪一頁來的 */
   var from = /\.([ra])([a-z0-9]{0,16})$/.exec(got.state || '');
-  document.getElementById('again').href = from && from[1] === 'r' ? 'rent.html' : 'admin.html' + (from && from[2] ? '?s=' + from[2] : '');
+  document.getElementById('again').href = from && from[1] === 'r' ? 'rent.html' : from && from[2] ? 'shop-admin.html?s=' + from[2] : 'admin.html';
   document.getElementById('wait').hidden = true;
   document.getElementById('fail').hidden = false;
   document.title = '登入沒有完成';

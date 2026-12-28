@@ -30,8 +30,10 @@ export const BASE = TENANT ? ['shops', TENANT] : []; // 這家店的資料放在
 const demo = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO;
 export const shopKey = (k) => (TENANT ? `${k}@${TENANT}` : k);
 export const keyOf = (k) => shopKey(k) + (demo ? '~demo' : '');
+// 租用的店有自己的一套網頁：首頁是 shop.html，其他的前面多 shop-。LINE、FB 的預覽卡片讀的是網頁檔案裡寫死的字，同一個檔案沒辦法一下寫拾機、一下寫別家
+export const shopPage = (file = '') => (file ? `shop-${file}` : 'shop.html');
 // 站內的連結，要一直帶著是哪一家店
-export const pageUrl = (file = '', q = '') => { const all = [TENANT && `s=${TENANT}`, q].filter(Boolean).join('&'); return (file || './') + (all && `?${all}`); };
+export const pageUrl = (file = '', q = '') => { const all = [TENANT && `s=${TENANT}`, q].filter(Boolean).join('&'); return (TENANT ? shopPage(file) : file || './') + (all && `?${all}`); };
 
 export const AI_MODELS = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'];
 
