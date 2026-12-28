@@ -1,7 +1,9 @@
 // door.js：進後台的畫面。先用 Google 驗證這台裝置（只要一次），再輸入自己的帳號密碼
-import { accountOf, badAccount, badPassword } from './pass.js?v=33';
-import { Logo, OWNED, Row, S, TENANT, backend, cx, html, keyOf, set, short, useEffect, useMemo, useRef, useState } from './core.js?v=33';
-import { DEAL_V, Deal } from './lease.js?v=33';
+import { accountOf, badAccount, badPassword } from './pass.js?v=34';
+import { Logo, OWNED, Row, S, TENANT, backend, cx, html, keyOf, set, short, useEffect, useMemo, useRef, useState } from './core.js?v=34';
+import { DEAL_V, Deal } from './lease.js?v=34';
+import { GOOGLE_ID } from './config.js?v=34';
+import { leaveFor, viaPage } from './google.js?v=34';
 
 // 密碼欄不用瀏覽器的「密碼」格式：店裡的電腦大家共用，瀏覽器記住老闆的密碼就白做了
 const MASK = window.CSS?.supports?.('-webkit-text-security', 'disc');
@@ -28,13 +30,16 @@ function useTry(first) {
   return { busy, err, setErr, run };
 }
 
+// 小視窗卡住的時候（回到這一頁，按鈕還在等），改用整頁的方式
+const Stuck = ({ what }) => html`<p>登入的視窗卡住了？<button class="plain" onClick=${() => leaveFor(GOOGLE_ID, what, TENANT)}>換個方式登入</button></p>`;
+
 function Google({ root }) {
   const { busy, err, run } = useTry(sayOf(S.door.error));
   useEffect(() => backend.prepare?.(), []);
   if (webview) return html`<${Frame} title=${`${short()}後台`}><p>這裡是 App 內建的瀏覽器，Google 不讓人在這裡登入。請點右上角選單，改用 Safari 或 Chrome 開啟。</p></${Frame}>`;
   return html`<${Frame} title=${root ? '老闆備用入口' : `${short()}後台`} err=${err}>
     <p>${root ? '用老闆的 Google 帳號直接進後台。重新整理或關掉這一頁就會登出。' : '這台裝置第一次用，先用 Google 驗證一次。之後只要輸入自己的帳號密碼，Google 不會留在這台裝置上。'}</p>
-    <button class="btn" disabled=${busy} onClick=${() => run(() => backend.google())}>${busy ? '等待驗證…' : root ? '用老闆的 Google 登入' : '用 Google 驗證這台裝置'}</button></${Frame}>`;
+    <button class="btn" disabled=${busy} onClick=${() => run(() => backend.google())}>${busy ? '等待驗證…' : root ? '用老闆的 Google 登入' : '用 Google 驗證這台裝置'}</button>${busy && !viaPage() && html`<${Stuck} what=${root ? 'root' : 'door'} />`}</${Frame}>`;
 }
 
 // 用過這台裝置的帳號，換班時點名字就好
@@ -45,7 +50,7 @@ const remember = (id) => { try { localStorage.setItem(RECENT, JSON.stringify([id
 function Login() {
   const names = useMemo(recent, []), [f, setF] = useState({ account: '', password: '' }), [help, setHelp] = useState(false), box = useRef();
   const why = useMemo(() => { try { const k = keyOf('shiji-why'), w = sessionStorage.getItem(k); sessionStorage.removeItem(k); return w; } catch { return ''; } }, []);
-  const { busy, err, setErr, run } = useTry(why === 'kick' ? '這台被登出了，或這個帳號停用了。有問題請找老闆。' : why === 'idle' ? '一段時間沒人用，自動登出了。' : '');
+  const { busy, err, setErr, run } = useTry(S.door.error ? sayOf(S.door.error) : why === 'kick' ? '這台被登出了，或這個帳號停用了。有問題請找老闆。' : why === 'idle' ? '一段時間沒人用，自動登出了。' : '');
   const change = (patch) => { setErr(''); setF((o) => ({ ...o, ...patch })); };
   const enter = (e) => { e.preventDefault(); run(async () => { woke(); await backend.login(f.account, f.password); remember(accountOf(f.account)); }); };
   return html`<${Frame} title=${`${short()}後台`} err=${err}>
@@ -55,7 +60,7 @@ function Login() {
       <div ref=${box}><${Row} group label="密碼"><${Secret} label="密碼" value=${f.password} onInput=${(password) => change({ password })} /></${Row}></div>
       <button class="btn full" disabled=${busy || !f.account.trim() || !f.password}>${busy ? '登入中…' : '登入'}</button></form>
     ${backend.hint && html`<p>${backend.hint}</p>`}
-    ${!help ? html`<button class="plain" onClick=${() => { setHelp(true); backend.prepare?.(); }}>忘記密碼</button>` : html`<p>員工請找老闆，在「設定」裡重設。</p><button class="btn line" disabled=${busy || webview} onClick=${() => run(() => backend.google(true))}>我是老闆，用 Google 重設</button>`}</${Frame}>`;
+    ${!help ? html`<button class="plain" onClick=${() => { setHelp(true); backend.prepare?.(); }}>忘記密碼</button>` : html`<p>員工請找老闆，在「設定」裡重設。</p><button class="btn line" disabled=${busy || webview} onClick=${() => run(() => backend.google(true))}>我是老闆，用 Google 重設</button>${busy && !viaPage() && html`<${Stuck} what="reset" />`}`}</${Frame}>`;
 }
 
 function First() {

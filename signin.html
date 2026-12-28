@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>登入中</title>
+<link rel="icon" href="data:,">
+<style>
+body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #F4F3EF; color: #1C1B19; font: 18px/1.6 system-ui, -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif; }
+main { max-width: 22em; padding: 24px; text-align: center; }
+h1 { margin: 0 0 8px; font-size: 24px; } p { margin: 0 0 20px; }
+a { display: inline-block; min-height: 28px; padding: 12px 28px; border-radius: 28px; background: #1D4ED8; color: #fff; font-weight: 700; text-decoration: none; }
+a:focus-visible { outline: 3px solid #FFC62B; outline-offset: 3px; }
+[hidden] { display: none; }
+</style>
+</head>
+<body>
+<main><p id="wait">登入中…</p><div id="fail" role="alert" hidden><h1>登入沒有完成</h1><p>剛剛那一次沒有接上，回去再按一次「用 Google 登入」就好。</p><a id="again" href="admin.html">再登入一次</a></div></main>
+<noscript>這一頁需要開啟 JavaScript 才能使用。</noscript>
+<script>
+/* Google 登入完會跳到這裡，通行證放在網址的 # 後面。確認是剛剛這一台按的，就交給原本那一頁接著做（google.js） */
+(function () {
+  var got = {}, go = null, stores = ['sessionStorage', 'localStorage'], i;
+  (location.hash.slice(1) || location.search.slice(1)).split('&').forEach(function (x) { var k = x.indexOf('='); if (k > 0) try { got[x.slice(0, k)] = decodeURIComponent(x.slice(k + 1).replace(/\+/g, ' ')); } catch (e) {} });
+  try { history.replaceState(null, '', location.pathname); } catch (e) {}
+  for (i = 0; i < 2; i++) try { var x = JSON.parse(window[stores[i]].getItem('shiji-go')); if (x && got.state && x.state === got.state && Date.now() - x.at < 9e5) go = go || x; window[stores[i]].removeItem('shiji-go'); } catch (e) {}
+  if (go && /^\/(?!\/)/.test(go.to)) try {
+    sessionStorage.setItem('shiji-back', JSON.stringify({ token: got.id_token || '', error: got.error || '', raw: go.raw, what: go.what, at: Date.now() }));
+    location.replace(go.to);
+    return;
+  } catch (e) {}
+  /* 對不起來：不登入，給一個回去的按鈕。state 後面記著是從哪一頁來的 */
+  var from = /\.([ra])([a-z0-9]{0,16})$/.exec(got.state || '');
+  document.getElementById('again').href = from && from[1] === 'r' ? 'rent.html' : 'admin.html' + (from && from[2] ? '?s=' + from[2] : '');
+  document.getElementById('wait').hidden = true;
+  document.getElementById('fail').hidden = false;
+  document.title = '登入沒有完成';
+})();
+</script>
+</body>
+</html>

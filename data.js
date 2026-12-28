@@ -6,10 +6,11 @@
 //
 // 省流量的做法：每台裝置會把看過的資料存一份在自己身上，下次打開只跟資料庫要
 // 「上次之後有變動的」。這樣資料累積到幾千筆，還是在免費額度內，搜尋也不用等網路。
-import { AI_MODELS, BASE, FIREBASE, RECAPTCHA_KEY, TENANT, keyOf } from './config.js?v=33';
-import * as fb from './lib-firebase.js?v=33';
-import { cut, hideCosts } from './costs.js?v=33';
-import { accountOf, deviceName, hashOf, sees } from './pass.js?v=33';
+import { AI_MODELS, BASE, FIREBASE, GOOGLE_ID, RECAPTCHA_KEY, TENANT, keyOf } from './config.js?v=34';
+import { byGoogle, cameBack } from './google.js?v=34';
+import * as fb from './lib-firebase.js?v=34';
+import { cut, hideCosts } from './costs.js?v=34';
+import { accountOf, deviceName, hashOf, sees } from './pass.js?v=34';
 
 // ── 存在這台裝置上的快取（IndexedDB） ─────────────────────────────
 const local = (() => {
@@ -206,11 +207,8 @@ export function createBackend() {
     const a = fb.initializeApp(FIREBASE, keyOf('google')), au = fb.initializeAuth(a, { persistence: fb.inMemoryPersistence, popupRedirectResolver: fb.browserPopupRedirectResolver });
     return (google = { auth: au, db: fb.initializeFirestore(a, {}) });
   };
-  const popup = async (au) => {
-    const by = new fb.GoogleAuthProvider();
-    by.setCustomParameters({ prompt: 'select_account' });
-    return (await fb.signInWithPopup(au, by)).user;
-  };
+  // what：door 驗證這台裝置、reset 老闆重設密碼、root 備用入口。back：在 Apple 的瀏覽器是整頁過去 Google，回來以後接著做
+  const popup = (au, what, back) => byGoogle(fb, au, { id: GOOGLE_ID, what, shop: TENANT, back });
   // 舊版自己的資料庫快取，裡面有成本
   const dropOld = () => { try { indexedDB.deleteDatabase(`firestore/[DEFAULT]/${FIREBASE.projectId}/main`); } catch {} };
   // 舊版（用 Google 直接進後台）留下來的登入，拿來登記這台裝置，用完就登出
@@ -363,25 +361,27 @@ export function createBackend() {
       tell = cb;
       const wipe = mark.get(WIPE);
       if (wipe) await fb.clearIndexedDbPersistence(db).then(() => mark.drop(WIPE), () => {});
-      if (ROOT) return tell({ step: 'root' });
+      const back = cameBack(...(ROOT ? ['root'] : ['door', 'reset']));
+      if (ROOT) return back ? this.google(false, back).catch((error) => tell({ step: 'root', error })) : tell({ step: 'root' });
       await Promise.all([auth.authStateReady(), box.authStateReady()]);
       const me = readMe(), dev = box.currentUser?.uid;
       // 上次登出到一半，分頁就被關掉了：現在才鎖、才清
       if (wipe === 'all') await store.clear(); else if (wipe && !me && dev) { await lockUp(dev).catch((e) => console.warn('成本', e)); await store.drop(['costs', 'purchases', 'expenses'].map((t) => `${dev}:${t}`)); }
       if (auth.currentUser && box.currentUser && me?.uid === auth.currentUser.uid) return come(me);
+      if (back) try { return await this.google(back.what === 'reset', back); } catch (error) { console.warn(error); ready(); return tell({ step: back.what === 'reset' ? 'login' : 'google', error }); }
       return next();
     },
     again: () => next(),
 
-    // 用 Google 驗證。reset：老闆忘記密碼
-    async google(reset) {
+    // 用 Google 驗證。reset：老闆忘記密碼。back：剛從 Google 那邊回來，接著做
+    async google(reset, back) {
       if (ROOT) {
-        const user = await popup(auth);
+        const user = await popup(auth, 'root', back);
         if (!(await isRoot({ db }))) { await fb.signOut(auth); throw fault('not-owner', { mail: user.email }); }
         return come({ uid: user.uid, dev: '', id: '', name: user.displayName || '老闆', role: 'owner', cost: true, report: true, stock: true, void: true });
       }
       const g = ready();
-      const user = await popup(g.auth);
+      const user = await popup(g.auth, reset ? 'reset' : 'door', back);
       return knock({ user, db: g.db, done: () => fb.signOut(g.auth) }, reset);
     },
     prepare: () => { if (!ROOT) ready(); },

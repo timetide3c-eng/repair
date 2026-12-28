@@ -1,5 +1,6 @@
 // rent.js：拾機老闆管租用的店：開一家店、收月費、停用。只有拾機老闆的 Google 進得去，每次打開都要登入一次。
-import { AskBox, Auto, BackBar, Chips, DEMO, KEEP, LATE, Logo, Modal, OWNED, RENT, Row, S, Slip, ToastBox, amt, ask, copy, dayAt, html, midnight, money, nowT, payName, render, set, setBackend, showDate, siteUrl, toNum, toast, useEffect, useState, useStore, wall, ymd } from './core.js?v=33';
+import { byGoogle, cameBack, leaveFor, viaPage } from './google.js?v=34';
+import { AskBox, Auto, BackBar, Chips, DEMO, KEEP, LATE, Logo, Modal, OWNED, RENT, Row, S, Slip, ToastBox, amt, ask, copy, dayAt, html, midnight, money, nowT, payName, render, set, setBackend, showDate, siteUrl, toNum, toast, useEffect, useState, useStore, wall, ymd } from './core.js?v=34';
 
 // 看得到的只有「哪一家店、租到哪一天、收過多少」，店家自己的客戶和帳這裡看不到（firestore-rent.rules）。
 
@@ -13,16 +14,14 @@ export const months = (t, n) => { const d = wall(t), y = d.getUTCFullYear(), m =
 // ═════════ 資料 ═════════
 
 async function real() {
-  const fb = await import('./lib-firebase.js?v=33'), { apiKey, authDomain, projectId, appId } = RENT;
+  const fb = await import('./lib-firebase.js?v=34'), { apiKey, authDomain, projectId, appId } = RENT;
   const app = fb.initializeApp({ apiKey, authDomain, projectId, appId }, 'rent'), db = fb.initializeFirestore(app, { ignoreUndefinedProperties: true });
   const auth = fb.initializeAuth(app, { persistence: fb.inMemoryPersistence, popupRedirectResolver: fb.browserPopupRedirectResolver });
   const plain = (d) => ({ id: d.id, ...Object.fromEntries(Object.entries(d.data({ serverTimestamps: 'estimate' })).map(([k, v]) => [k, v instanceof fb.Timestamp ? v.toMillis() : v])) });
   const watch = (name, cb) => fb.onSnapshot(fb.collection(db, name), (s) => cb(s.docs.map(plain)), (e) => { console.error(e); set({ error: '連不上資料庫' }); });
   return {
-    async enter() {
-      const by = new fb.GoogleAuthProvider();
-      by.setCustomParameters({ prompt: 'select_account' });
-      const { user } = await fb.signInWithPopup(auth, by);
+    async enter(back) {
+      const user = await byGoogle(fb, auth, { id: RENT.google, what: 'rent', back });
       try { await fb.getDocs(fb.query(fb.collection(db, 'shops'), fb.limit(1))); } catch (e) { await fb.signOut(auth); throw e.code === 'permission-denied' ? Object.assign(new Error('not-owner'), { mail: user.email }) : e; }
     },
     watch(cb) { watch('shops', (shops) => cb({ shops })); watch('rents', (rents) => cb({ rents })); },
@@ -80,10 +79,12 @@ const note = (x, data, msg = '已儲存') => run([['rents/' + x.id, data, 'merge
 
 // ═════════ 畫面 ═════════
 
+let back = cameBack('rent'); // iPhone 是整頁過去 Google 再回來的，回來就接著登入
 function Gate() {
-  const [busy, setBusy] = useState(false), [err, setErr] = useState('');
-  const go = async () => { setBusy(true); setErr(''); try { await db.enter(); set({ step: 'in' }); db.watch((x) => set(x)); } catch (e) { console.warn(e); setErr(e.message === 'not-owner' ? `${e.mail} 不是拾機老闆的 Google 帳號。` : e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request' ? '' : e.code === 'auth/popup-blocked' ? '瀏覽器擋住了 Google 的視窗，允許彈出視窗後再按一次。' : `沒有成功：${e.code || e.message}`); } setBusy(false); };
-  return html`<main class="door"><${Logo} full alt="1" /><h1>租給同行</h1><p>用拾機老闆的 Google 帳號登入。關掉或重新整理就會登出。</p><button class="btn" disabled=${busy} onClick=${go}>${busy ? '等待登入…' : '用 Google 登入'}</button>${err && html`<p class="alert" role="alert">${err}</p>`}<p class="own">${OWNED}</p></main>`;
+  const [busy, setBusy] = useState(!!back), [err, setErr] = useState('');
+  useEffect(() => { if (back) go(back); back = null; }, []);
+  const go = async (from) => { setBusy(true); setErr(''); try { await db.enter(from); set({ step: 'in' }); db.watch((x) => set(x)); } catch (e) { console.warn(e); setErr(e.message === 'not-owner' ? `${e.mail} 不是拾機老闆的 Google 帳號。` : e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request' ? '' : e.code === 'auth/popup-blocked' ? '瀏覽器擋住了 Google 的視窗，允許彈出視窗後再按一次。' : `沒有成功：${e.code || e.message}`); } setBusy(false); };
+  return html`<main class="door"><${Logo} full alt="1" /><h1>租給同行</h1><p>用拾機老闆的 Google 帳號登入。關掉或重新整理就會登出。</p><button class="btn" disabled=${busy} onClick=${() => go()}>${busy ? '等待登入…' : '用 Google 登入'}</button>${busy && !viaPage() && html`<p class="fine">登入的視窗卡住了？<button class="plain" onClick=${() => leaveFor(RENT.google, 'rent')}>換個方式登入</button></p>`}${err && html`<p class="alert" role="alert">${err}</p>`}<p class="own">${OWNED}</p></main>`;
 }
 
 function List() {

@@ -108,6 +108,7 @@
 | `my.html`、`my.js` | 客人查紀錄的頁面 |
 | `admin.html`、`admin.css`、`admin.js` | 後台的外框、樣式、同步資料和換頁 |
 | `door.js` | 進門：Google 驗證裝置、帳號密碼、沒人用自動登出 |
+| `google.js`、`signin.html` | 用 Google 登入，後台和租用管理共用。`signin.html` 是登入完跳回來的那一頁 |
 | `people.js` | 設定裡的員工帳號、准許的 Google 帳號、驗證過的裝置 |
 | `pass.js` | 帳號和密碼的規則、權限清單 |
 | `costs.js` | 把成本跟其他資料拆開放、再接回來 |
@@ -161,13 +162,14 @@
   - 客人要求刪掉的個資不會被救回來
 - 備份裡沒有任何人的密碼、客人的螢幕密碼。
 
-**整個 Firebase 專案都沒了的話：** 開一個新的 Firebase 專案（Firestore 選台灣的位置、開匿名和 Google 登入），把 `config.js` 換成新專案的設定，`firestore.rules` 貼上去發布，進後台設好老闆帳號，再從備份還原。員工帳號和准許的 Google 帳號要重新加，客人要用新的查詢碼再設一次密碼。
+**整個 Firebase 專案都沒了的話：** 開一個新的 Firebase 專案（Firestore 選台灣的位置、開匿名和 Google 登入），把 `config.js` 換成新專案的設定，在新專案的 Google Cloud →「用戶端」加上跳回的網址（見下面「iPhone 登入」），`firestore.rules` 貼上去發布，進後台設好老闆帳號，再從備份還原。員工帳號和准許的 Google 帳號要重新加，客人要用新的查詢碼再設一次密碼。
 
 ## 出狀況時
 
 - **有人一直亂送假的維修單**：到 Firebase 控制台 → Firestore → 規則，把 `match /intakes/{id}` 裡的 `allow create: ...` 整行改成 `allow create: if false;` 再發布，客人填單就會先停掉，後台照常用。回收同意書是 `sells`、商城預訂是 `orders`，一樣的改法；商城也可以直接在後台按「先關起來」。
 - **員工離職**：後台「設定」把他的帳號停用或刪除，他會馬上被登出。用過自己手機的，再把那台從「驗證過的裝置」移除。
 - **老闆忘記密碼**：登入畫面按「忘記密碼」→「我是老闆」，用老闆的 Google 重設。進不去的話用 `admin.html?root`。
+- **iPhone 登入**：iOS 27 起，Firebase 的登入小視窗在 iPhone 上會停在一頁英文（missing initial state）。所以 Apple 的瀏覽器改成整頁過去 Google，登入完跳回 `signin.html`。跳回的網址 `https://timetide3c-eng.github.io/repair/signin.html` 要加在 Google Cloud →「Google Auth Platform」→「用戶端」→「已授權的重新導向 URI」，`shiji-repair` 和 `shiji-rent` 都要。網站搬家的話這裡要跟著改，不然 Google 會說 redirect_uri_mismatch。
 - **登入時說還沒開啟匿名登入**：到 Firebase 控制台 → Authentication → 登入方式，把「匿名」打開。裝置和每一次登入的通行證都靠它，光有通行證看不到任何資料。裡面的「自動清理」不要勾，不然每台裝置過 30 天就要重新用 Google 驗證。
 - **店裡共用的電腦**：不要登入老闆自己的 Google，不然員工可以從同一個瀏覽器打開老闆的 Gmail 和 Firebase。用另一個店用的 Gmail 驗證裝置。
 - **今天的免費額度用完了**：不會收費，下午 4 點左右會自動恢復。

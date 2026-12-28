@@ -1,13 +1,15 @@
 // 拾機維修系統的設定檔。
 // FIREBASE 這段是「資料庫的地址」，不是密碼，放在公開的 GitHub 沒有關係；
 // 真正擋人的是 Firebase 裡的安全規則（firestore.rules）。
-// recaptcha 是拍照進貨的 AI 用的，空著就代表還沒開通，拍照後要自己輸入內容
+// recaptcha 是拍照進貨的 AI 用的，空著就代表還沒開通，拍照後要自己輸入內容；
+// google 是「用 Google 登入」的編號，一樣不是密碼（google.js）
 const OWN = {
   apiKey: 'AIzaSyCx8vO3UCgO81B3u0ri7E4mInBrvMRCBgc',
   authDomain: 'shiji-repair.firebaseapp.com',
   projectId: 'shiji-repair',
   appId: '1:712169324897:web:b2e8bc78ae40c67c964520',
   recaptcha: '6Lf9-U4uAAAAAKYpq_HaQH4GMUvXfT0-s72aggEf',
+  google: '712169324897-kfc093ttto8bko683og0b9psglskeiab.apps.googleusercontent.com',
 };
 // 租給同行的店，資料放在另一個 Firebase 專案，不會跟拾機的混在一起，也不會用掉拾機的免費額度
 export const RENT = {
@@ -16,12 +18,13 @@ export const RENT = {
   projectId: 'shiji-rent',
   appId: '1:3943390824:web:fd405b91a2ef2705cc25dd',
   recaptcha: '',
+  google: '3943390824-0p6mii478d0vgq7fiscsus3enun86a6m.apps.googleusercontent.com',
 };
 
 // 網址後面的 ?s=代號：是哪一家租用的店。沒有就是拾機自己
 const at = new URLSearchParams(location.search), s = at.get('s') ?? at.get('S');
 export const TENANT = s == null ? '' : s.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16) || '-';
-export const { recaptcha: RECAPTCHA_KEY, ...FIREBASE } = TENANT ? RENT : OWN;
+export const { recaptcha: RECAPTCHA_KEY, google: GOOGLE_ID, ...FIREBASE } = TENANT ? RENT : OWN;
 export const BASE = TENANT ? ['shops', TENANT] : []; // 這家店的資料放在資料庫的哪一層
 // 存在瀏覽器裡的東西：每家店分開，示範版也另外放，在示範版玩過不會動到真的
 const demo = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO;
