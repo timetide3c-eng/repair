@@ -1,8 +1,8 @@
 // sift.js：商城的搜尋、篩選、排序。
 // 客人拿到的商品只有品名、一行說明和價錢，品牌、型號、容量、新舊、電池、版本都從那兩行看出來。
 // 那一行說明是 shelf.js 的 about 寫的，那邊改了寫法，這裡要一起改
-import { BRANDS, GUESS, MODELS } from './config.js?v=32';
-import { finder } from './find.js?v=32';
+import { BRANDS, GUESS, MODELS } from './config.js?v=33';
+import { finder } from './find.js?v=33';
 
 const SIZES = ['16GB', '32GB', '64GB', '128GB', '256GB', '512GB', '1TB', '2TB'], CONDS = ['全新', '福利品', '二手', '零件機'];
 // 配件是哪一種，看品名。前面的先對：「無線充電盤」「有線耳機」都不是線
@@ -15,10 +15,10 @@ function seriesOf(name) {
   return m.replace(/^(samsung|三星|google|asus|華碩)\s+/i, '').replace(/\s+(pro\+?|max|plus|ultra|mini|fe|lite|5g|\+)(?=\s|$)/gi, '').trim();
 }
 export function factsOf(g) {
-  const on = g.k === '手機', sub = g.sub || '', bits = sub.split('，'), cond = on ? bits.find((x) => CONDS.includes(x)) || '' : '', bat = on && /(?:^|，)電池 (\d+)%/.exec(sub);
+  const on = g.k === '手機', sub = g.sub || '', bits = sub.split('，'), cond = on ? bits.find((x) => CONDS.includes(x)) || '' : '', bat = on && /(?:^|，)電池 [^，]*?(\d{2,3})\s*%/.exec(sub); // 「電池 副廠認證電池96%」也算 96
   return {
     price: g.price, shop: g.shop || '',
-    type: g.k === '配件' ? (TYPES.find(([, re]) => re.test(g.name)) || ['其他'])[0] : '',
+    type: on ? '' : g.k === '配件' ? (TYPES.find(([, re]) => re.test(g.name)) || ['其他'])[0] : g.k,
     brand: (GUESS.find(([, re]) => re.test(on ? g.name : g.name + sub)) || [on ? '其他' : ''])[0], // 配件是給哪一牌用的
     series: on ? seriesOf(g.name) : '',
     size: (on && /\s(\d+[GT]B)$/i.exec(g.name)?.[1].toUpperCase()) || '',

@@ -1,14 +1,14 @@
 // mall.js：客人看的商城。商品是後台照庫存整理好的一份（shelf），這裡只讀那一份，讀不到庫存
-import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=32';
-import { BASE, FIREBASE, OWNED, TENANT, keyOf, pageUrl } from './config.js?v=32';
-import { firstOf, gone, lastBrand, okLogo, shopInfo, tabIcon } from './shop.js?v=32';
-import { okPic } from './idphoto.js?v=32';
-import { randomId, sendIn } from './inbox.js?v=32';
-import { badPassword } from './pass.js?v=32';
-import { DOWN, WAIT, cleanPhone, connect, okPhone, showPhone } from './member.js?v=32';
-import { ONE, SORTS, factsOf, fits, groupsOf, labelOf, search, sorted } from './sift.js?v=32';
+import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=33';
+import { BASE, FIREBASE, OWNED, TENANT, keyOf, pageUrl } from './config.js?v=33';
+import { firstOf, gone, lastBrand, okLogo, shopInfo, tabIcon } from './shop.js?v=33';
+import { okPic } from './idphoto.js?v=33';
+import { randomId, sendIn } from './inbox.js?v=33';
+import { badPassword } from './pass.js?v=33';
+import { DOWN, WAIT, cleanPhone, connect, okPhone, showPhone } from './member.js?v=33';
+import { ONE, SORTS, factsOf, fits, groupsOf, labelOf, search, sorted } from './sift.js?v=33';
 
-const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO, demo = () => import('./demo.js?v=32');
+const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO, demo = () => import('./demo.js?v=33');
 const money = (n) => '$' + Math.round(n || 0).toLocaleString('en-US');
 const back = pageUrl('', DEMO ? 'demo' : '') + '#guest';
 
@@ -153,46 +153,48 @@ function Item({ g, closed, sold, onClose }) {
 
 // ── 找、篩選、排序 ──
 // 篩選的那一塊。點了會變成沒東西的先不給點，才不會白點
-function Sift({ groups, want, pool, many, onPick, onClear, onDone }) {
+function Sift({ groups, want, pool, many, unit, onPick, onClear, onDone }) {
   return html`<div class="sift" id="sift">
     ${groups.map(({ key, name, ids }) => html`<div class="g" key=${key} role="group" aria-label=${name}><span aria-hidden="true">${name}</span><div class="opts">${ids.map((id) => { const on = !!want[key]?.includes(id); return html`<button type="button" key=${id} aria-pressed=${on ? 'true' : 'false'} disabled=${!on && !pool.some((x) => fits(x.f, want, key) && fits(x.f, { [key]: [id] }))} onClick=${() => onPick(key, id)}>${labelOf(key, id)}</button>`; })}</div></div>`)}
-    <div class="end"><button type="button" class="btn" disabled=${!many} onClick=${onDone}>${many ? `看這 ${many} 樣` : '沒有符合的'}</button>${Object.values(want).some((ids) => ids.length) && html`<button type="button" class="link" onClick=${onClear}>清掉條件</button>`}</div></div>`;
+    <div class="end"><button type="button" class="btn" disabled=${!many} onClick=${onDone}>${many ? `看這 ${many} ${unit}` : '沒有符合的'}</button>${Object.values(want).some((ids) => ids.length) && html`<button type="button" class="link" onClick=${onClear}>清掉條件</button>`}</div></div>`;
 }
 
-const pick = () => { try { return decodeURIComponent(location.hash.slice(1)); } catch { return ''; } };
+// 手機和配件分兩邊。網址 #h 是手機、#p 是配件，後面再接編號的是那一樣商品（h-編號、p-編號）
+const SIDES = { h: ['手機', '支'], p: ['配件', '樣'] }, sideOf = (id) => (/^[hp](-|$)/.test(id) ? id[0] : '');
+const hash = () => { try { return decodeURIComponent(location.hash.slice(1)); } catch { return ''; } }, pick = () => (hash() in SIDES ? '' : hash());
 function App() {
-  const [rows, setRows] = useState(null), [err, setErr] = useState(''), [shop, setShop] = useState(null), [tab, setTab] = useState(''), [open, setOpen] = useState(pick()), foot = useRef(), seen = useRef(null);
-  const [kw, setKw] = useState(''), [want, setWant] = useState({}), [sort, setSort] = useState('new'), [panel, setPanel] = useState(false), bar = useRef();
+  const [rows, setRows] = useState(null), [err, setErr] = useState(''), [shop, setShop] = useState(null), [side, setSide] = useState(() => sideOf(hash())), [open, setOpen] = useState(pick), foot = useRef(), seen = useRef(null);
+  const [kw, setKw] = useState(''), [wants, setWants] = useState({ h: {}, p: {} }), [sort, setSort] = useState('new'), [panel, setPanel] = useState(false), bar = useRef();
   useEffect(() => {
     const about = () => shopInfo(foot.current, DEMO).then((s) => { if (s.gone || s.shut) return gone(s.name); if (s.bad) return setShop((old) => old || s); if (TENANT) { own = s; document.title = `商城｜${s.name}`; tabIcon(s); } setShop(s); }), goods = () => getShelf().then((r) => { setRows(r); setErr(''); });
     about().catch(() => setShop({ bad: true })); goods().catch((e) => { console.error(e); setErr('商品讀不到，檢查一下網路再重新整理。'); });
     // 切回這一頁、點開商品的時候，順便看清單有沒有換過、商城開了沒
-    let at = Date.now(); const again = () => { if (document.hidden || Date.now() - at < 15e3) return; at = Date.now(); goods().catch(() => {}); about().catch(() => {}); }, f = () => { setOpen(pick()); again(); };
+    let at = Date.now(); const again = () => { if (document.hidden || Date.now() - at < 15e3) return; at = Date.now(); goods().catch(() => {}); about().catch(() => {}); }, f = () => { setOpen(pick()); setSide((o) => sideOf(hash()) || o); again(); };
     addEventListener('hashchange', f); document.addEventListener('visibilitychange', again); return () => { removeEventListener('hashchange', f); document.removeEventListener('visibilitychange', again); };
   }, []);
-  const kinds = useMemo(() => [...new Set((rows || []).map((g) => g.k))].sort((a, b) => (b === '手機') - (a === '手機')), [rows]), live = open && rows?.find((x) => x.id === open), off = shop && !DEMO && !shop.mall && !shop.bad;
+  const live = open && rows?.find((x) => x.id === open), off = shop && !DEMO && !shop.mall && !shop.bad;
   const all = useMemo(() => (rows || []).map((g) => ({ g, f: factsOf(g) })), [rows]), found = useMemo(() => search(all, kw), [all, kw]);
-  const at = tab && found.some((x) => x.g.k === tab) ? tab : '', of = (l, k) => (k ? l.filter((x) => x.g.k === k) : l); // 這一類裡找不到，就全部一起找
-  const here = of(all, at), pool = of(found, at), groups = groupsOf(here, want), sorts = Object.keys(SORTS).filter((k) => k !== 'bat' || here.filter((x) => x.f.bat != null).length > 1), how = sorts.includes(sort) ? sort : 'new';
+  // 在哪一邊：那一邊沒有商品就到另一邊；打字找的時候，這一邊沒有、另一邊有，也過去
+  const of = (l, k) => l.filter((x) => x.g.id[0] === k), two = of(all, 'h').length > 0 && of(all, 'p').length > 0, home = side && of(all, side).length ? side : of(all, 'h').length ? 'h' : 'p', away = home === 'h' ? 'p' : 'h', at = !of(found, home).length && of(found, away).length ? away : home;
+  const here = of(all, at), pool = of(found, at), want = wants[at], unit = SIDES[at][1], groups = groupsOf(here, want), sorts = Object.keys(SORTS).filter((k) => k !== 'bat' || here.filter((x) => x.f.bat != null).length > 1), how = sorts.includes(sort) ? sort : 'new';
   const list = sorted(pool.filter((x) => fits(x.f, want)), how), chosen = Object.entries(want).flatMap(([key, ids]) => ids.map((id) => [key, id])), less = found !== all || chosen.length > 0;
-  const choose = (key, id) => setWant((o) => { const ids = o[key] || []; return { ...o, [key]: ids.includes(id) ? ids.filter((x) => x !== id) : ONE.includes(key) ? [id] : [...ids, id] }; });
-  // 換一類：那一類也有的條件留著，沒有的拿掉
-  const turn = (k) => { const next = groupsOf(of(all, k)); setTab(k); setWant((o) => Object.fromEntries(Object.entries(o).map(([key, ids]) => [key, ids.filter((id) => next.some((g) => g.key === key && g.ids.includes(id)))]))); };
+  const setWant = (v) => setWants((o) => ({ ...o, [at]: v })), choose = (key, id) => { const ids = want[key] || []; setWant({ ...want, [key]: ids.includes(id) ? ids.filter((x) => x !== id) : ONE.includes(key) ? [id] : [...ids, id] }); };
+  const stay = (k) => history.replaceState(null, '', location.pathname + location.search + (k === 'p' ? '#p' : '')), turn = (k) => { setSide(k); setPanel(false); stay(k); };
   const done = () => { setPanel(false); requestAnimationFrame(() => { if (bar.current?.getBoundingClientRect().top < 0) bar.current.scrollIntoView({ block: 'start' }); }); };
   if (live) seen.current = live;
   const g = live || (open && seen.current?.id === open ? seen.current : null); // 正在看、正在訂、剛訂好的時候從清單上拿掉了：視窗先留著，送出的時候會再查一次
-  const close = () => { seen.current = null; history.replaceState(null, '', location.pathname + location.search); setOpen(''); };
+  const close = () => { seen.current = null; stay(side); setOpen(''); };
   return html`${DEMO && html`<p class="strip">示範版，都是假資料</p>`}<header><${Brand} /></header>
     <main><h1>商城</h1><p class="lead">喜歡的先預訂，到店看過再付錢</p>
       ${open && rows && !g && !off && html`<p class="wait">你要找的那樣商品已經賣掉或下架了。</p>`}
       ${!off && !err && rows?.length > 1 && html`<div class="tools">
-        <form class="find" role="search" onSubmit=${(e) => { e.preventDefault(); e.target.querySelector('input').blur(); }}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21" /></svg><input type="search" enterkeyhint="search" autocomplete="off" maxlength="40" aria-label="找商品" placeholder=${kinds[0] !== '手機' ? '找品名' : kinds.length > 1 ? '找型號、顏色、配件' : '找型號、顏色、容量'} value=${kw} onInput=${(e) => setKw(e.target.value)} />${kw && html`<button type="button" aria-label="清掉" onClick=${(e) => { setKw(''); e.currentTarget.parentNode.querySelector('input').focus(); }}>✕</button>`}</form>
-        ${kinds.length > 1 && html`<div class="tabs">${['', ...kinds].map((k) => html`<button type="button" key=${k} aria-pressed=${at === k ? 'true' : 'false'} onClick=${() => turn(k)}>${k || '全部'}</button>`)}</div>`}
-        <div class="bar" ref=${bar}><p role="status">${less ? `找到 ${list.length} 樣` : `${list.length} 樣`}</p>${groups.length > 0 && html`<button type="button" class="tool" data-on=${chosen.length ? '' : null} aria-expanded=${panel ? 'true' : 'false'} aria-controls="sift" onClick=${() => setPanel(!panel)}>篩選${chosen.length > 0 && html` <b class="n">${chosen.length}</b>`}</button>`}<select class="tool" aria-label="排序" value=${how} onChange=${(e) => setSort(e.target.value)}>${sorts.map((k) => html`<option key=${k} value=${k}>${SORTS[k]}</option>`)}</select></div>
-        ${panel && groups.length > 0 && html`<${Sift} groups=${groups} want=${want} pool=${pool} many=${list.length} onPick=${choose} onClear=${() => setWant({})} onDone=${done} />`}
+        ${two && html`<div class="sides" role="group" aria-label="分類">${Object.entries(SIDES).map(([k, [name]]) => html`<button type="button" key=${k} aria-pressed=${at === k ? 'true' : 'false'} onClick=${() => turn(k)}>${name}${found !== all && html`<span class="n">${of(found, k).length}</span>`}</button>`)}</div>`}
+        <form class="find" role="search" onSubmit=${(e) => { e.preventDefault(); e.target.querySelector('input').blur(); }}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21" /></svg><input type="search" enterkeyhint="search" autocomplete="off" maxlength="40" aria-label="找商品" placeholder=${at === 'h' ? '找型號、顏色、容量' : '找品名、適用的手機'} value=${kw} onInput=${(e) => setKw(e.target.value)} />${kw && html`<button type="button" aria-label="清掉" onClick=${(e) => { setKw(''); e.currentTarget.parentNode.querySelector('input').focus(); }}>✕</button>`}</form>
+        <div class="bar" ref=${bar}><p role="status">${less ? `找到 ${list.length} ${unit}` : `${list.length} ${unit}`}</p>${groups.length > 0 && html`<button type="button" class="tool" data-on=${chosen.length ? '' : null} aria-expanded=${panel ? 'true' : 'false'} aria-controls="sift" onClick=${() => setPanel(!panel)}>篩選${chosen.length > 0 && html` <b class="n">${chosen.length}</b>`}</button>`}${here.length > 1 && html`<select class="tool" aria-label="排序" value=${how} onChange=${(e) => setSort(e.target.value)}>${sorts.map((k) => html`<option key=${k} value=${k}>${SORTS[k]}</option>`)}</select>`}</div>
+        ${panel && groups.length > 0 && html`<${Sift} groups=${groups} want=${want} pool=${pool} many=${list.length} unit=${unit} onPick=${choose} onClear=${() => setWant({})} onDone=${done} />`}
         ${!panel && chosen.length > 0 && html`<div class="chosen">${chosen.map(([key, id]) => html`<button type="button" key=${key + id} aria-label=${`拿掉「${labelOf(key, id)}」`} onClick=${() => choose(key, id)}>${labelOf(key, id)}<i aria-hidden="true">✕</i></button>`)}${chosen.length > 1 && html`<button type="button" class="link" onClick=${() => setWant({})}>全部清掉</button>`}</div>`}</div>`}
       ${off ? html`<p class="wait">商城還沒開，過一陣子再來看。</p>` : err ? html`<p class="wait">${err}</p>` : !rows ? html`<p class="wait">讀取中…</p>` : !rows.length ? html`<p class="wait">現在沒有商品，過一陣子再來看。</p>`
-        : !list.length ? html`<div class="nothing">${pool.length ? html`<p>這幾個條件湊在一起，沒有商品。</p><button type="button" class="btn white" onClick=${() => setWant({})}>清掉條件，看 ${pool.length} 樣</button>` : html`<p>找不到「${kw.trim()}」。換個說法試試，或直接問店家有沒有。</p><button type="button" class="btn white" onClick=${() => { setKw(''); setWant({}); }}>看全部商品</button>`}</div>`
+        : !list.length ? html`<div class="nothing">${pool.length ? html`<p>這幾個條件湊在一起，沒有商品。</p><button type="button" class="btn white" onClick=${() => setWant({})}>清掉條件，看 ${pool.length} ${unit}</button>` : html`<p>找不到「${kw.trim()}」。換個說法試試，或直接問店家有沒有。</p><button type="button" class="btn white" onClick=${() => { setKw(''); setWants({ h: {}, p: {} }); }}>看全部商品</button>`}</div>`
         : html`<div class="wares">${list.map(({ g: x }) => html`<a class="ware" key=${x.id} href=${'#' + x.id}><span class="pic">${okPic(x.thumb) ? html`<img src=${x.thumb} alt="" loading="lazy" width="320" height="320" />` : html`<small>沒有照片</small>`}</span><span class="t"><strong>${x.name}</strong>${x.sub && html`<small>${x.sub}</small>`}<b class="n">${money(x.price)}</b></span></a>`)}</div>`}
       ${g && !off && html`<${Item} key=${g.id} g=${g} sold=${!live} closed=${shop?.closed} onClose=${close} />`}</main>
     <footer ref=${foot} hidden></footer><footer class="own">${OWNED}</footer>`;

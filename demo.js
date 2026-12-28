@@ -1,9 +1,9 @@
 // demo.js：示範模式（admin.html?demo）。全部是假資料，只存在這個瀏覽器，不會連到真的資料庫。
-import { SELL_WORDS, SHOP_NAME, TENANT, keyOf, shopKey } from './config.js?v=32';
-import { mark, markOf } from './idphoto.js?v=32';
-import { DEMO_NAME, DEMO_STORES } from './shop.js?v=32';
-import { HIDDEN, cut, hideCosts } from './costs.js?v=32';
-import { PERMS, accountOf, sees } from './pass.js?v=32';
+import { SELL_WORDS, SHOP_NAME, TENANT, keyOf, shopKey } from './config.js?v=33';
+import { mark, markOf } from './idphoto.js?v=33';
+import { DEMO_NAME, DEMO_STORES } from './shop.js?v=33';
+import { HIDDEN, cut, hideCosts } from './costs.js?v=33';
+import { PERMS, accountOf, sees } from './pass.js?v=33';
 
 const TWO = /[?&]stores/.test(location.search); // ?demo&stores：兩家店的樣子
 const KEY = shopKey(TWO ? 'shiji-demo-8-two' : 'shiji-demo-8'), BOX = Object.fromEntries(['intakes', 'sells', 'orders', 'idpics', 'shelf', 'mallpics'].map((k) => [k, shopKey(`shiji-demo-${k}${TWO ? '-two' : ''}`)])), WHO = shopKey('shiji-demo-who');

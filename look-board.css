@@ -47,6 +47,7 @@
 /* 商城 */
 [data-ui="board"] main > h1, [data-ui="board"] .lead { color: var(--ink); } [data-ui="board"] .lead { color: var(--ink-2); }
 [data-ui="board"] #app .find input { height: 54px; border-radius: 27px; padding-left: 50px; background: #fff; } [data-ui="board"] .find svg { left: 18px; } [data-ui="board"] .find button { right: 4px; }
+[data-ui="board"] .sides { gap: 0; padding: 5px; border-radius: 33px; background: #fff; } [data-ui="board"] .sides button { min-height: 56px; border-radius: 28px; background: none; color: var(--ink); font-size: 21px; } [data-ui="board"] .sides button[aria-pressed="true"] { background: var(--ink); color: #fff; }
 [data-ui="board"] .bar, [data-ui="board"] .nothing, [data-ui="board"] .chosen .link { color: var(--ink); }
 [data-ui="board"] .tool { min-height: 46px; padding: 4px 18px; border: 2px solid var(--ink); border-radius: 23px; color: var(--ink); } [data-ui="board"] select.tool { padding-right: 38px; background-position: right 22px center, right 16px center; }
 [data-ui="board"] .tool[aria-expanded="true"], [data-ui="board"] .tool[data-on] { border-color: var(--ink); background: var(--ink); color: #fff; }

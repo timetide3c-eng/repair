@@ -698,6 +698,7 @@ html .signer .acts .btn[class]:disabled { color: #46575F; background: #E6ECEF; b
 
 /* 商城：一格一樣商品，跟客人看到的一樣 */
 .wares { display: grid; grid-template-columns: repeat(auto-fill, minmax(146px, 1fr)); gap: 10px; margin-top: 14px; }
+.kind { margin: 18px 0 -4px; font-size: 17px; }
 .ware { display: flex; flex-direction: column; border-radius: 6px; background: var(--paper); color: inherit; text-decoration: none; overflow: hidden; }
 .ware[aria-current] { box-shadow: 0 0 0 3px var(--mat); }
 .ware .pic { display: grid; place-items: center; aspect-ratio: 1; background: var(--grey-p); color: var(--ink-2); font-size: 14px; }
