@@ -21,8 +21,8 @@ export const RENT = {
   google: '3943390824-0p6mii478d0vgq7fiscsus3enun86a6m.apps.googleusercontent.com',
 };
 
-// 網址後面的 ?s=代號：是哪一家租用的店。沒有就是拾機自己
-const at = new URLSearchParams(location.search), s = at.get('s') ?? at.get('S');
+// 是哪一家租用的店，沒有就是拾機自己。有自己資料夾的（/repair/代號/）寫在那一頁的 SHIJI_SHOP，其他的看網址後面的 ?s=代號
+const at = new URLSearchParams(location.search), own = window.SHIJI_SHOP, s = own ?? at.get('s') ?? at.get('S');
 export const TENANT = s == null ? '' : s.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16) || '-';
 export const { recaptcha: RECAPTCHA_KEY, google: GOOGLE_ID, ...FIREBASE } = TENANT ? RENT : OWN;
 export const BASE = TENANT ? ['shops', TENANT] : []; // 這家店的資料放在資料庫的哪一層
@@ -30,10 +30,11 @@ export const BASE = TENANT ? ['shops', TENANT] : []; // 這家店的資料放在
 const demo = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO;
 export const shopKey = (k) => (TENANT ? `${k}@${TENANT}` : k);
 export const keyOf = (k) => shopKey(k) + (demo ? '~demo' : '');
-// 租用的店有自己的一套網頁：首頁是 shop.html，其他的前面多 shop-。LINE、FB 的預覽卡片讀的是網頁檔案裡寫死的字，同一個檔案沒辦法一下寫拾機、一下寫別家
+// LINE、FB 的預覽卡片讀的是網頁檔案裡寫死的字，同一個檔案沒辦法一下寫拾機、一下寫別家，所以租用的店另外有網頁（shoppages.mjs 產生的）：
+// 做好的店在自己的資料夾，卡片是他的店名和 LOGO；還沒做的共用 shop.html、shop-form.html…，卡片只寫「手機維修」
 export const shopPage = (file = '') => (file ? `shop-${file}` : 'shop.html');
 // 站內的連結，要一直帶著是哪一家店
-export const pageUrl = (file = '', q = '') => { const all = [TENANT && `s=${TENANT}`, q].filter(Boolean).join('&'); return (TENANT ? shopPage(file) : file || './') + (all && `?${all}`); };
+export const pageUrl = (file = '', q = '') => { const any = TENANT && !own, all = [any && `s=${TENANT}`, q].filter(Boolean).join('&'); return (any ? shopPage(file) : file || './') + (all && `?${all}`); };
 
 export const AI_MODELS = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'];
 

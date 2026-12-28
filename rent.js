@@ -1,6 +1,6 @@
 // rent.js：拾機老闆管租用的店：開一家店、收月費、停用。只有拾機老闆的 Google 進得去，每次打開都要登入一次。
-import { byGoogle, cameBack, leaveFor, viaPage } from './google.js?v=36';
-import { AskBox, Auto, BackBar, Chips, DEMO, HOME_URL, KEEP, LATE, Logo, Modal, OWNED, RENT, Row, S, Slip, ToastBox, amt, ask, copy, dayAt, html, midnight, money, nowT, payName, render, set, setBackend, shopPage, showDate, toNum, toast, useEffect, useState, useStore, wall, ymd } from './core.js?v=36';
+import { byGoogle, cameBack, leaveFor, viaPage } from './google.js?v=37';
+import { AskBox, Auto, BackBar, Chips, DEMO, HOME_URL, KEEP, LATE, Logo, Modal, OWNED, RENT, Row, S, Slip, ToastBox, amt, ask, copy, dayAt, html, midnight, money, nowT, payName, render, set, setBackend, shopPage, showDate, toNum, toast, useEffect, useState, useStore, wall, ymd } from './core.js?v=37';
 
 // 看得到的只有「哪一家店、租到哪一天、收過多少」，店家自己的客戶和帳這裡看不到（firestore-rent.rules）。
 
@@ -14,7 +14,7 @@ export const months = (t, n) => { const d = wall(t), y = d.getUTCFullYear(), m =
 // ═════════ 資料 ═════════
 
 async function real() {
-  const fb = await import('./lib-firebase.js?v=36'), { apiKey, authDomain, projectId, appId } = RENT;
+  const fb = await import('./lib-firebase.js?v=37'), { apiKey, authDomain, projectId, appId } = RENT;
   const app = fb.initializeApp({ apiKey, authDomain, projectId, appId }, 'rent'), db = fb.initializeFirestore(app, { ignoreUndefinedProperties: true });
   const auth = fb.initializeAuth(app, { persistence: fb.inMemoryPersistence, popupRedirectResolver: fb.browserPopupRedirectResolver });
   const plain = (d) => ({ id: d.id, ...Object.fromEntries(Object.entries(d.data({ serverTimestamps: 'estimate' })).map(([k, v]) => [k, v instanceof fb.Timestamp ? v.toMillis() : v])) });
@@ -26,6 +26,11 @@ async function real() {
     },
     watch(cb) { watch('shops', (shops) => cb({ shops })); watch('rents', (rents) => cb({ rents })); },
     async deal(sid) { const s = await fb.getDoc(fb.doc(db, 'shops', sid, 'config', 'deal')).catch(() => null); return s?.exists() ? plain(s) : null; },
+    // 有哪幾家店，只有代號，大家都讀得到。GitHub 上的自動工作照這份去看每一家的店名和 LOGO，做他的網址和 LINE 的預覽卡片（shoppages.mjs）
+    async list(ids) {
+      const ref = fb.doc(db, 'shops', '_cards', 'config', 'shop'), s = await fb.getDoc(ref);
+      if (JSON.stringify(s.data()?.rent?.ids || []) !== JSON.stringify(ids)) await fb.setDoc(ref, { rent: { ids } }, { merge: true });
+    },
     // [路徑, 內容, 'set' 整份或 'merge' 改幾個欄位]。時間用 { $t: 毫秒 }、{ $now: true }
     async commit(list) {
       const b = fb.writeBatch(db), time = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? ('$t' in v ? fb.Timestamp.fromMillis(v.$t) : '$now' in v ? fb.serverTimestamp() : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, time(x)]))) : v);
@@ -44,7 +49,7 @@ function fake() {
   let tell = () => {};
   const time = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? ('$t' in v ? v.$t : '$now' in v ? nowT() : v) : v);
   return {
-    enter: async () => {}, deal: async () => ({ who: '李老闆', at: nowT() - 60 * DAY, v: 1 }), watch(cb) { tell = cb; cb({ shops, rents }); },
+    enter: async () => {}, list: async () => {}, deal: async () => ({ who: '李老闆', at: nowT() - 60 * DAY, v: 1 }), watch(cb) { tell = cb; cb({ shops, rents }); },
     async commit(list) {
       const put = (rows, id, data, how) => { const old = rows.find((x) => x.id === id), row = { ...(how === 'merge' && old), id, ...Object.fromEntries(Object.entries(data).map(([k, v]) => [k, time(v)])) }; return old ? rows.map((x) => (x.id === id ? row : x)) : [...rows, row]; };
       for (const [path, data, how] of list) { const [col, id, sub] = path.split('/'); if (sub) continue; if (col === 'shops') shops = put(shops, id, data, how); else rents = put(rents, id, data, how); }
@@ -65,7 +70,13 @@ function stateOf(x) {
   if (left < 0) return { left, k: 'late', tint: 'pink', stub: `${-left} 天`, sub: '過期', text: `${word}到 ${showDate(x.until)}，${showDate(x.until + LATE * DAY)} 以後就只能看` };
   return { left, k: left <= 7 ? 'soon' : 'ok', tint: left <= 7 ? 'yellow' : x.trial ? 'blue' : 'green', stub: left ? `${left} 天` : '今天', sub: left ? (x.trial ? '試用還有' : '還有') : '到期', text: `${word}到 ${showDate(x.until)}` };
 }
-const links = (id) => { const at = (file) => `${HOME_URL}${shopPage(file)}?s=${id}`; return { home: at(''), admin: at('admin.html'), form: at('form.html'), my: at('my.html') }; };
+// 做好的店（shops.json 裡有的）有自己的資料夾：網址就是他的代號，貼到 LINE 的卡片是他的店名和 LOGO
+let named = {}, sent = '';
+const look = () => fetch('shops.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : named)).then((x) => { if (JSON.stringify(x) !== JSON.stringify(named)) { named = x; set({}); } }).catch(() => {});
+look();
+// 開了新店、刪掉店，清單跟著換。沒寫成功的話下次打開再寫
+const listing = () => { const ids = (S.shops || []).map((x) => x.id).sort(), now = ids.join(); if (!ids.length || now === sent) return; sent = now; db.list(ids).catch((e) => { sent = ''; console.warn('清單', e); }); };
+const links = (id) => { const at = (file) => (named[id] ? `${HOME_URL}${id}/${file}` : `${HOME_URL}${shopPage(file)}?s=${id}`); return { home: at(''), admin: at('admin.html'), form: at('form.html'), my: at('my.html') }; };
 const feeText = (x) => [x.fee ? `月費 ${money(x.fee)}` : '', info().pay || ''].filter(Boolean).join('，');
 const hello = (x) => { const u = links(x.id); return `${x.name}您好，維修系統開好了，${x.trial ? '試用' : '租用'}到 ${showDate(x.until)}。\n\n後台：${u.admin}\n第一次打開按「用 Google 驗證這台裝置」，用 ${x.owner} 登入，設好自己的帳號密碼就能用。電腦用 Chrome，手機用 Safari 或 Chrome。\n\n客人用的首頁（可以放在 LINE、IG）：${u.home}\n客人填維修單：${u.form}\n客人查自己的紀錄：${u.my}\n\n店名、LOGO、電話在「設定」裡改，員工的帳號也在那裡加。`; };
 const remind = (x) => { const s = stateOf(x), end = showDate(x.until); return `${x.name}您好，維修系統${x.trial ? '試用' : '租用'}到 ${end}${s.left < 0 ? '，已經過期了' : s.left === 0 ? '，就是今天' : `，還有 ${s.left} 天`}。\n要繼續用的話，${feeText(x) || '跟我說一聲'}。\n${s.k === 'read' || s.k === 'shut' ? '續租以後馬上就能照常用，以前的資料都在。' : `過期 ${LATE} 天內照常用，之後只能看不能改，資料都會留著。`}`; };
@@ -83,7 +94,7 @@ let back = cameBack('rent'); // iPhone 是整頁過去 Google 再回來的，回
 function Gate() {
   const [busy, setBusy] = useState(!!back), [err, setErr] = useState('');
   useEffect(() => { if (back) go(back); back = null; }, []);
-  const go = async (from) => { setBusy(true); setErr(''); try { await db.enter(from); set({ step: 'in' }); db.watch((x) => set(x)); } catch (e) { console.warn(e); setErr(e.message === 'not-owner' ? `${e.mail} 不是拾機老闆的 Google 帳號。` : e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request' ? '' : e.code === 'auth/popup-blocked' ? '瀏覽器擋住了 Google 的視窗，允許彈出視窗後再按一次。' : `沒有成功：${e.code || e.message}`); } setBusy(false); };
+  const go = async (from) => { setBusy(true); setErr(''); try { await db.enter(from); set({ step: 'in' }); db.watch((x) => { set(x); if (x.shops) listing(); }); } catch (e) { console.warn(e); setErr(e.message === 'not-owner' ? `${e.mail} 不是拾機老闆的 Google 帳號。` : e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request' ? '' : e.code === 'auth/popup-blocked' ? '瀏覽器擋住了 Google 的視窗，允許彈出視窗後再按一次。' : `沒有成功：${e.code || e.message}`); } setBusy(false); };
   return html`<main class="door"><${Logo} full alt="1" /><h1>租給同行</h1><p>用拾機老闆的 Google 帳號登入。關掉或重新整理就會登出。</p><button class="btn" disabled=${busy} onClick=${() => go()}>${busy ? '等待登入…' : '用 Google 登入'}</button>${busy && !viaPage() && html`<p class="fine">登入的視窗卡住了？<button class="plain" onClick=${() => leaveFor(RENT.google, 'rent')}>換個方式登入</button></p>`}${err && html`<p class="alert" role="alert">${err}</p>`}<p class="own">${OWNED}</p></main>`;
 }
 
@@ -158,7 +169,7 @@ function Shop({ x }) {
         <${Row} label="店名" hint="這裡是你看的。客人看到的店名他自己在設定裡改"><${Auto} value=${x.name} maxlength="20" onSave=${(name) => (name ? edit(x, { name }) : false)} /></${Row}>
         <${Row} label="老闆的 Google" hint="他換信箱或換人接手才改。換人接手的話，新老闆第一次登入以後，要到「設定」的「員工」把原本老闆的帳號刪掉，他才進不來"><${Auto} value=${x.owner} maxlength="80" onSave=${(v) => { const owner = v.trim().toLowerCase(); return /^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/.test(owner) ? edit(x, { owner }) : false; }} /></${Row}></div></div>
     <div class="sheet links"><div class="sec"><h3>他的網址<button class="btn small" onClick=${() => setDlg('hello')}>傳給他</button></h3>${[['後台', u.admin], ['客人填維修單', u.form], ['客人查紀錄', u.my], ['首頁，上面三個都從這裡進去', u.home]].map(([name, url]) => html`<p key=${name}><small>${name}</small><a class="n" href=${url} target="_blank" rel="noopener">${url.replace(/^https?:\/\//, '')}</a></p>`)}
-      <p class="fine" style="border:0;padding-bottom:14px">${deal === undefined ? '' : deal ? `${showDate(deal.at)} ${deal.who} 同意了租用約定。` : '他還沒設定帳號，也還沒同意租用約定。'}</p></div></div>
+      <p class="fine" style="border:0;padding-bottom:0">${named[x.id] ? `貼到 LINE，卡片寫的是「${named[x.id].name}」。他換了店名或 LOGO，一小時內會自動跟著換。` : '貼到 LINE，卡片現在先寫「手機維修」。他的店名和 LOGO 一小時內會自動做好，這裡會換成他自己的網址，等那個好了再傳給他比較好。'}</p><p class="fine" style="border:0;padding-bottom:14px">${deal === undefined ? '' : deal ? `${showDate(deal.at)} ${deal.who} 同意了租用約定。` : '他還沒設定帳號，也還沒同意租用約定。'}</p></div></div>
     <div class="sheet pays"><div class="sec"><h3>收過的月費</h3>${pays.length ? pays.map((p, i) => html`<div class="pay" key=${p.t}><span>${showDate(p.t)}　${p.n} 個月，${payName(p.by)}<br /><small>續到 ${showDate(p.until)}</small></span><span><b class="n">${money(p.amount)}</b>${i === 0 && html` <button class="plain" onClick=${undo}>拿掉</button>`}</span></div>`) : html`<p class="fine" style="padding-bottom:14px">還沒收過。</p>`}</div></div>
     <div class="sheet"><div class="sec"><h3>停用</h3>
       ${x.shut ? html`<p>整個鎖住了，他什麼都看不到。資料還在。</p><div class="acts" style="padding:8px 0 16px"><button class="btn line" onClick=${() => turn({ shut: false, off: true }, `${x.name}改成只能看？`, '他可以看以前的資料、匯出，但不能改。', '改成只能看')}>改成只能看</button><button class="btn line" onClick=${() => turn({ shut: false, off: false }, `${x.name}恢復正常？`, `照原本的，租到 ${showDate(x.until)}。`, '恢復')}>恢復正常</button></div>`
@@ -180,8 +191,8 @@ function App() {
 set({ shops: null, rents: null, step: '' });
 setBackend({ demo: DEMO });
 if (DEMO || RENT.projectId) db = await (DEMO ? fake() : real());
-if (DEMO) { await db.enter(); set({ step: 'in' }); db.watch((x) => set(x)); }
+if (DEMO) { await db.enter(); set({ step: 'in' }); db.watch((x) => { set(x); if (x.shops) listing(); }); }
 const root = document.getElementById('app');
 root.textContent = '';
 render(html`<${App} />`, root);
-setInterval(() => document.hidden || set({}), 6e4);
+setInterval(() => { if (document.hidden) return; look(); set({}); }, 6e4);

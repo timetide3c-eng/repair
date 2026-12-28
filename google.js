@@ -16,7 +16,7 @@ export async function leaveFor(id, what, shop = '') {
   const nonce = hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw)));
   const go = JSON.stringify({ state, raw, what, to: location.pathname + location.search + location.hash, at: Date.now() });
   for (const box of both) try { box().setItem(GO, go); } catch {}
-  const back = new URL('signin.html', location.origin + location.pathname).href;
+  const back = new URL('signin.html', import.meta.url).href;
   const wait = new Promise((ok, no) => addEventListener('pageshow', (e) => e.persisted && no(closed())));
   location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: id, redirect_uri: back, response_type: 'id_token', scope: 'openid email profile', state, nonce, prompt: 'select_account' }));
   return wait;

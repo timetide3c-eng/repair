@@ -1,8 +1,8 @@
 // sift.js：商城的搜尋、篩選、排序。
 // 客人拿到的商品只有品名、一行說明和價錢，品牌、型號、容量、新舊、電池、版本都從那兩行看出來。
 // 那一行說明是 shelf.js 的 about 寫的，那邊改了寫法，這裡要一起改
-import { BRANDS, GUESS, MODELS } from './config.js?v=36';
-import { finder } from './find.js?v=36';
+import { BRANDS, GUESS, MODELS } from './config.js?v=37';
+import { finder } from './find.js?v=37';
 
 const SIZES = ['16GB', '32GB', '64GB', '128GB', '256GB', '512GB', '1TB', '2TB'], CONDS = ['全新', '福利品', '二手', '零件機'];
 // 配件是哪一種，看品名。前面的先對：「無線充電盤」「有線耳機」都不是線

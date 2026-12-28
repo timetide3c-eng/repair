@@ -1,19 +1,19 @@
 // settings.js：設定、匯出、立牌
-import { ALL, Auto, Chips, DEMO, Head, MOVE, OWNED, RENT, Row, S, SELL_WORDS, STATUS, TENANT, WARRANTY, ask, backend, brand, copy, csv, customerOf, daysAgo, device, dueOf, extraOf, gotOf, html, keyOf, multi, myName, ngStage, nowT, partsCost, partsOf, payName, quit, save, set, shopAt, short, showDate, showPhone, showTime, siteUrl, storeName, stores, toast, useState, vendorName, ymd, isCare } from './core.js?v=36';
-import { settle } from './money.js?v=36';
-import { PaperSettings, standOut, useQr } from './paper.js?v=36';
-import { TAG } from './label.js?v=36';
-import { AGREE, agreeText, keepDays } from './check.js?v=36';
-import { DEED, deedText, sellText } from './seller.js?v=36';
-import { eachOf } from './ng.js?v=36';
-import { saleName } from './sales.js?v=36';
-import { PHONE_STATUS, batteryText } from './phones.js?v=36';
-import { StoresBox } from './stores.js?v=36';
-import { BrandBox, LeaseBox } from './lease.js?v=36';
-import { idleMinutes, setIdle } from './door.js?v=36';
-import { People, permText } from './people.js?v=36';
-import { Trail } from './trail.js?v=36';
-import { Restore, exportAll } from './restore.js?v=36';
+import { ALL, Auto, Chips, DEMO, Head, MOVE, OWNED, RENT, ROOT_URL, Row, S, SELL_WORDS, STATUS, TENANT, WARRANTY, ask, backend, brand, copy, csv, customerOf, daysAgo, device, dueOf, extraOf, gotOf, html, keyOf, multi, myName, ngStage, nowT, partsCost, partsOf, payName, quit, save, set, shopAt, short, showDate, showPhone, showTime, siteUrl, storeName, stores, toast, useState, vendorName, ymd, isCare } from './core.js?v=37';
+import { settle } from './money.js?v=37';
+import { PaperSettings, standOut, useQr } from './paper.js?v=37';
+import { TAG } from './label.js?v=37';
+import { AGREE, agreeText, keepDays } from './check.js?v=37';
+import { DEED, deedText, sellText } from './seller.js?v=37';
+import { eachOf } from './ng.js?v=37';
+import { saleName } from './sales.js?v=37';
+import { PHONE_STATUS, batteryText } from './phones.js?v=37';
+import { StoresBox } from './stores.js?v=37';
+import { BrandBox, LeaseBox } from './lease.js?v=37';
+import { idleMinutes, setIdle } from './door.js?v=37';
+import { People, permText } from './people.js?v=37';
+import { Trail } from './trail.js?v=37';
+import { Restore, exportAll } from './restore.js?v=37';
 
 // ═════════ 設定 ═════════
 
@@ -89,7 +89,7 @@ export function Settings() {
         <h3>備份和還原</h3><p class="fine">${TENANT ? '拾機每幾個小時會自動幫你存一份。這裡也可以自己存一份，放在自己的地方最安心。' : '資料每小時會自動存一份到你的雲端硬碟。這裡也可以自己存一份到隨身碟。'}${owner()?.savedAt ? `上次在這裡存是 ${showDate(owner().savedAt)}。` : ''}</p><div class="acts" style="padding-bottom:16px"><button class="btn small" onClick=${() => exportAll()}>完整備份</button><${Restore} /></div></div></div>`}
       ${DEMO && html`<div class="sheet"><div class="sec"><h3>示範資料</h3><div class="acts" style="padding-bottom:16px"><button class="btn small line" onClick=${() => backend.reset()}>重設示範資料</button></div></div></div>`}
     </div>
-    <p class="own">${OWNED}<br /><a href="licenses.txt" target="_blank" rel="noopener">使用的開源元件</a></p></section>`;
+    <p class="own">${OWNED}<br /><a href=${ROOT_URL + 'licenses.txt'} target="_blank" rel="noopener">使用的開源元件</a></p></section>`;
 }
 
 const EXPORTS = {

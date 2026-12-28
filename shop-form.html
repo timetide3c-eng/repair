@@ -4,20 +4,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<script>/[?&]s=/i.test(location.search) || location.replace('form.html' + location.search + location.hash); /* 沒寫是哪一家店，就是拾機自己的 */</script>
+<script>/* 沒寫是哪一家店，就是拾機自己的。有自己資料夾的店，轉到他的網址 */ (function () { var q = location.search, s = /[?&]s=([^&]*)/i.exec(q), id = s && s[1].toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16); if (!s) location.replace('form.html' + q + location.hash); else if ([].indexOf(id) >= 0) location.replace(id + '/form.html' + q.replace(/([?&])s=[^&]*&?/i, '$1').replace(/[?&]$/, '') + location.hash); })();</script>
 <title>填維修單</title>
 <meta name="description" content="手機送修先填這張，填完跟店員報手機末三碼就可以。">
 <meta property="og:type" content="website">
 <meta property="og:title" content="填維修單">
 <meta property="og:description" content="手機送修先填這張，填完跟店員報手機末三碼就可以。">
 <meta property="og:image" content="https://timetide3c-eng.github.io/repair/shop-card.png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
 <meta name="theme-color" content="#17556B">
 <meta name="referrer" content="same-origin">
 <link rel="icon" href="shop-icon.png">
 <link rel="apple-touch-icon" href="shop-icon.png">
-<script>/* 店家選的介面。第一次來還不知道是哪一種，最多等 0.5 秒。網址有 ?s= 的是租用的店，店名和 LOGO 等一下換成他們的 */ (function () { var d = document.documentElement, l = location.search, s = /[?&]s=([^&]*)/.exec(l), k = s ? '@' + (s[1].toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16) || '-') : '', q = /[?&]ui=(\w+)/.exec(l), u = q && q[1]; try { u = u || localStorage.getItem('shiji-shop-ui' + k); } catch (e) {} d.setAttribute('data-ui', u || 'slip'); if (s) { d.setAttribute('data-rent', 'wait'); document.querySelector('link[rel=icon]').href = 'data:,'; document.querySelector('link[rel=apple-touch-icon]').remove(); document.title = d.getAttribute('data-title') || '手機維修'; } if (!u && !/[?&]demo/.test(l)) { d.setAttribute('data-wait', ''); setTimeout(function () { d.removeAttribute('data-wait'); }, 500); } })();</script>
+<script>/* 店家選的介面。第一次來還不知道是哪一種，最多等 0.5 秒。網址有 ?s= 的是租用的店，店名和 LOGO 等一下換成他們的 */ (function () { var d = document.documentElement, l = location.search, s = /[?&]s=([^&]*)/.exec(l), k = s ? '@' + (s[1].toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16) || '-') : '', q = /[?&]ui=(\w+)/.exec(l), u = q && q[1]; try { u = u || localStorage.getItem('shiji-shop-ui' + k); } catch (e) {} d.setAttribute('data-ui', u || 'slip'); if (s) { d.setAttribute('data-rent', 'wait'); } if (!u && !/[?&]demo/.test(l)) { d.setAttribute('data-wait', ''); setTimeout(function () { d.removeAttribute('data-wait'); }, 500); } })();</script>
 <style>[data-wait] body, [data-rent="wait"] [data-shop] { visibility: hidden; } html:not([data-rent]) .rented { display: none; }
 .plate { display: block; box-sizing: border-box; width: auto; height: var(--plate); max-width: calc(var(--plate) * 2.8); padding: calc(var(--plate) * .1); border-radius: 8px; background: #fff; object-fit: contain; }
 .plate.one { display: grid; place-items: center; width: var(--plate); padding: 0; background: var(--ink); color: var(--paper); font-size: calc(var(--plate) * .58); font-weight: 800; line-height: 1; } header a { text-decoration: none; }
@@ -102,8 +100,8 @@ footer a { color: #fff; } .own { font-size: 13px; line-height: 1.7; }
 fieldset > small { clear: both; display: block; padding-top: 8px; font-size: 15px; color: var(--red); font-weight: 600; }
 .strip { margin: 0 -12px; padding: 8px 14px; background: var(--amber); font-size: 14px; font-weight: 600; text-align: center; }
 </style>
-<link rel="stylesheet" href="look-board.css?v=36">
-<link rel="stylesheet" href="look-meter.css?v=36">
+<link rel="stylesheet" href="look-board.css?v=37">
+<link rel="stylesheet" href="look-meter.css?v=37">
 </head>
 <body>
 <p class="strip idle" id="idle" role="alert" hidden>還在填嗎？點一下畫面，不然 15 秒後會清空</p>
@@ -155,9 +153,9 @@ fieldset > small { clear: both; display: block; padding-top: 8px; font-size: 15p
   setTimeout(function () { if (!window.appReady) tell('這一頁還沒開完整，可能是網路太慢。等一下還是這樣的話，重新整理一次，或直接跟店員說。'); }, 12000);
 })();</script>
 <script type="module">
-import { BRANDS, FIREBASE, GUESS, ISSUES, MODELS, keyOf, pageUrl } from './config.js?v=36';
-import { dressed } from './shop.js?v=36';
-import { randomId, sendIn } from './inbox.js?v=36';
+import { BRANDS, FIREBASE, GUESS, ISSUES, MODELS, keyOf, pageUrl } from './config.js?v=37';
+import { dressed } from './shop.js?v=37';
+import { randomId, sendIn } from './inbox.js?v=37';
 
 const ask = new URLSearchParams(location.search), DEMO = ask.has('demo') || !!window.SHIJI_DEMO;
 const COUNTER = ask.has('counter'); // 店裡的平板給客人填：不連到別頁、不記住上一位打過的字，填完自動清空
@@ -205,7 +203,7 @@ function closed() { $('fail').textContent = '這家店暫時不能在線上填�
 const say = (name, text) => { const el = form.querySelector(`[data-err="${name}"]`); el.textContent = text; el.hidden = false; };
 
 async function send(data) {
-  if (DEMO) { (await import('./demo.js?v=36')).demoIntake({ id, ...data }); return; }
+  if (DEMO) { (await import('./demo.js?v=37')).demoIntake({ id, ...data }); return; }
   const again = used;
   used = true; hold();
   try { return await sendIn('intakes', id, data); } catch (x) {

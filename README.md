@@ -14,7 +14,8 @@
 | `/repair/admin.html` | 店家後台。每台裝置先用准許的 Google 帳號驗證一次，之後每個人用自己的帳號密碼登入 |
 | `/repair/admin.html?root` | 老闆的備用入口：直接用老闆的 Google 進後台，重新整理就登出 |
 | `/repair/rent.html` | 租給同行：開店、收月費、停用。只有拾機老闆的 Google 進得去 |
-| `/repair/shop.html?s=代號` | 租用的店的首頁。其他頁是 `shop-form.html`、`shop-my.html`、`shop-mall.html`、`shop-sell.html`、`shop-admin.html`，後面都要帶 `?s=代號`。以前給的 `/repair/?s=代號` 會自己轉過去 |
+| `/repair/代號/` | 租用的店自己的首頁，後面接 `form.html`、`my.html`、`mall.html`、`sell.html`、`admin.html` 是其他頁。貼到 LINE 的卡片是他的店名和 LOGO |
+| `/repair/shop.html?s=代號` | 剛開好、自己的資料夾還沒做出來的店先用這個（其他頁是 `shop-form.html?s=代號`…），卡片只寫「手機維修」。做好以後會自己轉過去，以前給的 `/repair/?s=代號` 也會 |
 | 網址後面加 `?demo` | 示範模式，全部是假資料，不會連到真的資料庫。後台加 `?demo&staff` 是員工看到的樣子，`?demo&door=google` 是第一次進門的畫面，`?demo&stores` 是有分店的樣子，`?demo&s=abc` 是租用的店的樣子（後面加 `&lease=soon`、`late`、`read`、`shut` 看快到期、過期、只能看、鎖住） |
 
 ## 分店
@@ -65,7 +66,10 @@
 
 - **資料分開**：租用的店放在另一個 Firebase 專案（`config.js` 的 `RENT`），每家店在 `shops/代號` 底下。看不到彼此，也看不到拾機的；從網頁上，拾機也看不到他們的客戶和帳
 - **自己的店名和 LOGO**：客人的頁面、單子、標籤、後台都是他的。最下面「系統由拾機提供」那一行不會變
-- **連結的預覽卡片**：網址貼到 LINE、FB 會跳出一張卡片，它讀的是網頁檔案開頭寫死的字，不會等程式把店名換掉。所以租用的店另外有一套網頁（`shop*.html`），卡片寫「手機維修」，圖是 `shop-card.png`，沒有拾機的名字。GitHub 只能放固定的檔案，沒辦法自動寫出每一家的店名
+- **連結的預覽卡片**：網址貼到 LINE、FB 會跳出一張卡片，它讀的是網頁檔案開頭寫死的字，不會等程式把店名換掉。所以每一家店有自己的資料夾（`/repair/代號/`），裡面的網頁寫著他的店名，圖是他的 LOGO；沒放 LOGO 就用店名第一個字
+  - 這些是 GitHub 的自動工作做的（repo 的 Actions →「同行的連結卡片」，程式是 `shoppages.mjs --fetch`）：每 15 分鐘看一次，GitHub 忙的時候會晚一點。有變才會存，存的人是 `github-actions[bot]`
+  - 有哪幾家店，看資料庫的 `shops/_cards/config/shop`，裡面只有代號，誰都讀得到。老闆登入「同行租賃管理」的時候會自己更新，所以刪掉一家店以後，要再登入一次，他的資料夾才會拿掉
+  - 新店超過半天還沒做好：到 Actions 看那個工作是不是失敗、或被 GitHub 停用了（repo 60 天沒有動靜會自動停），按 Enable 再按 Run workflow
 - **到期自動擋**：到期 7 天內照常用，之後只能看和匯出，客人不能填單；60 天後整個鎖住。擋的是資料庫規則，不是畫面，改網頁繞不過去。續租以後馬上恢復
 - **約定**：第一次設定帳號要勾同意（內容在 `lease.js` 的 `DEAL`），誰、什麼時候同意的會記下來
 - **老實話**：資料庫是拾機的 Google 帳號開的，所以拾機從 Firebase 控制台技術上看得到他們的資料。約定裡有寫，要看會先說
@@ -95,8 +99,9 @@
 | 檔案 | 內容 |
 | --- | --- |
 | `index.html` | 首頁 |
-| `shop.html`、`shop-*.html` | 租用的店用的那一套網頁，從 `index.html`、`form.html`、`my.html`、`mall.html`、`sell.html`、`admin.html` 產生的，不要直接改 |
-| `shoppages.mjs` | 產生上面那一套：`node shoppages.mjs`。`shop-card.png` 是預覽卡片的圖，`shop-icon.png` 是分頁和手機主畫面的圖示 |
+| `shop.html`、`shop-*.html`、每一家店的資料夾 | 租用的店用的網頁，從 `index.html`、`form.html`、`my.html`、`mall.html`、`sell.html`、`admin.html` 產生的，不要直接改 |
+| `shoppages.mjs` | 產生上面那些的程式。`shops.json` 是做好的店和店名；`shop-card.png`、`shop-icon.png` 是還沒做好的店共用的圖 |
+| `.github/workflows/cards.yml` | 讓 GitHub 自己跑 `shoppages.mjs --fetch` 的設定 |
 | `form.html` | 客人填單頁 |
 | `shop.js` | 首頁和填單頁下面的店家資訊 |
 | `market.js` | 二手機上網查行情，算標價 |
@@ -148,7 +153,7 @@
 
 1. 直接在 GitHub 上編輯檔案並 commit，一兩分鐘後網站就會更新，不用另外打包。
 2. 動到任何 `.js` 或 `.css` 時，把所有檔案裡 `?v=` 後面的數字一起加 1，瀏覽器才不會用到舊檔。
-   改了版本，或動到 `index`、`form`、`my`、`mall`、`sell`、`admin` 這幾個 `.html`，要再跑一次 `node shoppages.mjs`，把 `shop*.html` 一起上傳，不然租用的店還是舊的。
+   租用的店那一套不用管：上傳以後，GitHub 的自動工作會在一兩分鐘內重新產生。自己上傳檔案的時候，不要傳 `shops.json` 和每一家店的資料夾，會蓋掉比較新的。
 3. 動到 `firestore.rules` 時，要另外到 Firebase 控制台 → Firestore → 規則，把 `OWNER_EMAIL` 換成老闆的信箱再發布。這裡的檔案只是副本。
 
 ## 備份和還原
