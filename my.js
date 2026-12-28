@@ -1,11 +1,11 @@
 // my.js：客人用電話和密碼登入，看自己的維修和購買紀錄、商城的預訂。
 // 只讀得到 cards/{自己的電話} 這一份和自己的預訂，內容由後台整理，安全規則擋掉其他所有資料。
 // 第一次要有店家給的查詢碼（印在維修單上，或在店家傳的連結裡），才能設密碼。不然知道電話的人都能搶先設。
-import { html, render, useState, useEffect } from './lib-ui.js?v=34';
-import { OWNED, TENANT, keyOf, pageUrl } from './config.js?v=34';
-import { firstOf, gone, lastBrand, okLogo, shopInfo, tabIcon } from './shop.js?v=34';
-import { badPassword } from './pass.js?v=34';
-import { DOWN, WAIT, cleanPhone, connect, okPhone, showPhone } from './member.js?v=34';
+import { html, render, useState, useEffect } from './lib-ui.js?v=35';
+import { OWNED, TENANT, keyOf, pageUrl } from './config.js?v=35';
+import { firstOf, gone, lastBrand, okLogo, shopInfo, tabIcon } from './shop.js?v=35';
+import { badPassword } from './pass.js?v=35';
+import { DOWN, WAIT, cleanPhone, connect, okPhone, showPhone } from './member.js?v=35';
 
 const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO;
 const money = (n) => '$' + Math.round(n || 0).toLocaleString('en-US');

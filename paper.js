@@ -1,9 +1,9 @@
 // paper.js：列印。收據（感熱紙或一般紙）、讓渡書、櫃檯立牌。標籤在 label.js
-import { Logo, Modal, OPEN, Row, S, backend, customerOf, device, dueOf, gotOf, html, money, pad, payName, paysOf, set, shopAt, shopKey, showDate, showPhone, storeAt, tail, toast, useEffect, useState, useStore, wall, warrantyEnd, isCare, isFree } from './core.js?v=34';
-import { LabelButton, LabelSettings, SLIPS, Sizes, slipTag, ticketTag, useLabel } from './label.js?v=34';
-import { Ink, agreeText, checkRows } from './check.js?v=34';
-import { batteryText, phoneName } from './phones.js?v=34';
-import { checkSet, codeOf, linkOf } from './cards.js?v=34';
+import { Logo, Modal, OPEN, Row, S, backend, buyOf, countOf, customerOf, device, dueOf, gotOf, html, money, nowT, pad, payName, paysOf, sameStore, set, shopAt, shopKey, showDate, showPhone, storeAt, tagOf, tail, toast, useEffect, useState, useStore, wall, warrantyEnd, isCare, isFree } from './core.js?v=35';
+import { LabelButton, LabelSettings, SLIPS, Sizes, slipTag, ticketTag, useLabel } from './label.js?v=35';
+import { Ink, agreeText, checkRows } from './check.js?v=35';
+import { batteryText, phoneName } from './phones.js?v=35';
+import { checkSet, codeOf, linkOf } from './cards.js?v=35';
 
 // 用的是瀏覽器自己的列印，電腦裝得起來的印表機都能用。用什麼紙每台裝置自己記，因為每台接的印表機不一樣。
 
@@ -57,16 +57,16 @@ export function PrintRoom() {
 
 export function useQr(text) {
   const [svg, setSvg] = useState(null);
-  useEffect(() => { let on = true; import('./lib-qr.js?v=34').then((m) => on && setSvg(m.qrSvg(text))); return () => { on = false; }; }, [text]);
+  useEffect(() => { let on = true; import('./lib-qr.js?v=35').then((m) => on && setSvg(m.qrSvg(text))); return () => { on = false; }; }, [text]);
   return svg && html`<svg viewBox=${`0 0 ${svg.size} ${svg.size}`} role="img" aria-label="客人填單 QR 碼" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff" /><path d=${svg.path} fill="#000" /></svg>`;
 }
-const qrOf = async (text) => { const { qrSvg } = await import('./lib-qr.js?v=34'), q = qrSvg(text); return html`<svg class="qrcode" viewBox=${`3 3 ${q.size - 6} ${q.size - 6}`} shape-rendering="crispEdges" aria-hidden="true"><path d=${q.path} /></svg>`; };
+const qrOf = async (text) => { const { qrSvg } = await import('./lib-qr.js?v=35'), q = qrSvg(text); return html`<svg class="qrcode" viewBox=${`3 3 ${q.size - 6} ${q.size - 6}`} shape-rendering="crispEdges" aria-hidden="true"><path d=${q.path} /></svg>`; };
 
 // ═════════ 收據 ═════════
 
 // sums：這一段是金額，靠右對齊、不換行。要自己標，不能看有沒有「$」：客人寫的說明裡也會有
 const sums = (rows) => Object.assign(rows, { sums: true });
-const Rows = ({ rows }) => html`<dl class=${rows.sums ? 'figs' : ''}>${rows.filter((r) => r && r[1] !== '' && r[1] != null).map(([k, v, big]) => html`<dt>${k}</dt><dd class=${big ? 'big' : ''}>${v}</dd>`)}</dl>`;
+const Rows = ({ rows }) => html`<dl class=${rows.sums ? 'figs' : rows.nums ? 'nums' : ''}>${rows.filter((r) => r && r[1] !== '' && r[1] != null).map(([k, v, big]) => html`<dt>${k}</dt><dd class=${big ? 'big' : ''}>${v}</dd>`)}</dl>`;
 function Receipt({ size, wide, title, no, blocks, words, sign, name, foot, code, of }) {
   const s = shopAt(of);
   return html`<div class="slipout" data-size=${size} data-code=${code ? '' : null} style=${wide ? `width:${wide}mm` : null}>
@@ -127,6 +127,15 @@ export async function phoneSlip(size, h) {
   return slipOut(size, { of: h, title: '手機銷售單', no: '', name: c.name, sign: null, code: h.customerId ? await lookup(c) : null,
     blocks: [[['日期', full(h.soldAt)], h.customerId && ['客人', who(c)], ['手機', phoneName(h)], ['顏色', h.color], ['版本', h.ver], ['機況', [h.kind, h.look, h.kind !== '全新' && batteryText(h) && `電池 ${batteryText(h)}`].filter(Boolean).join('　')], ['IMEI', h.imei]], sums([['售價', money(h.soldPrice), true], ['付款', payName(h.payBy)]]), [['保固', end ? `到 ${full(end)}` : '沒有保固'], ['說明', end ? S.shop.terms : '']]],
     foot: [NOTE] });
+}
+
+// 一包退給廠商的：裡面有哪幾件、什麼問題、哪天進的貨。放進袋子或貼在外面。不印金額
+export function ngSlip(size, vendor, list) {
+  const one = list.every((r) => sameStore(r, list[0])), name = (r) => `${one ? '' : `${tagOf(r)} `}${r.name}${r.qty > 1 ? ` ×${r.qty}` : ''}`, more = (r) => { const buy = buyOf(r); return [r.reason, buy && `${showDate(buy.date)} 進貨${buy.no ? `，單號 ${buy.no}` : ''}`].filter(Boolean).join('，'); };
+  const head = [['退給', vendor, true], ['日期', full(nowT())]], d = { of: one ? list[0] : undefined, title: '退貨單', no: `共 ${countOf(list)} 件`, foot: ['處理好請跟我們說一聲，謝謝。'] };
+  // 標籤紙：放得下幾件就寫幾件，問題和進貨日期放不下就不印
+  if (size === 'tag') return (w, h, k) => { const most = Math.max(2, Math.floor((h - 14) / 3.4)), show = list.length > most ? list.slice(0, most - 1) : list; return slipTag({ ...d, foot: [], shop: shopAt(d.of), blocks: [head.map((x) => x.slice(0, 2)), [...show.flatMap((r, i) => [[`${i + 1}.`, name(r)], ['說明', more(r)]]), show.length < list.length && ['還有', `${countOf(list.slice(show.length))} 件`]]] }, w, h, k); };
+  return slipOut(size, { ...d, blocks: [head, Object.assign(list.map((r, i) => [`${i + 1}.`, html`${name(r)}${more(r) && html`<small>${more(r)}</small>`}`]), { nums: true })] });
 }
 
 // ═════════ 讓渡書 ═════════

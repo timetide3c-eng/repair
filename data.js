@@ -6,11 +6,11 @@
 //
 // 省流量的做法：每台裝置會把看過的資料存一份在自己身上，下次打開只跟資料庫要
 // 「上次之後有變動的」。這樣資料累積到幾千筆，還是在免費額度內，搜尋也不用等網路。
-import { AI_MODELS, BASE, FIREBASE, GOOGLE_ID, RECAPTCHA_KEY, TENANT, keyOf } from './config.js?v=34';
-import { byGoogle, cameBack } from './google.js?v=34';
-import * as fb from './lib-firebase.js?v=34';
-import { cut, hideCosts } from './costs.js?v=34';
-import { accountOf, deviceName, hashOf, sees } from './pass.js?v=34';
+import { AI_MODELS, BASE, FIREBASE, GOOGLE_ID, RECAPTCHA_KEY, TENANT, keyOf } from './config.js?v=35';
+import { byGoogle, cameBack } from './google.js?v=35';
+import * as fb from './lib-firebase.js?v=35';
+import { cut, hideCosts } from './costs.js?v=35';
+import { accountOf, deviceName, hashOf, sees } from './pass.js?v=35';
 
 // ── 存在這台裝置上的快取（IndexedDB） ─────────────────────────────
 const local = (() => {

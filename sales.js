@@ -1,8 +1,8 @@
 // sales.js：賣配件
-import { BackBar, Head, Loading, Missing, Pane, PayBy, Row, S, Slip, Who, amt, ask, backend, can, customerOf, customerOps, daysAgo, findByPhone, finder, gone, html, inc, isCash, anyPart, logged, money, myName, now, nowT, okPhone, orderDone, partMove, partPath, payName, put, replace, save, showDate, showPhone, showTime, tagOf, toNum, up, useRef, useState, norm, toast } from './core.js?v=34';
-import { cashOp, counted } from './money.js?v=34';
-import { PrintButton, PrintSetup, saleSlip } from './paper.js?v=34';
-import { ScanButton, tagsIn } from './camera.js?v=34';
+import { BackBar, Head, Loading, Missing, Pane, PayBy, Row, S, Slip, Who, amt, ask, backend, can, customerOf, customerOps, daysAgo, findByPhone, finder, gone, html, inc, isCash, anyPart, logged, money, myName, now, nowT, okPhone, orderDone, partMove, partPath, payName, put, replace, save, showDate, showPhone, showTime, tagOf, toNum, up, useRef, useState, norm, toast } from './core.js?v=35';
+import { cashOp, counted } from './money.js?v=35';
+import { PrintButton, PrintSetup, saleSlip } from './paper.js?v=35';
+import { ScanButton, tagsIn } from './camera.js?v=35';
 
 export function saleOps(f) {
   const id = backend.newId();
@@ -46,7 +46,7 @@ function NewSale({ partId, customerId, orderId }) {
   // 掃架上的標籤：沒有就加一項，已經有就多一個。別家店的標籤，找這家店同名的
   const scanned = (x) => {
     const tag = S.byPart.get(x.slice(2)), p = x[0] === 'p' && tag && (S.parts.find((y) => y.id === tag.id) || S.parts.find((y) => norm(y.name) === norm(tag.name)));
-    if (!p) return toast(x[0] === 'p' ? '找不到這個料件，可能刪掉了' : '這不是配件的標籤。手機要到「手機」那邊賣', { bad: true });
+    if (!p) return toast(x[0] === 'n' ? '這是標了 NG 的，要退給廠商，不能賣' : x[0] === 'p' ? '找不到這個料件，可能刪掉了' : '這不是配件的標籤。手機要到「手機」那邊賣', { bad: true });
     const had = f.items.find((i) => i.partId === p.id);
     if (had) line(had.key, { qty: had.qty + 1 }); else change({ items: [...f.items, lineOf(p)], all: '' });
     toast(`${p.name}${had ? `，${had.qty + 1} 個` : ''}`);

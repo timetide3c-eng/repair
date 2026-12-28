@@ -1,13 +1,13 @@
 // tickets.js：維修單清單、開單、內頁
-import { ALL, Auto, BRANDS, BackBar, Chips, FLOW, GUESS, Head, ISSUES, Loading, MODELS, Missing, Modal, ModelInput, NumberDialog, OPEN, PAY_NAMES, Pane, PayBy, Row, S, STATUS, Slip, WARRANTY, Who, amt, ask, backend, can, canStock, cleanPhone, copy, customerOf, customerOps, cx, daysAgo, daysLeft, device, digits, dueOf, elsewhere, extraOf, findByPhone, finder, go, gone, gotOf, html, imeiLooksWrong, inStore, inc, isCash, keyOf, lessPart, logged, money, moveOp, multi, myName, nextNo, norm, now, nowT, okPhone, partMove, partsCost, partsOf, payName, paysOf, push, put, replace, returnPartOps, sameStore, save, single, searchTickets, shopAt, showDate, showPhone, showTime, storeAt, storeName, tagOf, tail, takePartOps, toNum, toast, up, useEffect, useMemo, useRef, useState, waited, warrantyEnd, warrantyText, ymd, isCare, isFree, reach, splitContact } from './core.js?v=34';
-import { cashOp, counted, everyMoney } from './money.js?v=34';
-import { ScanButton, tagsIn } from './camera.js?v=34';
-import { TicketPrints } from './paper.js?v=34';
-import { CheckFirst, CheckSec, checkFirst } from './check.js?v=34';
-import { NgDialog } from './ng.js?v=34';
-import { checkSet, codeOf, isSet, linkOf } from './cards.js?v=34';
-import { CareHint, ClaimDialog, OldParts, PaidDialog, backToCare, careEnd, claimsOf, rootOf, untilOps } from './care.js?v=34';
-import { SendTicket, mayMove } from './stores.js?v=34';
+import { ALL, Auto, BRANDS, BackBar, Chips, FLOW, GUESS, Head, ISSUES, Loading, MODELS, Missing, Modal, ModelInput, NumberDialog, OPEN, PAY_NAMES, Pane, PayBy, Row, S, STATUS, Slip, WARRANTY, Who, amt, ask, backend, can, canStock, cleanPhone, copy, customerOf, customerOps, cx, daysAgo, daysLeft, device, digits, dueOf, elsewhere, extraOf, findByPhone, finder, go, gone, gotOf, html, imeiLooksWrong, inStore, inc, isCash, keyOf, lessPart, logged, money, moveOp, multi, myName, nextNo, norm, now, nowT, okPhone, partMove, partsCost, partsOf, payName, paysOf, push, put, replace, returnPartOps, sameStore, save, single, searchTickets, shopAt, showDate, showPhone, showTime, storeAt, storeName, tagOf, tail, takePartOps, toNum, toast, up, useEffect, useMemo, useRef, useState, waited, warrantyEnd, warrantyText, ymd, isCare, isFree, reach, splitContact } from './core.js?v=35';
+import { cashOp, counted, everyMoney } from './money.js?v=35';
+import { ScanButton, tagsIn } from './camera.js?v=35';
+import { TicketPrints } from './paper.js?v=35';
+import { CheckFirst, CheckSec, checkFirst } from './check.js?v=35';
+import { NgDialog } from './ng.js?v=35';
+import { checkSet, codeOf, isSet, linkOf } from './cards.js?v=35';
+import { CareHint, ClaimDialog, OldParts, PaidDialog, backToCare, careEnd, claimsOf, rootOf, untilOps } from './care.js?v=35';
+import { SendTicket, mayMove } from './stores.js?v=35';
 
 // ═════════ 維修單 ═════════
 
@@ -147,7 +147,7 @@ export function NewTicket({ intakeId, customerId, likeId, why }) {
 // 掃手機上貼的標籤，直接開那一筆。二手機標籤上是 IMEI 條碼：在庫的手機、還沒結案的單找得到就直接開，找不到才拿來搜尋
 export function FindScan({ kind, onText }) {
   const found = (x) => {
-    if (/^[thp]\//.test(x)) return go(x);
+    if (/^[thpn]\//.test(x)) return go(x);
     if (x.startsWith('q/')) { const phone = x.slice(2), c = kind && findByPhone(phone); return !kind ? onText(phone) : c ? go('c/' + c.id) : toast('找不到這支電話的客人', { bad: true }); } // 客人拿維修單、收據來
     const same = (v) => digits(v.imei || '') === x, t = (S.tickets || []).find((v) => same(v) && OPEN.includes(v.status)), h = (S.phones || []).find((v) => same(v) && v.status !== 'sold');
     const at = [t && `t/${t.id}`, h && `h/${h.id}`], hit = (kind === 'h' ? at.reverse() : at).find(Boolean);

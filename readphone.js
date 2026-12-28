@@ -1,7 +1,7 @@
 // readphone.js：自動填「新增手機」。拍手機的「設定」畫面，或是手機接電腦、把愛思助手的資料貼過來。
 // IMEI 的條碼、愛思助手的文字在這台裝置上讀；照片和截圖的字傳給 Google 的 AI 讀，讀完不留
-import { BRANDS, STORAGE, S, go, cx, html, imeiLooksWrong, nowT, replace, toast, useEffect, useRef, useState } from './core.js?v=34';
-import { Lens, codesIn, imeisIn, shrink } from './camera.js?v=34';
+import { BRANDS, STORAGE, S, go, cx, html, imeiLooksWrong, nowT, replace, toast, useEffect, useRef, useState } from './core.js?v=35';
+import { Lens, codesIn, imeisIn, shrink } from './camera.js?v=35';
 
 // Apple 的料號，例 MG8G4ZP/A。斜線前面是在哪裡賣的，開頭是不是整新機、換過的機子。
 // iPhone 14 以前 TA 是台版、ZP 是港版。15 開始台灣也用 ZP，跟港版、新加坡版可能是同一組，先當台版，請人對一下（shared）

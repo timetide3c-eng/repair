@@ -1,8 +1,8 @@
 // care.js：出保固。保固期內、不是人為弄壞的，免費再修好：開一張連著原單的單子、換新的料、壞的退廠商。查出來是人為的就改成收費
-import { ALL, Chips, Modal, OPEN, Row, S, amt, backend, canStock, customerOf, customerOps, daysAgo, daysLeft, device, go, gone, html, inc, isCare, lessPart, logged, money, multi, myName, nextNo, norm, now, nowT, partMove, partsOf, put, sameStore, save, showDate, splitContact, takePartOps, toNum, toast, up, useState, vendorName, warrantyEnd, warrantyText } from './core.js?v=34';
-import { BAD, ngOps } from './ng.js?v=34';
-import { idFor } from './tickets.js?v=34';
-import { GONE } from './customers.js?v=34';
+import { ALL, Chips, Modal, OPEN, Row, S, amt, backend, canStock, customerOf, customerOps, daysAgo, daysLeft, device, go, gone, html, inc, isCare, lessPart, logged, money, multi, myName, nextNo, norm, now, nowT, partMove, partsOf, put, sameStore, save, showDate, splitContact, takePartOps, toNum, toast, up, useState, vendorName, warrantyEnd, warrantyText } from './core.js?v=35';
+import { BAD, ngOps, tagNow } from './ng.js?v=35';
+import { idFor } from './tickets.js?v=35';
+import { GONE } from './customers.js?v=35';
 
 const NOT = ['摔到', '泡水', '別家拆過', '別的地方壞了'];
 const find = (id) => (S.all.tickets || S.tickets).find((t) => t.id === id);
@@ -92,7 +92,7 @@ function SwapDialog({ t, p, onClose }) {
     if (partsOf(cur).some((u) => u.id === (part || p).id)) return toast('別台剛剛換過了', { bad: true });
     save([...(left > 0 ? takePartOps(t, part, 1) : []), ...(f.back ? ngOps(part ? { ...p, id: part.id } : p, { id: rid, qty: 1, vendor: f.vendor, reason: f.reason, ticket: t, worn: true, buy }) : [])],
       [left > 0 && `換了 1 個 ${p.name}，剩 ${left - 1}`, f.back && `壞的${left > 0 ? '' : ` ${p.name} `}記到 NG 待退了`].filter(Boolean).join('，'),
-      () => { const x = find(t.id), line = x && partsOf(x).find((u) => u.id === part?.id); return [...(left > 0 && line ? [lessPart(x, line, 1), up('parts', part.id, { qty: inc(1) }), partMove(part.id, { kind: 'back', delta: 1, ticketId: t.id, ticketNo: t.no })] : []), ...(f.back ? [up('returns', rid, { deleted: true, gone: gone() })] : [])]; });
+      () => { const x = find(t.id), line = x && partsOf(x).find((u) => u.id === part?.id); return [...(left > 0 && line ? [lessPart(x, line, 1), up('parts', part.id, { qty: inc(1) }), partMove(part.id, { kind: 'back', delta: 1, ticketId: t.id, ticketNo: t.no })] : []), ...(f.back ? [up('returns', rid, { deleted: true, gone: gone() })] : [])]; }, f.back ? tagNow(rid) : null);
   };
   return html`<${Modal} title=${`換新的：${p.name}`} onClose=${onClose} end=${html`<button class="btn full" disabled=${left <= 0 && !f.back} onClick=${done}>${left > 0 ? '換好了，庫存扣 1 個' : '先記壞的'}</button>`}>
     <p>${left > 0 ? `庫存還有 ${left} 個${part.place ? `，放在 ${part.place}` : ''}。` : '庫存沒有了。壞的可以先記起來，新的到貨再按「用料」。'}</p>

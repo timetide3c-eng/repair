@@ -1,9 +1,9 @@
 // core.js：後台各頁共用的工具、資料狀態、動作和小元件。
-import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=34';
-import { SHOP_NAME, SHORT, BRANDS, GUESS, ISSUES, MODELS, FIREBASE, OWNED, RENT, SELL_WORDS, TENANT, keyOf, pageUrl, shopKey } from './config.js?v=34';
-import { sees } from './pass.js?v=34';
-import { firstOf, okLogo } from './shop.js?v=34';
-import { finder, norm } from './find.js?v=34';
+import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=35';
+import { SHOP_NAME, SHORT, BRANDS, GUESS, ISSUES, MODELS, FIREBASE, OWNED, RENT, SELL_WORDS, TENANT, keyOf, pageUrl, shopKey } from './config.js?v=35';
+import { sees } from './pass.js?v=35';
+import { firstOf, okLogo } from './shop.js?v=35';
+import { finder, norm } from './find.js?v=35';
 export { html, render, finder, norm, useState, useEffect, useMemo, useRef, SHOP_NAME, SHORT, BRANDS, GUESS, ISSUES, MODELS, FIREBASE, OWNED, RENT, SELL_WORDS, TENANT, keyOf, pageUrl, shopKey };
 
 export const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO;
@@ -148,7 +148,8 @@ export const LATE = 7;
 export const KEEP = 60;
 export const locked = () => !!S.lease && (S.lease.off || S.lease.shut || nowT() > S.lease.until + LATE * 864e5);
 const DOOR = new Set(['keys', 'knocks', 'guests', 'buyers', 'gates', 'devices', 'secrets', 'proofs', 'tries', 'sessions', 'staff']); // 誰能進門：到期以後還是可以改
-export function save(ops, msg, undo) {
+// more：訊息旁邊再放一個按鈕，{ go: 去哪一頁, word: 按鈕上的字 }
+export function save(ops, msg, undo, more) {
   if (locked() && !ops.every((o) => DOOR.has(o.path[0]))) return toast('租約到期了，現在只能看，不能改', { bad: true });
   set({ waiting: S.waiting + 1 });
   clearTimeout(stuckTimer);
@@ -158,7 +159,7 @@ export function save(ops, msg, undo) {
     toast(e.code === 'permission-denied' ? `沒存進去：別台剛剛先改過了${S.role === 'owner' ? '，看一下現在的樣子再改一次' : '，或是你的帳號沒有這個權限'}` : e.code === 'resource-exhausted' ? '沒存進去：今天的免費額度用完了，下午 4 點左右會恢復' : `沒存進去：${e.message || e.code}`, { bad: true });
   }).finally(() => { const waiting = S.waiting - 1; set({ waiting, stuck: waiting > 0 && S.stuck }); });
   hooks.saved();
-  if (msg) toast(msg, undo ? { undo: () => { save(undo()); toast('已復原'); } } : {});
+  if (msg) toast(msg, { ...(undo && { undo: () => { save(undo()); toast('已復原'); } }), ...more });
 }
 
 // 換人或登出：先等還在上傳的存完。all：這台裝置也一起登出，客戶資料清掉
@@ -288,6 +289,8 @@ export function returnPartOps(t, items) {
 }
 
 // 廠商：名字一樣或包含就當成同一家；沒有就自動建檔
+// 這個 NG 是哪一次進的貨。標的時候就知道的記在 bought，不然看標 NG 以前最近一次進這個料的單
+export const buyOf = (r) => (r.bought ? { date: r.bought.at, no: r.bought.no } : S.purchases.filter((x) => !x.voided && (!r.createdAt || x.date <= ymd(r.createdAt)) && x.items.some((y) => y.partId === r.partId)).sort((a, b) => b.at - a.at)[0]);
 export const vendorName = (x) => S.byVendor.get(x.vendorId)?.name || x.vendor || '';
 export function findVendor(name) {
   const k = norm(name);
@@ -545,7 +548,7 @@ export function AskBox() {
     ${a.also && html`<label style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" style="width:20px;height:20px" checked=${also} onChange=${(e) => setAlso(e.target.checked)} />${a.also}</label>`}</${Modal}>`;
 }
 
-export const ToastBox = () => S.toast && html`<div class=${cx('toast', S.toast.bad && 'bad')} role="status"><span>${S.toast.text}</span>${S.toast.undo && html`<button onClick=${S.toast.undo}>復原</button>`}${S.toast.go && html`<button onClick=${() => { const to = S.toast.go; set({ toast: null }); go(to); }}>看</button>`}</div>`;
+export const ToastBox = () => S.toast && html`<div class=${cx('toast', S.toast.bad && 'bad')} role="status"><span>${S.toast.text}</span>${S.toast.undo && html`<button onClick=${S.toast.undo}>復原</button>`}${S.toast.go && html`<button onClick=${() => { const to = S.toast.go; set({ toast: null }); go(to); }}>${S.toast.word || '看'}</button>`}</div>`;
 
 export const NumberDialog = ({ title, ok, label, start = '', extra, onDone, onClose, unit }) => {
   const [v, setV] = useState(String(start ?? ''));

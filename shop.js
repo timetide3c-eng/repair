@@ -1,6 +1,6 @@
 // shop.js：店家資訊（電話、LINE、IG、地址、營業時間、分店），老闆在後台「設定」填了才會出現。首頁、填單頁、我的紀錄共用
 // 租用的店：頁面上的店名和 LOGO 也在這裡換成他們的
-import { BASE, FIREBASE, TENANT, keyOf } from './config.js?v=34';
+import { BASE, FIREBASE, TENANT, keyOf } from './config.js?v=35';
 
 // iOS 15.3 以前沒有 <dialog>：當成固定在畫面上的一塊
 if (!document.createElement('dialog').showModal) Object.assign(Object.getPrototypeOf(document.createElement('dialog')), { showModal() { this.open = true; this.setAttribute('open', ''); this.style.cssText += ';display:block;position:fixed;z-index:90;left:0;right:0;bottom:0;top:auto;overflow:auto;max-height:92vh;box-shadow:0 0 0 100vh rgba(8,22,29,.66)'; }, close() { this.open = false; this.remove(); } });

@@ -1,5 +1,7 @@
 // ng.js：NG（待退、已送廠商、處理完的）、進出紀錄（進銷存）
-import { Auto, BackBar, Chips, Head, MOVE, Missing, Modal, NumberDialog, Pane, PayBy, Row, S, Slip, ago, anyPart, ask, backend, can, canStock, copy, countOf, cx, daysAgo, digits, finder, go, gone, html, inc, isAcc, lessPart, money, myName, ngStage, norm, now, nowT, partMove, partPath, put, save, shopAt, showDate, showTime, single, tagOf, toNum, up, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=34';
+import { Auto, BackBar, Chips, Head, MOVE, Missing, Modal, NumberDialog, Pane, PayBy, Row, S, Slip, ago, anyPart, ask, backend, buyOf, can, canStock, copy, countOf, cx, daysAgo, digits, finder, go, gone, html, inc, isAcc, lessPart, money, myName, ngStage, norm, now, nowT, partMove, partPath, put, replace, save, shopAt, showDate, showTime, single, tagOf, toNum, up, useEffect, useMemo, useState, vendorName, vendorOps, ymd } from './core.js?v=35';
+import { PrintButton, PrintSetup, ngSlip } from './paper.js?v=35';
+import { LabelButton, ngTag } from './label.js?v=35';
 
 export const BAD = ['觸控失靈', '顯示異常', '裝不上', '充不進電', '電量異常', '外觀損傷'];
 // 標 NG：從庫存移出來，進「待退」；從維修單標的，料已經領走了，所以庫存不再扣
@@ -18,13 +20,17 @@ export function NgDialog({ p, max, ticket, onClose }) {
   const [f, setF] = useState({ qty: '1', vendor: (last && vendorName(last)) || vendorName(S.byPart.get(p.id) || p), reason: '' });
   const change = (patch) => setF((o) => ({ ...o, ...patch }));
   const n = toNum(f.qty), bad = !n || n > max;
-  const done = () => { if (bad) return; onClose(); save(ngOps(p, { ...f, qty: n, ticket }), `${n} 個 ${p.name} 已移到 NG 待退`); };
+  const done = () => { if (bad) return; const id = backend.newId(); onClose(); save(ngOps(p, { ...f, id, qty: n, ticket }), `${n} 個 ${p.name} 已移到 NG 待退`, null, tagNow(id)); };
   return html`<${Modal} title=${`標 NG：${p.name}`} onClose=${onClose} end=${html`<button class="btn full red" disabled=${bad} onClick=${done}>移到 NG 待退</button>`}>
     <label><p style="margin-bottom:8px">幾個有問題（最多 ${max}）</p><input class="big-in" inputmode="numeric" autofocus value=${f.qty} onInput=${(e) => change({ qty: digits(e.target.value).slice(0, 5) })} onKeyDown=${(e) => e.key === 'Enter' && done()} /></label>
     <div class="rows" style="padding:10px 0"><${Row} label="退給廠商"><input list="vendors" maxlength="40" placeholder="廠商名稱" value=${f.vendor} onInput=${(e) => change({ vendor: e.target.value })} /></${Row}>
       <${Row} group label="問題"><${Chips} options=${[...BAD, '寄錯貨']} value=${f.reason} onPick=${(reason) => change({ reason })} /><input maxlength="80" placeholder="或自己寫" value=${f.reason} onInput=${(e) => change({ reason: e.target.value })} /></${Row}></div>
     ${last?.no && html`<p class="fine">最近一次進貨是 ${showDate(last.date)}，單號 ${last.no}</p>`}</${Modal}>`;
 }
+
+// 剛標完就可以印標籤貼上去，不會跟好的混在一起
+export const tagNow = (id) => ({ go: `n/${id}?print=1`, word: '印標籤' });
+const drawNg = (r) => (w, h, k) => ngTag(r, w, h, k);
 
 const RESULT = { wait: '待退', sent: '已送廠商', swap: '廠商換新', refund: '廠商退錢', scrap: '不收，報廢' };
 const TINT = { wait: 'pink', sent: 'yellow', swap: 'green', refund: 'green', scrap: 'grey' };
@@ -41,18 +47,19 @@ export function Returns({ id, q }) {
   const current = S.returns.find((r) => r.id === id), cost = can('cost'), stock = canStock();
   const sum = (list) => list.reduce((a, r) => a + r.qty * r.cost, 0), count = countOf;
   // 還沒送的：請廠商退換。送出去的：問他處理得怎麼樣
-  const listText = (v, list) => (tab === 'sent' ? `${v}您好，這幾件之前送去退換，想問處理得怎麼樣了：\n${list.map((r, i) => `${i + 1}. ${r.name} ×${r.qty}${r.reason ? `，${r.reason}` : ''}（${showDate(r.sentAt)} 送的）`).join('\n')}` : `${v}您好，這幾件要退換：\n${list.map((r, i) => { const buy = r.bought ? { date: r.bought.at, no: r.bought.no } : S.purchases.filter((x) => !x.voided && x.items.some((y) => y.partId === r.partId)).sort((a, b) => b.at - a.at)[0]; return `${i + 1}. ${r.name} ×${r.qty}${r.reason ? `，${r.reason}` : ''}${buy ? `（${showDate(buy.date)}${buy.no ? ` 單號 ${buy.no}` : ' 進貨'}）` : ''}`; }).join('\n')}`) + `\n共 ${count(list)} 件。${shopAt().name}`;
+  const listText = (v, list) => (tab === 'sent' ? `${v}您好，這幾件之前送去退換，想問處理得怎麼樣了：\n${list.map((r, i) => `${i + 1}. ${r.name} ×${r.qty}${r.reason ? `，${r.reason}` : ''}（${showDate(r.sentAt)} 送的）`).join('\n')}` : `${v}您好，這幾件要退換：\n${list.map((r, i) => { const buy = buyOf(r); return `${i + 1}. ${r.name} ×${r.qty}${r.reason ? `，${r.reason}` : ''}${buy ? `（${showDate(buy.date)}${buy.no ? ` 單號 ${buy.no}` : ' 進貨'}）` : ''}`; }).join('\n')}`) + `\n共 ${count(list)} 件。${shopAt().name}`;
   return html`<section class="list"><${Head} title="庫存" sub="n" kw=${kw} setKw=${setKw} hint="品名、廠商、問題" tab=${tab} setTab=${setTab} tabs=${[['wait', '待退', count(of('wait'))], ['sent', '已送廠商', count(of('sent'))], ['done', '處理完的']]} />
     ${only && html`<p class="sum"><a href="#/n">看全部廠商</a></p>`}
-    ${open && !k && rows.length > 0 && html`<p class="sum"><span>共 <b>${count(rows)}</b> 件</span>${cost && html`<span>壓著 <b>${money(sum(rows))}</b></span>`}</p>`}
+    ${open && !k && rows.length > 0 && html`<p class="sum"><span>共 <b>${count(rows)}</b> 件</span>${cost && html`<span>壓著 <b>${money(sum(rows))}</b></span>`}${tab === 'wait' && html`<span class="setup"><${PrintSetup} /></span>`}</p>`}
     ${groups.map(([v, list]) => html`<div key=${v}><div class="group"><span>${v}</span><span class="n">${count(list)}</span>${cost && html`<span class="muted n">${money(sum(list))}</span>`}${open && !k && html`<button class="plain" style="margin-left:auto;padding:0" onClick=${() => copy(listText(v, list), tab === 'sent' ? '已複製，貼給廠商問進度' : '清單已複製，貼給廠商就可以')}>${tab === 'sent' ? '複製訊息問進度' : '複製清單'}</button>`}</div>
-      <div class="slips">${list.map((r) => html`<${Slip} key=${r.id} href=${'#/n/' + r.id} on=${r.id === id} tint=${TINT[ngStage(r)]} stub=${r.qty} sub=${ngStage(r) === 'wait' ? ago(r.createdAt) : ngStage(r) === 'sent' && !k ? (daysAgo(r.sentAt) ? `等 ${ago(r.sentAt)}` : '今天送') : RESULT[ngStage(r)].slice(0, 4)} title=${r.name} right=${cost && money(r.qty * r.cost)}><span class="l2">${[tagOf(r), r.reason, r.ticketNo && `${r.worn ? '出保固' : '維修單'} ${r.ticketNo}`].filter(Boolean).join('，') || '沒寫問題'}</span></${Slip}>`)}</div>${tab === 'wait' && !k && stock && html`<p class="sendall"><button class="btn small line" onClick=${single(() => sendOut(list))}>這 ${count(list)} 件送給廠商了</button></p>`}</div>`)}
+      <div class="slips">${list.map((r) => html`<${Slip} key=${r.id} href=${'#/n/' + r.id} on=${r.id === id} tint=${TINT[ngStage(r)]} stub=${r.qty} sub=${ngStage(r) === 'wait' ? ago(r.createdAt) : ngStage(r) === 'sent' && !k ? (daysAgo(r.sentAt) ? `等 ${ago(r.sentAt)}` : '今天送') : RESULT[ngStage(r)].slice(0, 4)} title=${r.name} right=${cost && money(r.qty * r.cost)}><span class="l2">${[tagOf(r), r.reason, r.ticketNo && `${r.worn ? '出保固' : '維修單'} ${r.ticketNo}`].filter(Boolean).join('，') || '沒寫問題'}</span></${Slip}>`)}</div>${tab === 'wait' && !k && html`<div class="acts sendall">${stock && html`<button class="btn small line" onClick=${single(() => sendOut(list))}>這 ${count(list)} 件送給廠商了</button>`}<${LabelButton} name=${`NG ${v}`} label=${list.length > 1 ? `印標籤 ${list.length} 張` : '印標籤'} draw=${list.map(drawNg)} /><${PrintButton} label="印退貨單" name=${`退貨單 ${v}`} job=${(s) => ngSlip(s, vendorName(list[0]), list)} /></div>`}</div>`)}
     ${rows.length === 0 && html`<div class="empty"><p>${k ? '找不到。' : tab === 'wait' ? '沒有要退的東西。在料件、配件的頁面或維修單按「標 NG」，就會跑到這裡。' : tab === 'sent' ? '沒有送出去還在等的。在「待退」按「送給廠商了」，就會移到這裡。' : '還沒有處理完的紀錄。'}</p></div>`}
   </section>
-  <${Pane} id=${id} empty="點左邊的項目處理">${current ? html`<${Return} key=${id} r=${current} />` : html`<${Missing} what="這筆 NG" to="NG 待退" />`}</${Pane}>`;
+  <${Pane} id=${id} empty="點左邊的項目處理">${current ? html`<${Return} key=${id} r=${current} print=${q.get('print')} />` : html`<${Missing} what="這筆 NG" to="NG 待退" />`}</${Pane}>`;
 }
 
-function Return({ r }) {
+function Return({ r, print }) {
+  useEffect(() => { if (print) replace('n/' + r.id); }, []); // 印過了，重新整理不要再印一次
   const [dlg, setDlg] = useState(''), [payBy, setPayBy] = useState('cash'), cost = can('cost'), stock = canStock(), at = ngStage(r), home = r.sentAt ? '已送廠商' : '待退';
   const edit = (patch) => save([up('returns', r.id, patch)], '已儲存');
   const has = S.byPart.has(r.partId), kept = !!anyPart(r.partId); // 刪掉的料件數量照樣要對，之後才救得回來
@@ -71,6 +78,7 @@ function Return({ r }) {
   };
   return html`<${BackBar} to="NG 待退" />
     <div class="sheet"><div class="top" data-tint=${TINT[at]}><div class="top-row"><span class="big">${r.qty}<small>個</small></span><div class="who"><h2>${r.name}</h2><p>${RESULT[at]}${r.doneAt ? `，${showDate(r.doneAt)}` : at === 'sent' ? (daysAgo(r.sentAt) ? `，${ago(r.sentAt)}了` : '，今天送的') : `，放了 ${daysAgo(r.createdAt)} 天`}</p></div></div></div>
+      ${r.status === 'wait' && html`<div class="sec"><div class="acts" style="align-items:center;padding:2px 0 12px"><${LabelButton} small=${false} name=${`NG ${r.name}`} many=${r.qty > 1 ? r.qty : undefined} each="每個貼一張" draw=${drawNg(r)} auto=${!!print} /><${PrintSetup} /></div></div>`}
       ${at === 'wait' && stock && html`<div class="sec"><h3>東西送出去了嗎</h3><div class="acts" style="padding:4px 0 14px"><button class="btn" onClick=${single(() => sendOut([r]))}>送給廠商了</button></div></div>`}
       ${r.status === 'wait' && stock && html`<div class="sec"><h3>廠商怎麼處理</h3>${at === 'wait' && html`<p class="fine">廠商當場就處理好的，直接按這裡。</p>`}<div class="acts" style="padding:4px 0 14px"><button class=${cx('btn', at === 'wait' && 'line')} onClick=${swap}>換新的給我</button>${cost && html`<button class="btn line" onClick=${() => setDlg('refund')}>退錢</button>`}<button class="btn line" onClick=${scrap}>不收，報廢</button></div>${!cost && html`<p class="fine">廠商要退錢的話，請老闆記。</p>`}</div>`}
       <div class="sec"><fieldset disabled=${!stock}>

@@ -2,7 +2,7 @@
 // 行情表：Dennis and AIs 每月整理的台灣二手 iPhone 開價（中位、區間）和店家收購價，一次抓整張，記一天。
 // 網拍：BigGo 比價網搜尋結果裡同一款、同容量的開價，記半天。它太忙會擋，過幾秒再試一次就好，不要一直試。
 // 兩邊都不給別的網站直接讀，透過 Jina Reader（免費，不用帳號）轉成文字。哪天改版讀不到，還是可以按連結自己看
-import { Chips, Modal, S, device, html, keyOf, money, showDate, useEffect, useState } from './core.js?v=34';
+import { Chips, Modal, S, device, html, keyOf, money, showDate, useEffect, useState } from './core.js?v=35';
 
 const READER = 'https://r.jina.ai/', TABLE = 'https://dennisandais.com/mac-iphone-used-price-guide/';
 const searchPage = (h) => `https://biggo.com.tw/s/${encodeURIComponent(`${device(h)} ${(h.storage || '').replace(/GB$/, 'G')} ${h.kind === '全新' ? '全新' : '二手'}`.replace(/\s+/g, ' ').trim())}/`;

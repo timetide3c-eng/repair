@@ -1,14 +1,14 @@
 // mall.js：客人看的商城。商品是後台照庫存整理好的一份（shelf），這裡只讀那一份，讀不到庫存
-import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=34';
-import { BASE, FIREBASE, OWNED, TENANT, keyOf, pageUrl } from './config.js?v=34';
-import { firstOf, gone, lastBrand, okLogo, shopInfo, tabIcon } from './shop.js?v=34';
-import { okPic } from './idphoto.js?v=34';
-import { randomId, sendIn } from './inbox.js?v=34';
-import { badPassword } from './pass.js?v=34';
-import { DOWN, WAIT, cleanPhone, connect, okPhone, showPhone } from './member.js?v=34';
-import { ONE, SORTS, factsOf, fits, groupsOf, labelOf, search, sorted } from './sift.js?v=34';
+import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=35';
+import { BASE, FIREBASE, OWNED, TENANT, keyOf, pageUrl } from './config.js?v=35';
+import { firstOf, gone, lastBrand, okLogo, shopInfo, tabIcon } from './shop.js?v=35';
+import { okPic } from './idphoto.js?v=35';
+import { randomId, sendIn } from './inbox.js?v=35';
+import { badPassword } from './pass.js?v=35';
+import { DOWN, WAIT, cleanPhone, connect, okPhone, showPhone } from './member.js?v=35';
+import { ONE, SORTS, factsOf, fits, groupsOf, labelOf, search, sorted } from './sift.js?v=35';
 
-const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO, demo = () => import('./demo.js?v=34');
+const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO, demo = () => import('./demo.js?v=35');
 const money = (n) => '$' + Math.round(n || 0).toLocaleString('en-US');
 const back = pageUrl('', DEMO ? 'demo' : '') + '#guest';
 

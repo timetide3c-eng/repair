@@ -102,7 +102,7 @@ select.shopat { min-height: 36px; padding: 0 28px 0 10px; border-radius: 5px; ba
 .group .n { color: var(--ink-2); font-size: 14px; }
 .more { margin: 14px auto 0; display: flex; }
 .over { padding: 14px 4px 0; text-align: center; }
-.sendall { padding: 10px 0 2px; }
+.sendall { padding: 10px 0 2px; } .sendall.acts { gap: 8px; } .sum .setup { margin-left: auto; } .sum .setup .plain { margin: -8px 0; padding: 8px 0; }
 .sum { margin: 12px 0 10px; display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 15px; color: var(--ink-2); }
 .sum b { font-family: var(--num); color: var(--ink); }
 .sum:has(.sortby) { align-items: center; }
@@ -360,7 +360,7 @@ td.r, th.r { text-align: right; font-family: var(--num); }
 .slipout h2 { display: flex; justify-content: space-between; align-items: baseline; margin: 2.5mm 0 1.5mm; padding: 1.2mm 0; border: solid #000; border-width: .5mm 0; font-size: 1.25em; }
 .slipout h2 b { font-family: var(--num); }
 .print dl { display: grid; grid-template-columns: 4.6em minmax(0, 1fr); gap: .6mm 2mm; }
-.print dl.figs { grid-template-columns: minmax(0, 1fr) max-content; }
+.print dl.figs { grid-template-columns: minmax(0, 1fr) max-content; } .print dl.nums { grid-template-columns: 1.7em minmax(0, 1fr); gap: 1.6mm 1mm; } .print .nums small { display: block; font-size: .88em; font-weight: 400; }
 .print dt { font-weight: 400; }
 .print dd { font-weight: 600; }
 .print .figs dd { text-align: right; }

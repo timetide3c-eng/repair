@@ -1,9 +1,9 @@
 // seller.js：跟客人收二手機。賣家是誰、看過證件沒有、證件照片、讓渡書，還有客人自己填的回收同意書（sell.html）。
-import { SIDES, idPhoto, markOf, okPic } from './idphoto.js?v=34';
-import { Chips, Modal, Row, S, SELL_WORDS, ask, backend, can, cleanPhone, cx, html, money, myName, nowT, okPhone, payName, save, shopAt, showPhone, showTime, toast, up, useEffect, useState } from './core.js?v=34';
-import { deedOut, formOut } from './paper.js?v=34';
-import { Ink, SignView } from './check.js?v=34';
-import { phoneName } from './phones.js?v=34';
+import { SIDES, idPhoto, markOf, okPic } from './idphoto.js?v=35';
+import { Chips, Modal, Row, S, SELL_WORDS, ask, backend, can, cleanPhone, cx, html, money, myName, nowT, okPhone, payName, save, shopAt, showPhone, showTime, toast, up, useEffect, useState } from './core.js?v=35';
+import { deedOut, formOut } from './paper.js?v=35';
+import { Ink, SignView } from './check.js?v=35';
+import { phoneName } from './phones.js?v=35';
 
 // 這些是賣家的個資，放在 buys（照片在 idpics），只有老闆讀得到。寫的時候直接送到資料庫，不經過這台裝置的快取，所以一定要有網路。
 // 客人自己填的先放在 sells，可以看成本的人看得到，才能核對；加入庫存以後就搬到 buys，那一份刪掉。
