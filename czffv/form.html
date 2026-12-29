@@ -1,0 +1,301 @@
+<!doctype html>
+<!-- 從 form.html 產生的，不要直接改（shoppages.mjs） -->
+<html lang="zh-Hant-TW" data-title="維修單">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>window.SHIJI_SHOP = 'czffv'; /* 這個資料夾是哪一家店 */</script>
+<title>填維修單｜測試</title>
+<meta name="description" content="手機送修先填這張，填完跟店員報手機末三碼就可以。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="填維修單｜測試">
+<meta property="og:description" content="手機送修先填這張，填完跟店員報手機末三碼就可以。">
+<meta property="og:image" content="https://timetide3c-eng.github.io/repair/czffv/card.png?h=63f6f947">
+<meta name="theme-color" content="#17556B">
+<meta name="referrer" content="same-origin">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<script>/* 店家選的介面。第一次來還不知道是哪一種，最多等 0.5 秒。網址有 ?s= 的是租用的店，店名和 LOGO 等一下換成他們的 */ (function () { var d = document.documentElement, l = '?s=czffv&' + location.search.slice(1), s = /[?&]s=([^&]*)/.exec(l), k = s ? '@' + (s[1].toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16) || '-') : '', q = /[?&]ui=(\w+)/.exec(l), u = q && q[1]; try { u = u || localStorage.getItem('shiji-shop-ui' + k); } catch (e) {} d.setAttribute('data-ui', u || 'slip'); if (s) { d.setAttribute('data-rent', 'wait'); } if (!u && !/[?&]demo/.test(l)) { d.setAttribute('data-wait', ''); setTimeout(function () { d.removeAttribute('data-wait'); }, 500); } })();</script>
+<style>[data-wait] body, [data-rent="wait"] [data-shop] { visibility: hidden; } html:not([data-rent]) .rented { display: none; }
+.plate { display: block; box-sizing: border-box; width: auto; height: var(--plate); max-width: calc(var(--plate) * 2.8); padding: calc(var(--plate) * .1); border-radius: 8px; background: #fff; object-fit: contain; }
+.plate.one { display: grid; place-items: center; width: var(--plate); padding: 0; background: var(--ink); color: var(--paper); font-size: calc(var(--plate) * .58); font-weight: 800; line-height: 1; } header a { text-decoration: none; }
+.nobody { max-width: 460px; margin: 30vh auto; padding: 24px; border-radius: 8px; background: var(--paper); color: var(--ink); text-align: center; }</style>
+<style>
+@font-face { font-family: "B612"; font-weight: 400; font-display: swap; src: url(../num-400.woff2) format("woff2"); unicode-range: U+0020-007E; }
+@font-face { font-family: "B612"; font-weight: 700; font-display: swap; src: url(../num-700.woff2) format("woff2"); unicode-range: U+0020-007E; }
+:root { color-scheme: light; --plate: 52px; --mat: #17556B; --mat-d: #0E3E50; --ink: #15242D; --ink-2: #4A5D68; --rule: #C6D2D8; --paper: #fff; --amber: #F2AC1E; --amber-l: #FFEFC4; --grey-p: #E6ECEF; --red: #A8231B; --num: "B612", system-ui, sans-serif; }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; min-height: 100vh; padding: 0 12px calc(28px + env(safe-area-inset-bottom)); color: var(--ink); font: 400 17px/1.55 system-ui, -apple-system, "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", "Microsoft JhengHei UI", "Microsoft JhengHei", sans-serif;
+  /* 維修桌上那張印了格線的防靜電墊 */
+  background: var(--mat) linear-gradient(rgba(255,255,255,.07) 1px, transparent 1px) 0 0 / 32px 32px; background-image: linear-gradient(rgba(255,255,255,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.07) 1px, transparent 1px); overflow-wrap: anywhere; }
+h1, h2, p { margin: 0; }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.wrap { max-width: 540px; margin: 0 auto; }
+header { display: flex; align-items: center; padding: 16px 4px 14px; color: #fff; }
+header a:first-child { flex: none; margin-right: 14px; }
+header img { display: block; width: 92px; height: auto; }
+header p { flex: 1; font-size: 20px; font-weight: 700; line-height: 1.35; }
+header .mine { flex: none; padding: 10px 14px; border-radius: 6px; background: rgba(255,255,255,.16); color: #fff; font-size: 16px; font-weight: 600; text-decoration: none; }
+
+.stub { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 18px 18px 20px; border-radius: 5px 5px 0 0; background: var(--amber); border-bottom: 2px dotted rgba(21,36,45,.5); }
+.stub::before, .stub::after { content: ""; position: absolute; bottom: -9px; width: 16px; height: 16px; border-radius: 50%; background: var(--mat); }
+.stub::before { left: -8px; } .stub::after { right: -8px; }
+.stub h1 { font-size: 30px; line-height: 1.15; font-weight: 800; }
+.stub p { margin-top: 4px; font-size: 16px; line-height: 1.4; }
+.tail { flex: none; margin-left: 14px; text-align: center; }
+.tail b { display: block; min-width: 118px; font: 700 54px/1 var(--num); font-variant-numeric: tabular-nums; }
+.tail b.none { color: rgba(21,36,45,.58); }
+.tail small { font-size: 14px; }
+
+.paper { background: var(--paper); border-radius: 0 0 5px 5px; padding: 10px 18px 20px; }
+.row { display: grid; grid-template-columns: 76px minmax(0, 1fr); border-bottom: 1px solid var(--rule); }
+.row > span:first-child { padding: 15px 0 12px; font-weight: 600; }
+.row input, .row textarea { display: block; width: 100%; min-height: 48px; margin: 4px 0; padding: 10px; border: 0; border-radius: 4px; background: transparent; }
+.row input:focus, .row textarea:focus { outline: 0; background: var(--amber-l); }
+.row textarea { min-height: 92px; resize: vertical; }
+.row ::placeholder { color: #5A6A74; opacity: 1; }
+.row small { display: block; padding: 0 10px 10px; font-size: 15px; line-height: 1.45; color: var(--ink-2); }
+.row .bad { color: var(--red); font-weight: 600; }
+.num { font-family: var(--num); font-size: 19px; }
+fieldset { min-width: 0; margin: 0; padding: 16px 0 14px; border: 0; border-bottom: 1px solid var(--rule); }
+legend { float: left; width: 100%; padding: 0 0 8px; font-weight: 600; }
+legend span { font-weight: 400; color: var(--ink-2); }
+.chips { clear: both; display: flex; flex-wrap: wrap; margin: 0 -8px -8px 0; }
+.chips label { position: relative; margin: 0 8px 8px 0; }
+.chips input { position: absolute; top: 0; left: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.chips span { display: grid; place-items: center; min-height: 44px; padding: 6px 14px; border-radius: 5px; background: var(--grey-p); font-size: 16px; }
+.chips input:checked + span { background: var(--ink); color: #fff; font-weight: 600; }
+.chips input:focus-visible + span { outline: 3px solid var(--amber); outline-offset: 2px; }
+.tips { padding: 16px 0 18px; font-size: 15px; line-height: 1.6; color: var(--ink-2); }
+.tips p + p, .tips details p { margin-top: 8px; }
+.tips summary { display: inline-block; padding: 12px 0; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
+.send { width: 100%; min-height: 56px; border: 0; border-radius: 6px; background: var(--mat); color: #fff; font-size: 19px; font-weight: 700; }
+.send:hover { background: var(--mat-d); }
+.send:disabled { background: #8AA3AD; cursor: default; }
+.fail { margin: 0 0 12px; padding: 12px 14px; border-radius: 5px; background: #F8D6D3; color: #7A150F; font-weight: 600; font-size: 16px; }
+
+/* 送出後，下面那聯撕走，留下存根 */
+.done .stub { border-radius: 5px; border-bottom: 0; display: block; text-align: center; padding: 34px 20px 32px; }
+.done .stub::before, .done .stub::after { display: none; }
+.done .tail { margin-top: 18px; }
+.done .tail b { font-size: 112px; }
+.done .tail small { display: none; }
+.after { padding: 18px 6px; color: #fff; }
+.after dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 16px; margin: 0 0 16px; }
+.after dt { color: #B9D3DD; } .after dd { margin: 0; }
+.after button, .after a { padding: 8px 0; border: 0; background: none; color: #fff; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+@media (prefers-reduced-motion: no-preference) {
+  .tear { transform-origin: 0 0; animation: tear .55s cubic-bezier(.5,0,.9,.5) forwards; pointer-events: none; }
+  @keyframes tear { 30% { transform: rotate(2.5deg) translateY(6px); } 100% { transform: rotate(9deg) translateY(90vh); opacity: .4; } }
+}
+footer { padding: 22px 6px 0; color: #D5E5EB; font-size: 15px; line-height: 1.8; }
+footer a { color: #fff; } .own { font-size: 13px; line-height: 1.7; }
+.counter footer a { pointer-events: none; text-decoration: none; }
+.counter [name=passcode] { -webkit-text-security: disc; }
+.idle { position: fixed; z-index: 9; top: 0; left: 0; right: 0; margin: 0; padding: 18px; font-size: 20px; }
+fieldset > small { clear: both; display: block; padding-top: 8px; font-size: 15px; color: var(--red); font-weight: 600; }
+.strip { margin: 0 -12px; padding: 8px 14px; background: var(--amber); font-size: 14px; font-weight: 600; text-align: center; }
+</style>
+<link rel="stylesheet" href="../look-board.css?v=38">
+<link rel="stylesheet" href="../look-meter.css?v=38">
+</head>
+<body>
+<p class="strip idle" id="idle" role="alert" hidden>還在填嗎？點一下畫面，不然 15 秒後會清空</p>
+<p class="strip" id="strip" hidden>示範版，資料不會真的送出去</p>
+<div class="wrap" id="wrap">
+  <header>
+    <a id="home" href="./#guest" aria-label="回客人專區"><span class="plate one" data-shop="logo"></span></a>
+    <p data-shop="name">　</p>
+    <a class="mine" id="mine" href="my.html">我的紀錄</a>
+  </header>
+  <main>
+    <div class="stub" id="stub">
+      <div><h1 id="title" tabindex="-1">維修單</h1><p id="lead">不用登入，填完跟店員報末三碼</p></div>
+      <div class="tail"><b class="none" id="tail" aria-live="polite">000</b><small>你的末三碼</small></div>
+    </div>
+    <form class="paper" id="form" novalidate onsubmit="return false">
+      <label class="row"><span>姓名</span><span><input name="name" maxlength="30" autocomplete="name" placeholder="怎麼稱呼你"><small class="bad" data-err="name" hidden></small></span></label>
+      <label class="row"><span>電話</span><span><input class="num" name="phone" type="tel" inputmode="numeric" maxlength="24" autocomplete="tel-national" placeholder="0912-345-678"><small class="bad" data-err="phone" hidden></small><small>請填自己的號碼，維修紀錄會留在這支號碼下</small></span></label>
+      <label class="row"><span>聯絡電話</span><span><input class="num" name="contact" type="tel" inputmode="numeric" maxlength="24" autocomplete="off" placeholder="選填"><small class="bad" data-err="contact" hidden></small><small>手機放在店裡時打得通的號碼，家人、朋友的都可以。修好會打這支</small></span></label>
+      <label class="row"><span>LINE ID</span><span><input name="line" maxlength="40" autocomplete="off" autocapitalize="off" placeholder="選填"></span></label>
+      <fieldset id="where" hidden><legend>送到哪一家店</legend><div class="chips" id="stores"></div><small class="bad" data-err="store" hidden></small></fieldset>
+      <fieldset><legend>手機品牌</legend><div class="chips" id="brands"></div><small class="bad" data-err="brand" hidden></small></fieldset>
+      <label class="row"><span>型號</span><span><input name="model" maxlength="40" autocomplete="off" list="models" placeholder="例：iPhone 13 Pro"><small>不確定可以空著，店員會幫你看</small></span></label>
+      <datalist id="models"></datalist>
+      <label class="row"><span>IMEI</span><span><input class="num" name="imei" inputmode="numeric" maxlength="60" autocomplete="off" placeholder="選填，15 碼"><small class="bad" data-err="imei" hidden></small><small>在要修的手機撥 *#06# 就會出現，查不到可以空著</small></span></label>
+      <label class="row"><span>螢幕密碼</span><span><input name="passcode" maxlength="30" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="選填，修好要測試"><small>只有本店看得到，取件後會清掉。圖形鎖請直接跟店員說</small></span></label>
+      <fieldset><legend>哪裡壞了 <span>可以選好幾個</span></legend><div class="chips" id="issues"></div></fieldset>
+      <label class="row"><span>說明</span><span><textarea name="desc" maxlength="480" placeholder="例：昨天摔到，右上角點了沒反應"></textarea><small class="bad" data-err="issues" hidden></small></span></label>
+      <div class="tips"><p>還能開機的話，送修前先備份。</p><p>你填的資料只有本店看得到，用來聯絡維修進度和保固。</p>
+        <details><summary>個人資料怎麼用</summary>
+          <p>收資料的是<span data-shop="name">店家</span>。收的就是這張單上的：姓名、電話、聯絡電話、LINE、手機型號、IMEI、螢幕密碼和故障狀況。</p>
+          <p>用來修手機、通知取件、處理保固、讓你查自己的紀錄。只在台灣用，資料放在 Google 的雲端資料庫。<span class="rented">系統和備份由拾機手機現場快速維修代管。</span></p>
+          <p>螢幕密碼取件後就清掉。其他的留到你說要刪為止。</p>
+          <p>想看、想要一份、想改、想停用或刪除，跟店員說就可以。</p>
+          <p>姓名和電話以外都可以空著。不想留電話的話，請直接到櫃檯，只是修好會通知不到你。</p>
+        </details></div>
+      <p class="fail" id="fail" role="alert" hidden></p>
+      <button class="send" id="send">送出維修單</button>
+    </form>
+    <div class="after" id="after" hidden></div>
+  </main>
+  <footer id="shop" hidden></footer>
+  <footer class="own">系統由拾機提供 © 2026 拾機手機現場快速維修，未經同意不得複製、轉售</footer>
+</div>
+<script>/* 系統太舊（iOS 13.3 以前）看不懂下面的程式，或程式沒下載完：講清楚，不要停在空白。這一段要寫成舊手機也看得懂的樣子 */
+(function () {
+  function tell(t) { var p = document.createElement('p'); p.id = 'late'; p.setAttribute('role', 'alert'); p.style.cssText = 'margin:0;padding:16px;background:#F2AC1E;color:#15242D;font-size:18px;font-weight:700;line-height:1.5'; p.appendChild(document.createTextNode(t)); document.body.insertBefore(p, document.body.firstChild); }
+  try { new Function('a?.b ?? c'); } catch (e) { tell('這支手機的系統太舊，這一頁用不了。請直接跟店員說，或換一支手機打開。'); return; }
+  setTimeout(function () { if (!window.appReady) tell('這一頁還沒開完整，可能是網路太慢。等一下還是這樣的話，重新整理一次，或直接跟店員說。'); }, 12000);
+})();</script>
+<script type="module">
+import { BRANDS, FIREBASE, GUESS, ISSUES, MODELS, keyOf, pageUrl } from '../config.js?v=38';
+import { dressed } from '../shop.js?v=38';
+import { randomId, sendIn } from '../inbox.js?v=38';
+
+const ask = new URLSearchParams(location.search), DEMO = ask.has('demo') || !!window.SHIJI_DEMO;
+const COUNTER = ask.has('counter'); // 店裡的平板給客人填：不連到別頁、不記住上一位打過的字，填完自動清空
+const $ = (id) => document.getElementById(id);
+const form = $('form');
+const numbers = (v) => (v.normalize ? v.normalize('NFKC') : v).replace(/\D/g, '');
+const tidy = (v) => { const d = numbers(v); return d.length >= 11 ? d.replace(/^(00)?8860?/, '0') : d; }, phoneOf = () => tidy(form.phone.value), PHONE = /^(09\d{8}|0[1-8]\d{7,8})$/;
+const imeiOf = (v) => { const t = v.normalize ? v.normalize('NFKC') : v; return (t.match(/\d{14,16}/) || [])[0] || numbers(t.replace(/imei\s*\d?\D/i, '')); }; // 貼「IMEI1 3569…」的，那個 1 不要算進去
+let id = randomId(), places = [], at = null, used = false; // places：有分店的時候可以選的店。at：這張單就是給這一家的
+
+// 從「我的紀錄」過來的客人，姓名和電話幫他帶過來
+let me = null;
+try { me = COUNTER ? null : JSON.parse(sessionStorage.getItem(keyOf('shiji-me'))); } catch (e) {}
+if (me) { form.name.value = (me.name || '').slice(0, 30); form.phone.value = me.phone || ''; }
+// 填到一半去看別頁、手機把分頁關掉，回來還在（螢幕密碼不留）；送出或關掉分頁就沒了
+const KEEP = keyOf('shiji-form'), FIELDS = ['name', 'phone', 'contact', 'line', 'model', 'imei', 'desc'];
+const hold = () => { if (COUNTER) return; try { sessionStorage.setItem(KEEP, JSON.stringify({ ...Object.fromEntries(FIELDS.map((k) => [k, form[k].value])), brand: form.brand.value, issues: [...form.querySelectorAll('[name=issues]:checked')].map((i) => i.value), ...(used && { id }) })); } catch (e) {} };
+let kept = null;
+try { kept = COUNTER ? null : JSON.parse(sessionStorage.getItem(KEEP)); } catch (e) {}
+if (kept) FIELDS.forEach((k) => { form[k].value = kept[k] || form[k].value; });
+if (kept?.id) { id = kept.id; used = true; } // 按過送出、還不知道有沒有送到的，再送還是同一張
+$('mine').href = pageUrl('my.html', DEMO ? 'demo' : ''); $('home').href = pageUrl('', DEMO ? 'demo' : '') + '#guest';
+if (COUNTER) { $('wrap').classList.add('counter'); $('mine').hidden = true; $('home').removeAttribute('href'); form.autocomplete = 'off'; form.querySelectorAll('input, textarea').forEach((i) => { i.autocomplete = 'off'; }); }
+
+const chip = (type, name, text, on) => { const l = document.createElement('label'), i = document.createElement('input'), s = document.createElement('span'); i.type = type; i.name = name; i.value = text; i.checked = on; s.textContent = text; l.append(i, s); return l; };
+BRANDS.forEach((b) => $('brands').append(chip('radio', 'brand', b, kept?.brand === b)));
+ISSUES.forEach((b) => $('issues').append(chip('checkbox', 'issues', b, !!kept?.issues?.includes(b))));
+// 先打型號的話，品牌自動點好：打「三星 A54」就是 Samsung
+form.model.addEventListener('input', () => { if (form.brand.value) return; const hit = GUESS.find(([, re]) => re.test(form.model.value)); if (hit) { form.querySelector(`[name=brand][value="${hit[0]}"]`).checked = true; setModels(); } });
+const setModels = () => {
+  $('models').textContent = '';
+  $('models').append(...(MODELS[form.brand.value] || []).map((m) => { const o = document.createElement('option'); o.value = m; return o; }));
+  form.model.placeholder = { iPhone: '例：iPhone 13 Pro', Samsung: '例：Galaxy S24', 'Google Pixel': '例：Pixel 9', OPPO: '例：Reno 11' }[form.brand.value] || '手機背面或設定裡找得到';
+};
+setModels();
+$('brands').addEventListener('change', setModels);
+
+const showTail = () => { if (!$('tail')) return; const p = phoneOf(), t = p.length >= 9 ? p.slice(-3) : ''; $('tail').textContent = t || '000'; $('tail').classList.toggle('none', !t); };
+form.phone.addEventListener('input', showTail);
+form.addEventListener('input', (e) => { const err = form.querySelector(`[data-err="${e.target.name === 'desc' ? 'issues' : e.target.name}"]`); if (err) err.hidden = true; if (e.target.name === 'desc' && form.desc.value.length >= 480) say('issues', '最多 480 個字，再多的沒有放進來，到店裡再跟店員說'); hold(); });
+showTail(); addEventListener('pageshow', showTail); // 按上一頁回來，瀏覽器會自己把字填回去
+
+// 租用的店停用了：不要讓客人白填
+function closed() { $('fail').textContent = '這家店暫時不能在線上填單，請直接跟店員說。'; $('fail').hidden = false; $('send').disabled = true; $('send').hidden = true; $('strip').textContent = $('fail').textContent; $('strip').hidden = false; }
+const say = (name, text) => { const el = form.querySelector(`[data-err="${name}"]`); el.textContent = text; el.hidden = false; };
+
+async function send(data) {
+  if (DEMO) { (await import('../demo.js?v=38')).demoIntake({ id, ...data }); return; }
+  const again = used;
+  used = true; hold();
+  try { return await sendIn('intakes', id, data); } catch (x) {
+    if (!again || !(x.no || x.taken)) throw x;
+    id = randomId(); hold(); // 上一次其實送到了，但是後來又改過：當成新的一張
+    return sendIn('intakes', id, data);
+  }
+}
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('fail').hidden = true;
+  const data = {
+    name: form.name.value.trim(), phone: phoneOf(), line: form.line.value.trim(), brand: form.brand.value, model: form.model.value.trim(),
+    issues: [...form.querySelectorAll('[name=issues]:checked')].map((i) => i.value).join('、'), desc: form.desc.value.trim(),
+    imei: imeiOf(form.imei.value), passcode: form.passcode.value.trim(),
+    ...(places.length && { store: at ? at.id || '總店' : form.store?.value || '' }),
+  };
+  let first = null;
+  if (!data.name) { say('name', '寫一下怎麼稱呼你'); first = first || form.name; }
+  let contact = tidy(form.contact.value);
+  if (!PHONE.test(data.phone)) { say('phone', data.phone ? '號碼好像不對，手機是 09 開頭共 10 碼' : '要有電話才聯絡得到你'); first = first || form.phone; }
+  if (contact && !PHONE.test(contact)) { say('contact', '號碼好像不對，手機是 09 開頭共 10 碼'); first = first || form.contact; }
+  if (contact === data.phone) contact = '';
+  // IMEI 最後一碼是檢查碼，打錯一個數字就對不起來
+  if (data.imei && (data.imei.length < 14 || data.imei.length > 16 || (data.imei.length === 15 && [...data.imei].reduce((a, n, i) => a + (i % 2 ? (n * 2 > 9 ? n * 2 - 9 : n * 2) : +n), 0) % 10))) { say('imei', '好像打錯了，再對一次；不確定就空著'); first = first || form.imei; }
+  if (places.length && !data.store && !at) { say('store', '點一下要送到哪一家店'); first = first || form.querySelector('[name=store]'); }
+  if (data.store === '總店') delete data.store;
+  if (!data.brand) { say('brand', '點一下是哪個牌子，不知道就點「其他」'); first = first || form.querySelector('[name=brand]'); }
+  if (!data.issues && !data.desc) { say('issues', '點選上面的故障狀況，或在這裡寫幾個字'); first = first || form.desc; }
+  if (first) return first.focus();
+  if (contact) data.desc = `聯絡電話 ${contact}\n${data.desc}`; // 資料庫只收固定的幾欄，放在說明的第一行，後台收件時會拆出來
+  $('send').disabled = true; $('send').textContent = '送出中…';
+  try { await send(data); finish(data, contact); } catch (err) {
+    console.error(err);
+    if (err.shut) return closed();
+    $('fail').textContent = navigator.onLine ? '沒有送出去，再按一次試試。還是不行就直接跟店員說。' : '手機沒有網路，連上之後再按一次。';
+    $('fail').hidden = false;
+  }
+  $('send').disabled = false; $('send').textContent = '送出維修單';
+});
+
+function finish(data, contact) {
+  const told = data.issues || form.desc.value.trim();
+  form.classList.add('tear');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  scrollTo(0, 0);
+  setTimeout(() => {
+    form.hidden = true; form.classList.remove('tear');
+    form.reset(); try { sessionStorage.removeItem(KEEP); } catch (e) {} // 按上一頁不會又看到填好的，再送一次就變兩張
+    $('wrap').classList.add('done');
+    $('title').textContent = '已送出'; $('lead').textContent = '跟店員報這三碼就可以了';
+    const dl = document.createElement('dl');
+    for (const [k, v] of [['姓名', data.name], ...(contact ? [['聯絡電話', contact]] : []), ['手機', [data.model.toLowerCase().startsWith(data.brand.toLowerCase()) || data.brand === '其他' ? '' : data.brand, data.model].filter(Boolean).join(' ') || data.brand], ['狀況', told]]) {
+      const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = k; dd.textContent = v; dl.append(dt, dd);
+    }
+    const p = document.createElement('p'); p.textContent = '有寫錯的話，直接跟店員說就能改。' + (COUNTER ? '這一頁 30 秒後會自動清空。' : me ? '' : '收件後店員會給你查詢碼，可以在「我的紀錄」看進度、花費和保固。');
+    const again = document.createElement('button'); again.type = 'button'; again.textContent = COUNTER ? '給下一位填' : '再填一張';
+    again.onclick = () => location.reload();
+    if (COUNTER) setTimeout(() => location.reload(), 30000);
+    $('after').textContent = ''; $('after').append(dl, p, again);
+    if (DEMO && !COUNTER) { const a = document.createElement('a'); a.href = pageUrl('admin.html', 'demo'); a.textContent = '到後台看這張單'; a.style.marginLeft = '20px'; $('after').append(a); }
+    $('after').hidden = false;
+    id = randomId(); used = false;
+    $('title').focus({ preventScroll: true });
+  }, calm ? 0 : 480);
+}
+
+// 店裡的平板：客人填到一半走掉，姓名、電話、密碼不能留給下一位看到
+if (COUNTER) {
+  let last = Date.now(), asked = false;
+  const dirty = () => !form.hidden && [...form.elements].some((x) => (/radio|checkbox/.test(x.type) ? x.checked : x.tagName !== 'BUTTON' && x.value));
+  const touch = () => { last = Date.now(); if (asked) { asked = false; $('idle').hidden = true; } };
+  ['pointerdown', 'keydown', 'input'].forEach((k) => addEventListener(k, touch, true));
+  setInterval(() => {
+    const idle = Date.now() - last;
+    if (idle > 105e3 && dirty()) return location.reload();
+    if (idle > 90e3 && dirty() && !asked) { asked = true; $('idle').hidden = false; }
+  }, 1000);
+}
+if (DEMO) $('strip').hidden = false;
+if (!DEMO && !FIREBASE.projectId) { $('fail').textContent = '線上填單還在準備中，請直接跟店員說。'; $('fail').hidden = false; $('send').disabled = true; } else dressed($('shop'), DEMO).then((s) => {
+  if (s.closed) closed();
+  if (!s.stores.length) return;
+  // 網址有寫是哪一家店（立牌、平板）就不用再選。總店的編號是空的，選項先用「總店」代替
+  const want = ask.get('b');
+  places = s.stores; at = want != null && places.find((x) => x.id === want);
+  if (at) { $('lead').textContent = `${at.name}。${$('lead').textContent}`; return; }
+  $('stores').append(...places.map((x) => { const l = chip('radio', 'store', x.id || '總店', false); l.querySelector('span').textContent = x.name; return l; }));
+  $('where').hidden = false;
+}).catch(() => {});
+window.appReady = true; document.getElementById('late')?.remove();
+</script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+<!doctype html>
+<!-- 從 admin.html 產生的，不要直接改（shoppages.mjs） -->
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>window.SHIJI_SHOP = 'czffv'; /* 這個資料夾是哪一家店 */</script>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="same-origin">
+<meta name="theme-color" content="#0E3E50">
+<title>測試後台</title>
+<meta name="description" content="維修單、庫存、報表，店裡的人登入。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="測試後台">
+<meta property="og:description" content="維修單、庫存、報表，店裡的人登入。">
+<meta property="og:image" content="https://timetide3c-eng.github.io/repair/czffv/card.png?h=63f6f947">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<script>/* 三種介面，先決定用哪一種再畫，畫面才不會閃 */ (function () { var l = '?s=czffv&' + location.search.slice(1), s = /[?&]s=([^&]*)/.exec(l), k = s ? '@' + (s[1].toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16) || '-') : '', q = /[?&]ui=(\w+)/.exec(l), u = q && q[1]; try { u = u || /[?&]demo/.test(l) && localStorage.getItem('shiji-ui' + k + '~demo') || localStorage.getItem('shiji-ui' + k) || localStorage.getItem('shiji-shop-ui' + k); } catch (e) {} document.documentElement.setAttribute('data-ui', u || 'slip'); })();</script>
+<link rel="stylesheet" href="../admin.css?v=38">
+<link rel="stylesheet" href="../ui-board.css?v=38">
+<link rel="stylesheet" href="../ui-meter.css?v=38">
+</head>
+<body>
+<div id="app"><p class="boot">開啟中…</p></div>
+<noscript>這個後台需要開啟 JavaScript 才能使用。</noscript>
+<script>/* 系統太舊（iOS 13.3 以前）看不懂下面的程式，或程式沒下載完：講清楚，不要停在空白。這一段要寫成舊手機也看得懂的樣子 */
+(function () {
+  function tell(t) { var p = document.createElement('p'); p.id = 'late'; p.setAttribute('role', 'alert'); p.style.cssText = 'margin:0;padding:16px;background:#F2AC1E;color:#15242D;font-size:18px;font-weight:700;line-height:1.5'; p.appendChild(document.createTextNode(t)); document.body.insertBefore(p, document.body.firstChild); }
+  try { new Function('a?.b ?? c'); } catch (e) { tell('這支手機的系統太舊，這一頁用不了。到「設定」→「一般」→「軟體更新」更新，或換一台。'); return; }
+  setTimeout(function () { if (!window.appReady) tell('這一頁還沒開完整，可能是網路太慢。等一下還是這樣的話，重新整理一次，或換 Safari、Chrome 開。'); }, 12000);
+})();</script>
+<script type="module" src="../admin.js?v=38"></script>
+</body>
+</html>
