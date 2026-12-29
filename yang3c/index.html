@@ -20,7 +20,7 @@
 .plate { display: block; box-sizing: border-box; width: auto; height: var(--plate); max-width: calc(var(--plate) * 2.8); padding: calc(var(--plate) * .1); border-radius: 8px; background: #fff; object-fit: contain; }
 .plate.one { display: grid; place-items: center; width: var(--plate); padding: 0; background: var(--ink); color: var(--paper); font-size: calc(var(--plate) * .58); font-weight: 800; line-height: 1; } header a { text-decoration: none; }
 .nobody { max-width: 460px; margin: 30vh auto; padding: 24px; border-radius: 8px; background: var(--paper); color: var(--ink); text-align: center; }</style>
-<script>/* 登入過後台的裝置，把「店家後台」排到最上面。掃店裡印的標籤進來的，直接打開後台那一筆。網址後面有 #guest 就直接開客人專區 */ (function () { var s = /[?&]s=([^&]*)/.exec('?s=yang3c'); try { if (localStorage.getItem('shiji-role' + (s ? '@' + s[1].toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16) : ''))) { document.documentElement.classList.add('staff'); if (/^#\/[thpn]\/[\w-]+$/.test(location.hash)) location.replace('admin.html' + location.search + location.hash); } } catch (e) {} if (location.hash === '#guest') document.documentElement.classList.add('guest'); })();</script>
+<script>/* 登入過後台的裝置，把「店家後台」排到最上面。掃店裡印的標籤進來的，直接打開後台那一筆。網址後面有 #guest 就直接開客人專區 */ (function () { var s = /[?&]s=([^&]*)/.exec('?s=yang3c'); try { if (localStorage.getItem('shiji-role' + (s ? '@' + s[1].toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16) : ''))) { document.documentElement.classList.add('staff'); var h = location.hash.replace(/^#([thpn])([A-Za-z0-9]{20})$/, '#/$1/$2'); /* 標籤上印的是短的：#n 後面直接接編號 */ if (/^#\/[thpn]\/[\w-]+$/.test(h)) location.replace('admin.html' + location.search + h); } } catch (e) {} if (location.hash === '#guest') document.documentElement.classList.add('guest'); })();</script>
 <style>
 :root { color-scheme: light; --plate: 84px; --mat: #17556B; --mat-d: #0E3E50; --ink: #15242D; --ink-2: #4A5D68; --paper: #fff; --amber: #F2AC1E; --blue-p: #D3E6F4; --grey-p: #E6ECEF; }
 * { box-sizing: border-box; }
@@ -68,8 +68,8 @@ footer { padding: 20px 6px 0; color: #D5E5EB; font-size: 15px; line-height: 1.8;
 footer p { margin: 0; } footer a { color: #fff; } .own { font-size: 13px; line-height: 1.7; }
 .strip { margin: 0 -12px; padding: 8px 14px; background: var(--amber); font-size: 14px; font-weight: 600; text-align: center; }
 </style>
-<link rel="stylesheet" href="../look-board.css?v=37">
-<link rel="stylesheet" href="../look-meter.css?v=37">
+<link rel="stylesheet" href="../look-board.css?v=38">
+<link rel="stylesheet" href="../look-meter.css?v=38">
 </head>
 <body>
 <p class="strip" id="strip" hidden>示範版，都是假資料</p>
@@ -95,11 +95,11 @@ footer p { margin: 0; } footer a { color: #fff; } .own { font-size: 13px; line-h
   setTimeout(function () { if (!window.appReady) tell('這一頁還沒開完整，可能是網路太慢。等一下還是這樣的話，重新整理一次，或直接跟店員說。'); }, 12000);
 })();</script>
 <script type="module">
-import { pageUrl } from '../config.js?v=37';
-import { dressed } from '../shop.js?v=37';
+import { pageUrl } from '../config.js?v=38';
+import { dressed } from '../shop.js?v=38';
 const demo = new URLSearchParams(location.search).has('demo');
 if (demo) document.getElementById('strip').hidden = false;
-const tag = /^#\/[thpn]\/[\w-]+$/.test(location.hash) ? location.hash : ''; // 還沒登入過的裝置掃到標籤：按「店家後台」，登入後一樣打開那一筆
+const tag = (/^#\/[thpn]\/[\w-]+$/.exec(location.hash.replace(/^#([thpn])([A-Za-z0-9]{20})$/, '#/$1/$2')) || [''])[0]; // 還沒登入過的裝置掃到標籤：按「店家後台」，登入後一樣打開那一筆
 document.querySelectorAll('nav a').forEach((a) => { const to = a.getAttribute('href'); if (to[0] !== '#') a.href = pageUrl(to, demo ? 'demo' : '') + (to === 'admin.html' ? tag : ''); });
 // 首頁 ↔ 客人專區
 const turn = () => { const on = location.hash === '#guest'; document.documentElement.classList.toggle('guest', on); scrollTo(0, 0); };
