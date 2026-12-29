@@ -1,7 +1,7 @@
 // label.js：標籤。先畫成一張黑白圖，再看怎麼印：直接傳給精臣標籤機、存成圖片給精臣的 App，或用瀏覽器的列印視窗
-import { Chips, Modal, Row, S, TENANT, buyOf, customerOf, cx, device, digits, html, shopAt, showDate, tagUrl, tail, toast, useEffect, useState, isCare, vendorName } from './core.js?v=37';
-import { keep, prefs, printOut } from './paper.js?v=37';
-import { batteryText } from './phones.js?v=37';
+import { Chips, Modal, Row, S, TENANT, buyOf, customerOf, cx, device, digits, html, shopAt, showDate, tagUrl, tail, toast, useEffect, useState, isCare, vendorName } from './core.js?v=38';
+import { keep, prefs, printOut } from './paper.js?v=38';
+import { batteryText } from './phones.js?v=38';
 
 // ═════════ 條碼 ═════════
 
@@ -16,6 +16,26 @@ export function code128(text) {
   } else v.push(104, ...[...text].map((c) => c.charCodeAt(0) - 32));
   v.push(v.reduce((a, x, i) => a + x * (i || 1), 0) % 103, 106);
   return v.map((x) => BARS[x]).join('');
+}
+
+// ═════════ 方塊碼 ═════════
+
+// 標籤機一毫米 8 個點。一格要剛好是整數個點，不然有的格子寬、有的窄；而且至少 4 個點，3 個點以下熱一點就黏在一起，手機讀不出來
+export const makeCode = async (text) => (await import('./lib-qr.js?v=38')).qrSvg(text, 'L');
+// 最寬 max 毫米的地方放得下多大的方塊碼（含四周一格白邊）。most：一格最多幾個點
+export const sideOf = (code, max, most = 9) => ((code.n + 2) * Math.max(1, Math.min(most, Math.floor((max * 8) / (code.n + 2) + 1e-6)))) / 8;
+// 熱感紙印出來的黑點會往外暈，所以黑色的右邊和下面先少印一個點，暈開剛好補滿。回傳一塊一塊 [左, 上, 寬, 高]，單位是點，u：一格幾個點
+export function inkOf({ n, dark }, u) {
+  const on = (r, c) => r < n && c < n && dark(r, c), less = u > 2 ? 1 : 0, out = [];
+  for (let r = 0; r < n; r++) for (const last of less ? [0, 1] : [0]) { // last：這一格最下面那一排，要下面那格也是黑的才印
+    let from = -1;
+    for (let c = 0; c <= n; c++) {
+      const lit = on(r, c) && (!last || on(r + 1, c));
+      if (lit && from < 0) from = c;
+      if (!lit && from >= 0) { out.push([from * u, r * u + (last ? u - 1 : 0), (c - from) * u - less, last ? 1 : u - less]); from = -1; }
+    }
+  }
+  return out;
 }
 
 // ═════════ 畫 ═════════
@@ -36,26 +56,28 @@ function pen(w, h, k) {
       while (t.length > 1 && wide(t, s, num) > max + 0.05) t = t.slice(0, -1);
       font(s, num); c.textAlign = align; c.fillText(t, x * k, y * k);
     },
-    // 切成幾行。中文哪裡都可以斷，英文和數字不從中間斷
+    // 切成幾行。中文哪裡都可以斷，英文和數字不從中間斷。max 也可以是「第幾行多寬」
     wrap(text, size, max, rows, num, exact) {
-      if (rows === 1 || wide(text, size, num) * (exact ? 1 : 0.8) <= max) return [text]; // 差一點點就縮小，不要斷成兩行。exact：字一樣大，不縮
+      const most = typeof max === 'function' ? max : () => max;
+      if (rows === 1 || wide(text, size, num) * (exact ? 1 : 0.8) <= most(0)) return [text]; // 差一點點就縮小，不要斷成兩行。exact：字一樣大，不縮
       const out = [], bits = [];
       let line = '';
       for (const b of text.match(/[\x21-\x7e]+\s*|\s+|[^\x20-\x7e]/g) || []) { const last = bits.length - 1; if (last >= 0 && (/[（(「『【〈《[]$/.test(bits[last]) || /^[）)」』】〉》\]，。、：；！？]/.test(b))) bits[last] += b; else bits.push(b); } // 前括號不放在行尾，後括號和標點不放在行首
-      for (const bit of bits) { if (line && wide((line + bit).trimEnd(), size, num) > max) { out.push(line); line = ''; } line += bit; }
+      for (const bit of bits) { if (line && wide((line + bit).trimEnd(), size, num) > most(out.length)) { out.push(line); line = ''; } line += bit; }
       if (line.trim()) out.push(line);
       return (out.length > rows ? [...out.slice(0, rows - 1), out.slice(rows - 1).join('')] : out).map((t) => t.trimEnd());
     },
+    // 條碼、方塊碼每一條都是整數個點。存圖片、列印視窗的圖細三倍，縮回標籤機的點才會剛好，不會有的粗有的細
     bars(text, x, y, max, height) {
-      const list = code128(text), total = [...list].reduce((a, n) => a + +n, 0), unit = Math.max(1, Math.floor((max * k) / total));
-      let at = Math.round(x * k + (max * k - total * unit) / 2);
-      [...list].forEach((n, i) => { if (i % 2 === 0) c.fillRect(at, Math.round(y * k), n * unit, Math.round(height * k)); at += n * unit; });
+      const list = code128(text), total = [...list].reduce((a, n) => a + +n, 0), dot = k / 8, unit = Math.max(1, Math.floor((max * 8) / total));
+      let at = Math.round(x * 8 + (max * 8 - total * unit) / 2);
+      [...list].forEach((n, i) => { if (i % 2 === 0) c.fillRect(at * dot, Math.round(y * 8) * dot, n * unit * dot, Math.round(height * 8) * dot); at += n * unit; });
     },
     // 黑底，角圓一點
     slab(x, y, w, h, r) { c.beginPath(); c.moveTo((x + r) * k, y * k); for (const [a, b, d, e] of [[x + w, y, x + w, y + h], [x + w, y + h, x, y + h], [x, y + h, x, y], [x, y, x + w, y]]) c.arcTo(a * k, b * k, d * k, e * k, r * k); c.closePath(); c.fill(); },
     qr(code, x, y, side) {
-      const unit = Math.max(1, Math.floor((side * k) / (code.size - 6))), off = Math.round((side * k - unit * (code.size - 6)) / 2);
-      c.save(); c.translate(Math.round(x * k) + off - 3 * unit, Math.round(y * k) + off - 3 * unit); c.scale(unit, unit); c.fill(new Path2D(code.path)); c.restore();
+      const n = code.n + 2, u = Math.max(1, Math.floor((side * 8) / n + 1e-6)), dot = k / 8, off = Math.round((side * 8 - u * n) / 2) + u, l = Math.round(x * 8) + off, t = Math.round(y * 8) + off;
+      for (const [a, b, w, h] of inkOf(code, u)) c.fillRect((l + a) * dot, (t + b) * dot, w * dot, h * dot);
     },
   };
 }
@@ -77,7 +99,7 @@ const titleOf = (h) => { const t = S.shop.tag || TAG; return h.kind === '全新'
 export async function phoneTag(h, W, H, k) {
   const s = Math.min(W / 40, H / 30), ox = (W - 40 * s) / 2, oy = (H - 30 * s) / 2, p = pen(W, H, k), { c } = p, X = (v) => ox + v * s, Y = (v) => oy + v * s;
   frame(p, X(1.3), Y(0.7), 37.4 * s, 7 * s, s);
-  const title = titleOf(h), { GLYPH } = await import('./lib-title.js?v=37');
+  const title = titleOf(h), { GLYPH } = await import('./lib-title.js?v=38');
   if ([...title].every((ch) => GLYPH[ch])) {
     const size = Math.min(5, 32 / title.length), gap = size * 0.02, all = title.length * (size + gap) - gap;
     [...title].forEach((ch, i) => { c.save(); c.translate(X(20 - all / 2 + i * (size + gap)) * k, Y(4.2 - size / 2) * k); c.scale((size * s * k) / 500, (size * s * k) / 500); const path = new Path2D(GLYPH[ch]); c.fill(path); c.lineWidth = k > 12 ? 9 : 3; c.lineJoin = 'round'; c.stroke(path); c.restore(); });
@@ -91,16 +113,21 @@ export async function phoneTag(h, W, H, k) {
 
 // 料件。配件印品名和價錢，掛在架上；維修用的印放哪裡、適用機型，貼在盒子或抽屜，不印報價，客人看得到。掃方塊碼：賣的時候直接帶進結帳，平常打開那一項
 export async function partTag(x, W, H, k) {
-  const { qrSvg } = await import('./lib-qr.js?v=37'), code = qrSvg(tagUrl('p', x.id)), p = pen(W, H, k), pad = W > 48 ? 2.4 : 1.6, room = W - 2 * pad, tall = H > W * 1.1, s = Math.min(W / 40, H / (tall ? 50 : 30), 1.6);
+  const code = await makeCode(tagUrl('p', x.id)), p = pen(W, H, k), pad = W > 48 ? 2.4 : 1.6, edge = Math.min(pad, H * 0.055), room = W - 2 * pad, tall = H > W * 1.1, s = Math.min(W / 40, H / (tall ? 50 : 30), 1.6);
   const sale = x.cat === '配件', price = sale && x.price > 0 ? `$${Math.round(x.price).toLocaleString('en-US')}` : '', big = price || (sale ? '' : (x.place || '').trim()), fit = (x.fit || '').trim() && !x.name.includes((x.fit || '').trim()) ? `適用 ${x.fit.trim()}` : '', shop = sale ? shopAt(x).name : '';
-  // 品名太長就縮小，縮到兩行（高的標籤三行）放得下
-  let size = 3.7 * s, name;
-  for (;; size *= 0.94) { name = p.wrap(x.name, size, room, 9); if (name.length <= (tall ? 3 : 2) || size < 2.1 * s) break; }
-  name = name.slice(0, tall ? 3 : 2);
-  const top = name.length * size * 1.28 + 0.8, left = H - 2 * pad - top, dots = (3 * (code.size - 6)) / 8 + 0.05, side = tall ? Math.min(dots, room, left * 0.6) : Math.min(dots, room * 0.45, left);
-  name.forEach((t, i) => p.text(t, tall ? W / 2 : pad, pad + (i + 0.5) * size * 1.28, size, room, { align: tall ? 'center' : 'left' }));
-  const at = tall ? { x: pad, max: room, y: pad + top, h: left - side - 0.8 } : { x: pad + side + 1.6, max: room - side - 1.6, y: pad + top, h: left };
-  p.qr(code, tall ? (W - side) / 2 : pad, tall ? H - pad - side : pad + top + (left - side) / 2, side);
+  // 品名太長就縮小，縮到兩行（高的標籤三行）放得下，而且方塊碼一格還有 4 個點
+  const rows = tall ? 3 : 2, unit = Math.round((tall ? 5 : 4) * Math.max(1, s)); // unit：方塊碼一格最多幾個點
+  const need = Math.min((code.n + 2) / 2, sideOf(code, room * (tall ? 0.7 : 0.48)));
+  let size = 3.7 * s, name, top, left, side;
+  for (;; size *= 0.94) {
+    name = p.wrap(x.name, size, room, 9); top = Math.min(rows, name.length) * size * 1.28 + 0.8; left = H - 2 * edge - top;
+    side = sideOf(code, tall ? Math.min(room * 0.7, left * 0.6) : Math.min(room * 0.48, left), unit);
+    if ((name.length <= rows && side >= need) || size < 2.1 * s) break;
+  }
+  name = name.slice(0, rows);
+  name.forEach((t, i) => p.text(t, tall ? W / 2 : pad, edge + (i + 0.5) * size * 1.28, size, room, { align: tall ? 'center' : 'left' }));
+  const at = tall ? { x: pad, max: room, y: edge + top, h: left - side - 0.8 } : { x: pad + side + 1.4, max: room - side - 1.4, y: edge + top, h: left };
+  p.qr(code, tall ? (W - side) / 2 : pad, tall ? H - edge - side : edge + top + (left - side) / 2, side);
   const small = [fit, shop].filter(Boolean).slice(0, big ? 2 : 3).flatMap((t) => p.wrap(t, 2.2 * s, at.max, 2)), under = small.length * 2.2 * s * 1.32, plain = /^[\x20-\x7e]+$/.test(big), most = Math.min(9 * s, (at.h - under) * 0.8, 13), high = big ? Math.min(most, (most * at.max) / p.wide(big, most, plain)) : 0; // 價錢一定要整個放得下，不能切掉
   let y = at.y + Math.max(0, (at.h - high * 1.15 - under) / 2);
   if (big) { p.text(big, at.x + at.max / 2, y + high * 0.57, high, at.max, { num: plain, align: 'center' }); y += high * 1.15; }
@@ -110,8 +137,8 @@ export async function partTag(x, W, H, k) {
 
 // 送修的手機。左邊方塊碼掃了直接開那張單，右邊大字是末三碼。不印全名、電話、螢幕密碼，手機放在桌上別人也看得到
 export async function ticketTag(t, W, H, k) {
-  const { qrSvg } = await import('./lib-qr.js?v=37'), code = qrSvg(tagUrl('t', t.id)), p = pen(W, H, k), tall = H > W, pad = Math.min(1.5, W * 0.04);
-  const side = tall ? Math.min(W - 2 * pad - 2, H * 0.5) : Math.min(W * 0.42, H - 2 * pad), x = tall ? pad : pad + side + 1.4, room = W - x - pad, big = tail(customerOf(t).phone) || t.no.split('-')[1] || t.no;
+  const code = await makeCode(tagUrl('t', t.id)), p = pen(W, H, k), tall = H > W, pad = Math.min(1.5, W * 0.04);
+  const side = sideOf(code, tall ? Math.min(W - 2 * pad - 2, H * 0.5) : Math.min(W * 0.44, H - 2 * pad)), x = tall ? pad : pad + side + 1.4, room = W - x - pad, big = tail(customerOf(t).phone) || t.no.split('-')[1] || t.no;
   const s = Math.min(W / 40, H / (tall ? 60 : 30)) * (tall ? 1.35 : 1), lines = [[big, 8.6, 1, true], [device(t), 3.2, 2], [`${isCare(t) ? '出保固　' : ''}${(t.issues || []).filter((v) => v !== '其他').join('、')}`, 2.7, 2], [`${t.no}　${showDate(t.createdAt)}`, 2.5, 1]].filter((v) => v[0]);
   const free = tall ? H - side - 2 * pad - 1 : H - 2 * pad;
   let f = s, made, high;
@@ -126,52 +153,55 @@ export async function ticketTag(t, W, H, k) {
 // NG 的東西。最上面黑底「NG，退給哪一家」，不會跟好的混在一起；下面是品名、問題、哪天進的貨、我們的店名，廠商看了就能處理。
 // 不印金額。掃方塊碼開那一筆。字太多就一起縮小，再不行從比較不重要的小字開始拿掉
 export async function ngTag(r, W, H, k) {
-  const { qrSvg } = await import('./lib-qr.js?v=37'), code = qrSvg(tagUrl('n', r.id)), p = pen(W, H, k), { c } = p, tall = H > W * 1.1, s = Math.min(W / 40, H / (tall ? 52 : 30));
-  const pad = W > 90 ? 4 : W > 48 ? 2 : 1.4, edge = H > 90 ? 4 : H > 45 ? 2 : 1.4, room = W - 2 * pad, head = 5.6 * s, gap = 0.7 * s; // pad：左右留白，edge：上下留白
-  const dots = (3 * (code.size - 6)) / 8 + 0.05, side = Math.min(dots * Math.min(Math.max(1, s), 2.6), room * 0.45, H * 0.45), wide = tall ? room : room - side - 1.6 * s, x = tall ? pad : pad + side + 1.6 * s; // x、wide：方塊碼旁邊（直的標籤是上面）那一欄
-  const vendor = vendorName(r), buy = buyOf(r), shop = shopAt(r), free = H - 2 * edge - head - gap;
+  const code = await makeCode(tagUrl('n', r.id)), p = pen(W, H, k), { c } = p, tall = H > W * 1.1, s = Math.min(W / 40, H / (tall ? 52 : 30));
+  const pad = W > 90 ? 4 : W > 48 ? 2 : 1.4, edge = H > 90 ? 4 : H > 45 ? 2 : 1.4, room = W - 2 * pad, head = 5.4 * s, gap = 0.7 * s, top = edge + head + gap, end = H - edge; // pad：左右留白，edge：上下留白。top 到 end：黑條下面可以用的地方
+  const side = sideOf(code, tall ? Math.min(room * 0.62, (end - top) * 0.5) : Math.min(room * 0.48, (end - top) * (H < 26 ? 0.92 : 0.84)), Math.round((tall ? 5 : 4) * Math.max(1, s))), low = end - side, x = tall ? pad : pad + side + 1.3 * s, wide = W - pad - x; // 方塊碼在左下角（直的標籤在下面中間）。x、wide：它旁邊那一欄
+  const vendor = vendorName(r), buy = buyOf(r), shop = shopAt(r), title = r.name + (r.qty > 1 ? ` ×${r.qty}` : '');
   const small = [[buy && `${showDate(buy.date)} 進貨${buy.no ? ` ${buy.no}` : ''}`, 1], [`${showDate(r.createdAt || Date.now())} 標 NG`, 3], [shop.name, 2], [shop.tel, 4]].filter((v) => v[0]); // 後面的數字越大越先拿掉
   // 切成幾行。行數不變，每行差不多長，最後一行才不會只剩一個字
-  const cut = (text, size, max, rows) => { let made = p.wrap(text, size, max, rows, false, true); for (let m = max - 1; made.length > 1 && m > max * 0.5; m--) { const t = p.wrap(text, size, m, 99, false, true); if (t.length > made.length) break; made = t; } return made; };
-  // drop：小字先拿掉幾樣。回傳放不放得下
-  let f, name, why, tiny, low, need;
-  const lay = (drop, rows) => {
-    const rest = small.filter((v) => v[1] <= 4 - drop);
-    name = cut(r.name + (r.qty > 1 ? ` ×${r.qty}` : ''), 2.75 * f, room, rows); why = r.reason ? cut(r.reason, 3.1 * f, wide, rows) : [];
-    low = Math.max(1.8 * Math.min(f, s), Math.min(2.15 * f, ...rest.map((v) => (2.15 * f * wide) / p.wide(v[0], 2.15 * f)))); tiny = rest.flatMap((v) => p.wrap(v[0], low - 0.01, wide, 2, false, true)); // 小字盡量一行寫完
-    const col = why.length * 3.1 * f * 1.26 + (why.length ? 0.5 * f : 0) + tiny.length * low * 1.3;
-    need = name.length * 2.75 * f * 1.26 + gap + (tall ? col + 1.6 * gap + side : Math.max(side, col));
-    return need <= free;
+  const cut = (text, size, max) => { let made = p.wrap(text, size, max, 99, false, true); for (let m = max - 1; made.length > 1 && m > max * 0.5; m--) { const t = p.wrap(text, size, m, 99, false, true); if (t.length > made.length) break; made = t; } return made; };
+  // 排一次，放不下就回傳 null。around：品名太長，從方塊碼上面繞到旁邊去
+  const lay = (f, drop, around) => {
+    const out = [], big = 2.75 * f, mid = 3.1 * f, rest = small.filter((v) => v[1] <= 4 - drop), tiny = Math.max(1.8 * Math.min(f, s), Math.min(2.15 * f, ...rest.map((v) => (2.15 * f * wide) / p.wide(v[0], 2.15 * f)))) - 0.01; // 小字盡量一行寫完
+    let y = top;
+    const put = (text, size, h, full, lines) => {
+      const open = (i) => (around ? y + (i + 1) * h <= low - 0.2 : full), most = (i) => (open(i) ? room : wide); // 這一行可不可以用整個寬度
+      lines ||= p.wrap(text, size, most, 99, false, true);
+      lines.forEach((t, i) => out.push({ t, size, x: open(i) ? pad : x, max: most(i), y: y + (i + 0.5) * h }));
+      y += lines.length * h;
+    };
+    put(title, big, big * 1.26, true, around ? null : cut(title, big, room));
+    y += around ? gap / 2 : gap;
+    const qr = tall || around ? low : y; // 方塊碼的上緣
+    if (r.reason) { put(r.reason, mid, mid * 1.26, false, around ? null : cut(r.reason, mid, wide)); y += 0.4 * f; }
+    for (const v of rest) put(v[0], tiny, tiny * 1.3);
+    const spare = tall ? low - 1.6 * gap - y : end - Math.max(y, qr + side);
+    return spare > -0.01 ? { out, qr, spare } : null;
   };
   // 有空位字就大一點。放不下：先縮一點，再拿掉小字，再縮
-  let ok = false;
-  for (const [drop, from, to] of [[0, 1.4, 0.84], [1, 1, 0.84], [2, 1, 0.68], [3, 0.8, 0.5]]) { for (f = from * s; f >= to * s && !(ok = lay(drop, 20)); f *= 0.97); if (ok) break; }
-  if (!ok) lay(3, 3); // 真的太長，寫得下多少算多少
+  let made;
+  for (const [drop, from, to] of [[0, 1.4, 0.8], [1, 1, 0.8], [2, 1, 0.68], [3, 0.8, 0.3]]) for (let f = from * s; f >= to * s && !made; f *= 0.97) made = lay(f, drop) || (tall ? null : lay(f, drop, true));
   // 最上面那一條
   p.slab(pad, edge, room, head, 0.9 * s); c.fillStyle = '#fff';
-  const ng = p.wide('NG', 4.4 * s, true); p.text('NG', pad + 1.3 * s, edge + head / 2 + 0.1 * s, 4.4 * s, ng + 1, { num: true });
+  const ng = p.wide('NG', 4.3 * s, true); p.text('NG', pad + 1.3 * s, edge + head / 2 + 0.1 * s, 4.3 * s, ng + 1, { num: true });
   p.text(vendor ? `退給 ${vendor}` : '壞的，不要用', pad + ng + 3 * s, edge + head / 2, 3.1 * s, room - ng - 4.2 * s); c.fillStyle = '#000';
-  let y = edge + head + gap + Math.max(0, free - need) * 0.3;
-  const line = (t, size, x0, max, rise) => { p.text(t, x0, y + (size * rise) / 2, size, max); y += size * rise; };
-  for (const t of name) line(t, 2.75 * f, pad, room, 1.26);
-  y += gap;
-  p.qr(code, tall ? (W - side) / 2 : pad, tall ? H - edge - side : Math.min(y, H - edge - side), side);
-  for (const t of why) line(t, 3.1 * f, x, wide, 1.26);
-  if (why.length) y += 0.5 * f;
-  for (const t of tiny) line(t, low, x, wide, 1.3);
+  made ||= { out: [{ t: title, size: 2.4 * s, x: pad, max: room, y: top + 1.5 * s }], qr: low, spare: 0 };
+  const down = made.spare * 0.3; // 有剩就往下一點，不要全擠在上面
+  p.qr(code, tall ? (W - side) / 2 : pad, Math.min(low, made.qr + down), side);
+  for (const v of made.out) p.text(v.t, v.x, v.y + down, v.size, v.max);
   return p.cv;
 }
 
 // ═════════ 維修單、收據印在標籤紙上 ═════════
 
 // 本來是印在收據紙的（paper.js）。只有標籤機的店，整理成標籤大小：放得下的全放，放不下就從比較不重要的開始拿掉。
-// d 跟收據用的是同一份：{ shop, title, no, blocks: [[[欄位, 內容, 要大字]]], words, sign, name, foot, code: { text, link } }
+// d 跟收據用的是同一份：{ shop, title, no, blocks: [[[欄位, 內容, 要大字]]], words, sign, name, foot, code: { text, link, scan } }，scan 是印成方塊碼用的短網址
 const LATER = { 客人: 1, 訂金: 1, 已收訂金: 1, 收件: 2, 取件: 2, 日期: 2, 付款: 2, 收款: 2, 取件收: 2, 顏色: 3, 版本: 3, IMEI: 3, 機況: 3, 出保固: 3, 聯絡電話: 3, 原價: 3, 留在店裡: 3, 外觀: 4, 有問題: 4, 開機: 4, 補充: 4, 正常: 5, 沒測: 5, 說明: 5 }; // 數字越大越先拿掉，沒寫的一定要有
 const BARE = ['手機', '故障', '維修', '說明', '收件', '取件', '日期', '客人']; // 小張的不用寫欄位名稱，看內容就知道
 const figure = (v) => /^-?\$[\d,]+$|^\d{6}$/.test(v); // 金額、查詢碼：靠右對齊
 export async function slipTag(d, W, H, k) {
-  const { qrSvg } = await import('./lib-qr.js?v=37'), p = pen(W, H, k), { c } = p, pad = W > 48 ? 2.4 : 1.6, room = W - 2 * pad, tall = H >= 45;
-  const code = d.code?.link ? qrSvg(d.code.link) : null, side = code ? Math.min((3 * (code.size - 6)) / 8 + 0.05, room * 0.46, H * 0.6) : 0; // 每一格 3 個點才好掃
+  const p = pen(W, H, k), { c } = p, pad = W > 48 ? 2.4 : 1.6, room = W - 2 * pad, tall = H >= 45;
+  const code = d.code?.link ? await makeCode(d.code.scan || d.code.link) : null, side = code ? sideOf(code, Math.min(room * 0.48, H * 0.6), Math.max(4, Math.min(7, Math.floor(H / 15)))) : 0; // 標籤越高，方塊碼越大
   const line = (y, dash) => { if (!dash) return c.fillRect(pad * k, Math.round(y * k), room * k, Math.max(2, 0.32 * k)); for (let x = pad; x < pad + room - 0.5; x += 1.5) c.fillRect(Math.round(x * k), Math.round(y * k), Math.round(0.8 * k), Math.max(1, 0.16 * k)); };
   // 一段一段往下排。先算好每一段多高，全部放得下才畫
   const part = (h, draw) => ({ h, draw }), high = (list) => list.reduce((a, v) => a + v.h, 0), down = (list, y) => { for (const v of list) { v.draw(y); y += v.h; } };
@@ -179,7 +209,10 @@ export async function slipTag(d, W, H, k) {
   const rowsOf = (drop) => d.blocks.map((b) => b.filter((r) => r && r[1] !== '' && r[1] != null && (LATER[r[0]] || 0) <= 5 - drop)).filter((b) => b.length);
   const row = ([name, v, big], f, max = room, x = pad) => {
     const size = 2.65 * f * (big ? 1.2 : 1), left = Math.min(max * 0.62, Math.max(8.6 * f, p.wide(name, 2.4 * f) + 1.4));
-    if (figure(v)) return part(size * 1.36, (y) => { p.text(v, x + max, y + size * 0.68, size, max * 0.66, { num: true, align: 'right' }); p.text(name, x, y + size * 0.68, 2.4 * f * (big ? 1.15 : 1), max - p.wide(v, size, true) - 1.2); });
+    if (figure(v)) { // 「查詢碼 123456」這種短的，擠不下就兩邊一起縮，不要切掉字
+      const a = 2.4 * f * (big ? 1.15 : 1), z = name.length > 5 ? 1 : Math.max(0.7, Math.min(1, max / (p.wide(name, a) + p.wide(v, size, true) + 1.2)));
+      return part(size * 1.36, (y) => { p.text(v, x + max, y + size * 0.68, size * z, max * 0.66, { num: true, align: 'right' }); p.text(name, x, y + size * 0.68, a * z, max - p.wide(v, size * z, true) - 1.1); });
+    }
     const text = say(v, size, { max: max - left, x: x + left, rows: 3 });
     return part(text.h, (y) => { p.text(name, x, y + size * 0.68, 2.4 * f, left - 0.8); text.draw(y); });
   };
@@ -211,7 +244,7 @@ export async function slipTag(d, W, H, k) {
   // 小張的標籤：上面店名和單號，左邊方塊碼，右邊型號、故障、金額、查詢碼
   const small = (f, drop) => {
     const no = d.no || d.title, noWide = Math.min(room * 0.45, p.wide(no, 2.6, true)), edge = pad * 0.7, top = edge + 4.6, body = H - top - edge - 3;
-    const box = side <= body ? side : body >= 9 ? body : 0, tip = box + 2.7 <= body ? 2.7 : 0, x = pad + (box ? box + 1.8 : 0), max = pad + room - x; // 標籤太矮：方塊碼縮小，再不行就不放
+    const box = side <= body ? side : body >= 9 ? sideOf(code, body) : 0, tip = box + 2.7 <= body ? 2.7 : 0, x = pad + (box ? box + 1.8 : 0), max = pad + room - x; // 標籤太矮：方塊碼縮小，再不行就不放
     const list = rowsOf(drop).flat().map((r) => (figure(r[1]) ? row(r, f, max, x) : say(BARE.includes(r[0]) ? r[1] : `${r[0]} ${r[1]}`, (r[0] === '手機' ? 3.2 : 2.6) * f, { x, max, rows: 2 })));
     if (d.code?.text) list.push(row(['查詢碼', d.code.text, true], f, max, x));
     return high(list) <= body && (() => {
@@ -250,7 +283,7 @@ let printer = null, device0 = null, nap; // printer：連著的那一台。devic
 async function reach(way) {
   if (printer?.way === way && printer.at.isConnected()) return printer.at;
   await printer?.at.disconnect().catch(() => {});
-  const lib = await import('./lib-niimbot.js?v=37');
+  const lib = await import('./lib-niimbot.js?v=38');
   let at;
   if (way === 'usb') {
     at = new lib.NiimbotSerialClient();
@@ -266,7 +299,7 @@ async function reach(way) {
 }
 async function sendTo(way, cv, n = 1) {
   clearTimeout(nap);
-  const at = await reach(way), { ImageEncoder, PageColorType } = await import('./lib-niimbot.js?v=37');
+  const at = await reach(way), { ImageEncoder, PageColorType } = await import('./lib-niimbot.js?v=38');
   const task = at.protocol.newPrintTask(at.getPrintTaskType() || 'B1', { totalPages: n, density: at.getModelMetadata()?.densityDefault || 3, statusPollIntervalMs: 200, statusTimeoutMs: 8000 });
   try {
     await task.printInit();
@@ -349,7 +382,7 @@ function PicBox({ files, onClose }) {
 function LabelDialog({ of, draw, many, each = '跟庫存一樣', onClose, onGo }) {
   const [n, setN] = useState('1'), count = Math.min(200, Math.max(1, +n || 1)), direct = (w) => w === 'usb' || w === 'ble', pages = [draw].flat();
   const p = prefs(), slip = of !== 'label', [size, setSize] = useState(p[of] || p.label || '40×30'), [way, setWay] = useState(usable(p.way) ? p.way : first());
-  useEffect(() => { if (USB || BLE) import('./lib-niimbot.js?v=37').catch(() => {}); }, []);
+  useEffect(() => { if (USB || BLE) import('./lib-niimbot.js?v=38').catch(() => {}); }, []);
   return html`<${Modal} title=${slip ? '印在標籤紙上' : pages.length > 1 ? `印標籤，共 ${pages.length} 張` : '印標籤'} onClose=${onClose} end=${html`<button class="btn full" onClick=${() => { keep({ [of]: size, way }); onGo(size, way, direct(way) ? count : 1); }}>${way === 'image' ? '存成圖片' : many != null && direct(way) ? `印 ${count} 張` : '印出來'}</button>`}>
     <${Preview} draw=${pages[0]} size=${size} />${pages.length > 1 && html`<p class="fine" style="margin:-6px 0 6px">這是第 1 張。一件一張，會一次印完。</p>`}
     ${many != null && direct(way) && html`<h3 class="askh">印幾張</h3><div class="sizein"><input class="n" inputmode="numeric" aria-label="印幾張" value=${n} onInput=${(e) => setN(digits(e.target.value).slice(0, 3))} />${many > 1 && html`<button type="button" class="btn small line" onClick=${() => setN(String(Math.min(200, many)))}>${each}，${Math.min(200, many)} 張</button>`}</div>`}

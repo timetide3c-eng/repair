@@ -1,7 +1,7 @@
 // cards.js：客人登入後看得到的那一張紀錄，還有他的帳號。
-import { OPEN, S, STATUS, TENANT, backend, device, dueOf, keyOf, multi, myName, now, nowT, okPhone, put, set, siteUrl, storeName, unself, up, warrantyEnd, isCare } from './core.js?v=37';
-import { saleName } from './sales.js?v=37';
-import { phoneName } from './phones.js?v=37';
+import { OPEN, S, STATUS, TENANT, backend, device, dueOf, keyOf, multi, myName, now, nowT, okPhone, put, set, siteUrl, storeName, unself, up, warrantyEnd, isCare } from './core.js?v=38';
+import { saleName } from './sales.js?v=38';
+import { phoneName } from './phones.js?v=38';
 
 // 客人不能直接讀維修單。後台把他自己的部分整理成一份放進 cards/{電話}，成本和店內備註都不會放進去。
 // 帳號就是電話。第一次用查詢碼設密碼（keys/{電話}），設好查詢碼就作廢；密碼只有客人自己知道，店家只能重設。
@@ -39,6 +39,8 @@ export function codeOf(c) {
 export const isSet = (c) => !!c?.id && okPhone(c.phone) && twinsOf(c.phone).some((x) => x.set);
 // 點了直接到「設密碼」，電話和查詢碼都填好；設過密碼的就到登入，電話填好。放在 # 後面，不會送到任何伺服器
 export const linkOf = (c) => { if (!c?.id || !okPhone(c.phone)) return ''; const code = codeOf(c); return `${siteUrl('my.html')}#${c.phone}${code && `-${code}`}`; };
+// 印成方塊碼的用短一點的：不寫 .html，電話和查詢碼連在一起全是數字。格子少，每一格印得大，標籤機才不會糊。市話 9 碼的照原本的
+export const scanOf = (c) => linkOf(c).replace(/\.html(\?[^#]*)?#(0\d{9})(?:-(\d{6}))?$/, '$1#$2$3');
 export const resetOps = (c) => { const code = newCode(); stuck.delete(c.phone); return [put('keys', c.phone, { code, hash: '', at: now(), by: myName() }), { op: 'delete', path: ['knocks', c.phone] }, { op: 'delete', path: ['buyers', c.phone] }, ...unself(c.phone), ...twinsOf(c.phone).map((x) => up('customers', x.id, { code: x.id === c.id ? code : '', codeAt: now(), set: false }))]; };
 
 // 客人登入過沒有，最近一次是什麼時候。重設以前的不算

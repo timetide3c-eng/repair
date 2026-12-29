@@ -1,11 +1,11 @@
 // my.js：客人用電話和密碼登入，看自己的維修和購買紀錄、商城的預訂。
 // 只讀得到 cards/{自己的電話} 這一份和自己的預訂，內容由後台整理，安全規則擋掉其他所有資料。
 // 第一次要有店家給的查詢碼（印在維修單上，或在店家傳的連結裡），才能設密碼。不然知道電話的人都能搶先設。
-import { html, render, useState, useEffect } from './lib-ui.js?v=37';
-import { OWNED, TENANT, keyOf, pageUrl } from './config.js?v=37';
-import { firstOf, gone, lastBrand, okLogo, shopInfo, tabIcon } from './shop.js?v=37';
-import { badPassword } from './pass.js?v=37';
-import { DOWN, WAIT, cleanPhone, connect, okPhone, showPhone } from './member.js?v=37';
+import { html, render, useState, useEffect } from './lib-ui.js?v=38';
+import { OWNED, TENANT, keyOf, pageUrl } from './config.js?v=38';
+import { firstOf, gone, lastBrand, okLogo, shopInfo, tabIcon } from './shop.js?v=38';
+import { badPassword } from './pass.js?v=38';
+import { DOWN, WAIT, cleanPhone, connect, okPhone, showPhone } from './member.js?v=38';
 
 const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO;
 const money = (n) => '$' + Math.round(n || 0).toLocaleString('en-US');
@@ -13,8 +13,8 @@ const day = (t) => { const d = new Date(t); return (d.getFullYear() === new Date
 // 左邊那格：日期。去年以前的，年份另外放一行，不然放不下
 const stub = (t, word) => { const [a, b, c] = day(t).split('/'); return html`<div class="stub"><b>${c ? `${b}/${c}` : `${a}/${b}`}</b>${c && html`<small>${a}</small>`}<small>${word}</small></div>`; };
 
-// 從店家傳的連結進來：電話和查詢碼都有了。讀完就從網址拿掉，截圖、分享網址時才不會帶出去
-const [, linkPhone = '', linkCode = ''] = /^#(0\d{8,9})(?:-(\d{6}))?$/.exec(location.hash) || [], link = { code: linkCode }; // link.code：用掉、或試了不對，就清空
+// 從店家傳的連結、單子上的方塊碼進來：電話和查詢碼都有了（方塊碼的連在一起，中間沒有「-」）。讀完就從網址拿掉，截圖、分享網址時才不會帶出去
+const [, linkPhone = '', linkCode = ''] = /^#(0\d{9})(\d{6})$/.exec(location.hash) || /^#(0\d{8,9})(?:-(\d{6}))?$/.exec(location.hash) || [], link = { code: linkCode }; // link.code：用掉、或試了不對，就清空
 if (linkPhone) history.replaceState(null, '', location.pathname + location.search);
 
 // 帶著姓名電話去填維修單，不用再打一次

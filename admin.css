@@ -377,13 +377,13 @@ td.r, th.r { text-align: right; font-family: var(--num); }
 .his .ink { width: 100%; height: 100%; }
 .slipout .look { display: flex; align-items: center; gap: 3mm; margin-top: 2.5mm; padding-top: 2.5mm; border-top: .25mm dashed #000; font-size: .9em; }
 .slipout .look b { font: 700 1.25em/1 var(--num); letter-spacing: .06em; white-space: nowrap; }
-.slipout .qrcode { flex: none; width: 21mm; height: 21mm; }
+.slipout .qrcode { flex: none; }
 .slipout footer { margin-top: 2mm; font-size: .84em; text-align: center; }
 /* 出貨單標籤：方塊碼放右上角，下面整張都留給內容 */
 .slipout[data-size="big"] header { align-items: flex-start; } .slipout[data-size="big"] header img { width: 19mm; height: auto; } .slipout[data-size="big"] header img.plate { width: auto; height: 12mm; max-width: 24mm; }
-.slipout[data-size="big"][data-code] header { box-sizing: border-box; min-height: 20mm; padding-right: 28mm; } .slipout[data-size="big"][data-code] h2 { margin-right: 28mm; }
-.slipout[data-size="big"] .look { position: absolute; right: 5mm; top: 3mm; display: block; width: 25mm; margin: 0; padding: 0; border: 0; font-size: 2.6mm; line-height: 1.3; text-align: center; }
-.slipout[data-size="big"] .look .qrcode { display: block; width: 23mm; height: 23mm; margin: 0 auto .8mm; } .slipout[data-size="big"] .look b { font-size: 3.6mm; }
+.slipout[data-size="big"][data-code] header { box-sizing: border-box; min-height: calc(20mm / var(--z, 1)); padding-right: calc(27.5mm / var(--z, 1)); } .slipout[data-size="big"][data-code] h2 { margin-right: calc(27.5mm / var(--z, 1)); }
+.slipout[data-size="big"] .look { position: absolute; right: 5mm; top: 3mm; display: block; width: calc(25mm / var(--z, 1)); margin: 0; padding: 0; border: 0; font-size: 2.6mm; line-height: 1.3; text-align: center; }
+.slipout[data-size="big"] .look .qrcode { display: block; margin: 0 auto .8mm; } .slipout[data-size="big"] .look b { font-size: 3.6mm; }
 .slipout[data-size="big"] .ink { max-width: 50mm; height: 12mm; }
 
 .deedout { --f: 12pt; box-sizing: border-box; font-size: var(--f); line-height: 1.7; }

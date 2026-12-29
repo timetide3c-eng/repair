@@ -1,6 +1,6 @@
 // rent.js：拾機老闆管租用的店：開一家店、收月費、停用。只有拾機老闆的 Google 進得去，每次打開都要登入一次。
-import { byGoogle, cameBack, leaveFor, viaPage } from './google.js?v=37';
-import { AskBox, Auto, BackBar, Chips, DEMO, HOME_URL, KEEP, LATE, Logo, Modal, OWNED, RENT, Row, S, Slip, ToastBox, amt, ask, copy, dayAt, html, midnight, money, nowT, payName, render, set, setBackend, shopPage, showDate, toNum, toast, useEffect, useState, useStore, wall, ymd } from './core.js?v=37';
+import { byGoogle, cameBack, leaveFor, viaPage } from './google.js?v=38';
+import { AskBox, Auto, BackBar, Chips, DEMO, HOME_URL, KEEP, LATE, Logo, Modal, OWNED, RENT, Row, S, Slip, ToastBox, amt, ask, copy, dayAt, html, midnight, money, nowT, payName, render, set, setBackend, shopPage, showDate, toNum, toast, useEffect, useState, useStore, wall, ymd } from './core.js?v=38';
 
 // 看得到的只有「哪一家店、租到哪一天、收過多少」，店家自己的客戶和帳這裡看不到（firestore-rent.rules）。
 
@@ -14,7 +14,7 @@ export const months = (t, n) => { const d = wall(t), y = d.getUTCFullYear(), m =
 // ═════════ 資料 ═════════
 
 async function real() {
-  const fb = await import('./lib-firebase.js?v=37'), { apiKey, authDomain, projectId, appId } = RENT;
+  const fb = await import('./lib-firebase.js?v=38'), { apiKey, authDomain, projectId, appId } = RENT;
   const app = fb.initializeApp({ apiKey, authDomain, projectId, appId }, 'rent'), db = fb.initializeFirestore(app, { ignoreUndefinedProperties: true });
   const auth = fb.initializeAuth(app, { persistence: fb.inMemoryPersistence, popupRedirectResolver: fb.browserPopupRedirectResolver });
   const plain = (d) => ({ id: d.id, ...Object.fromEntries(Object.entries(d.data({ serverTimestamps: 'estimate' })).map(([k, v]) => [k, v instanceof fb.Timestamp ? v.toMillis() : v])) });
@@ -169,7 +169,7 @@ function Shop({ x }) {
         <${Row} label="店名" hint="這裡是你看的。客人看到的店名他自己在設定裡改"><${Auto} value=${x.name} maxlength="20" onSave=${(name) => (name ? edit(x, { name }) : false)} /></${Row}>
         <${Row} label="老闆的 Google" hint="他換信箱或換人接手才改。換人接手的話，新老闆第一次登入以後，要到「設定」的「員工」把原本老闆的帳號刪掉，他才進不來"><${Auto} value=${x.owner} maxlength="80" onSave=${(v) => { const owner = v.trim().toLowerCase(); return /^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/.test(owner) ? edit(x, { owner }) : false; }} /></${Row}></div></div>
     <div class="sheet links"><div class="sec"><h3>他的網址<button class="btn small" onClick=${() => setDlg('hello')}>傳給他</button></h3>${[['後台', u.admin], ['客人填維修單', u.form], ['客人查紀錄', u.my], ['首頁，上面三個都從這裡進去', u.home]].map(([name, url]) => html`<p key=${name}><small>${name}</small><a class="n" href=${url} target="_blank" rel="noopener">${url.replace(/^https?:\/\//, '')}</a></p>`)}
-      <p class="fine" style="border:0;padding-bottom:0">${named[x.id] ? `貼到 LINE，卡片寫的是「${named[x.id].name}」。他換了店名或 LOGO，一小時內會自動跟著換。` : '貼到 LINE，卡片現在先寫「手機維修」。他的店名和 LOGO 一小時內會自動做好，這裡會換成他自己的網址，等那個好了再傳給他比較好。'}</p><p class="fine" style="border:0;padding-bottom:14px">${deal === undefined ? '' : deal ? `${showDate(deal.at)} ${deal.who} 同意了租用約定。` : '他還沒設定帳號，也還沒同意租用約定。'}</p></div></div>
+      <p class="fine" style="border:0;padding-bottom:0">${named[x.id] ? `貼到 LINE，卡片寫的是「${named[x.id].name}」。他換了店名或 LOGO，會自動跟著換，最慢可能要半天。` : '貼到 LINE，卡片現在先寫「手機維修」。他的店名和 LOGO 會自動做好，最慢可能要半天，好了這裡會換成他自己的網址，等那個好了再傳給他比較好。'}</p><p class="fine" style="border:0;padding-bottom:14px">${deal === undefined ? '' : deal ? `${showDate(deal.at)} ${deal.who} 同意了租用約定。` : '他還沒設定帳號，也還沒同意租用約定。'}</p></div></div>
     <div class="sheet pays"><div class="sec"><h3>收過的月費</h3>${pays.length ? pays.map((p, i) => html`<div class="pay" key=${p.t}><span>${showDate(p.t)}　${p.n} 個月，${payName(p.by)}<br /><small>續到 ${showDate(p.until)}</small></span><span><b class="n">${money(p.amount)}</b>${i === 0 && html` <button class="plain" onClick=${undo}>拿掉</button>`}</span></div>`) : html`<p class="fine" style="padding-bottom:14px">還沒收過。</p>`}</div></div>
     <div class="sheet"><div class="sec"><h3>停用</h3>
       ${x.shut ? html`<p>整個鎖住了，他什麼都看不到。資料還在。</p><div class="acts" style="padding:8px 0 16px"><button class="btn line" onClick=${() => turn({ shut: false, off: true }, `${x.name}改成只能看？`, '他可以看以前的資料、匯出，但不能改。', '改成只能看')}>改成只能看</button><button class="btn line" onClick=${() => turn({ shut: false, off: false }, `${x.name}恢復正常？`, `照原本的，租到 ${showDate(x.until)}。`, '恢復')}>恢復正常</button></div>`

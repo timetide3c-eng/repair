@@ -1,9 +1,9 @@
 // paper.js：列印。收據（感熱紙或一般紙）、讓渡書、櫃檯立牌。標籤在 label.js
-import { Logo, Modal, OPEN, Row, S, backend, buyOf, countOf, customerOf, device, dueOf, gotOf, html, money, nowT, pad, payName, paysOf, sameStore, set, shopAt, shopKey, showDate, showPhone, storeAt, tagOf, tail, toast, useEffect, useState, useStore, wall, warrantyEnd, isCare, isFree } from './core.js?v=37';
-import { LabelButton, LabelSettings, SLIPS, Sizes, slipTag, ticketTag, useLabel } from './label.js?v=37';
-import { Ink, agreeText, checkRows } from './check.js?v=37';
-import { batteryText, phoneName } from './phones.js?v=37';
-import { checkSet, codeOf, linkOf } from './cards.js?v=37';
+import { Logo, Modal, OPEN, Row, S, backend, buyOf, countOf, customerOf, device, dueOf, gotOf, html, money, nowT, pad, payName, paysOf, sameStore, set, shopAt, shopKey, showDate, showPhone, storeAt, tagOf, tail, toast, useEffect, useState, useStore, wall, warrantyEnd, isCare, isFree } from './core.js?v=38';
+import { LabelButton, LabelSettings, SLIPS, Sizes, inkOf, makeCode, sideOf, slipTag, ticketTag, useLabel } from './label.js?v=38';
+import { Ink, agreeText, checkRows } from './check.js?v=38';
+import { batteryText, phoneName } from './phones.js?v=38';
+import { checkSet, codeOf, linkOf, scanOf } from './cards.js?v=38';
 
 // 用的是瀏覽器自己的列印，電腦裝得起來的印表機都能用。用什麼紙每台裝置自己記，因為每台接的印表機不一樣。
 
@@ -32,7 +32,7 @@ export async function printOut(body, { w, h, margin = 0, fit, area = [w, h] } = 
     one.style.width = `${area[0]}mm`;
     for (let f = fit[0]; f >= fit[1]; f -= 0.25) { one.style.setProperty('--f', `${f}pt`); if (tall() <= area[1] - 0.5) break; }
     let z = 1;
-    while (tall() * z > area[1] - 0.5 && z > 0.4) { z -= 0.02; one.style.width = `${area[0] / z}mm`; }
+    while (tall() * z > area[1] - 0.5 && z > 0.4) { z -= 0.02; one.style.width = `${area[0] / z}mm`; one.style.setProperty('--z', z); }
     if (z < 1) one.style.zoom = z; // 字縮到最小還是放不下，就整張等比例縮
   }
   if (w && !h) h = Math.max(Math.ceil(tall()) + 6, w + 1);
@@ -57,10 +57,17 @@ export function PrintRoom() {
 
 export function useQr(text) {
   const [svg, setSvg] = useState(null);
-  useEffect(() => { let on = true; import('./lib-qr.js?v=37').then((m) => on && setSvg(m.qrSvg(text))); return () => { on = false; }; }, [text]);
+  useEffect(() => { let on = true; import('./lib-qr.js?v=38').then((m) => on && setSvg(m.qrSvg(text))); return () => { on = false; }; }, [text]);
   return svg && html`<svg viewBox=${`0 0 ${svg.size} ${svg.size}`} role="img" aria-label="客人填單 QR 碼" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff" /><path d=${svg.path} fill="#000" /></svg>`;
 }
-const qrOf = async (text) => { const { qrSvg } = await import('./lib-qr.js?v=37'), q = qrSvg(text); return html`<svg class="qrcode" viewBox=${`3 3 ${q.size - 6} ${q.size - 6}`} shape-rendering="crispEdges" aria-hidden="true"><path d=${q.path} /></svg>`; };
+// 單子上的方塊碼。一格要剛好是整數個點（收據機、標籤機都是一毫米 8 個點），印出來每格才會一樣寬。max：最寬幾毫米。字縮小的時候它不跟著縮（--z）
+const qrOf = async (text) => {
+  const code = await makeCode(text);
+  return (max) => {
+    const side = sideOf(code, max), u = (side * 8) / (code.n + 2), long = `calc(${side}mm / var(--z, 1))`;
+    return html`<svg class="qrcode" viewBox=${`0 0 ${side * 8} ${side * 8}`} style=${`width:${long};height:${long}`} shape-rendering="crispEdges" aria-hidden="true"><path d=${inkOf(code, u).map(([x, y, w, h]) => `M${x + u} ${y + u}h${w}v${h}h-${w}z`).join('')} /></svg>`;
+  };
+};
 
 // ═════════ 收據 ═════════
 
@@ -75,7 +82,7 @@ function Receipt({ size, wide, title, no, blocks, words, sign, name, foot, code,
     ${blocks.filter((b) => b.length).map((rows, i) => html`<${Rows} key=${i} rows=${rows} />`)}
     ${words && html`<div class="words">${words.split('\n').filter((x) => x.trim()).map((x, i) => html`<p key=${i}>${x}</p>`)}</div>`}
     ${sign !== undefined && html`<div class="signed"><span>${name || '客人'} 簽名</span>${sign ? html`<${Ink} sign=${sign} />` : html`<i></i>`}</div>`}
-    ${code && html`<div class="look">${code.qr}<div><p>掃碼看${size === 'big' ? '進度' : '維修進度、花費和保固'}</p><p>${code.text ? html`${size === 'big' ? '' : '第一次用，'}查詢碼 <b>${code.text}</b>` : '用你的電話和密碼登入'}</p></div></div>`}
+    ${code && html`<div class="look">${code.qr(size === 'big' ? Math.min(23.4, wide * 0.26) : size === '58' ? 23.4 : 27.2)}<div><p>掃碼看${size === 'big' ? '進度' : '維修進度、花費和保固'}</p><p>${code.text ? html`${size === 'big' ? '' : '第一次用，'}查詢碼 <b>${code.text}</b>` : '用你的電話和密碼登入'}</p></div></div>`}
     <footer>${[foot].flat().filter(Boolean).map((x, i) => html`<p key=${i}>${x}</p>`)}</footer></div>`;
 }
 // 標籤機要先畫成圖，回傳「怎麼畫」，按鈕再接著問大小、送出去
@@ -89,7 +96,7 @@ async function lookup(who) {
   if (!linkOf(who)) return null;
   await Promise.race([checkSet(who), new Promise((ok) => setTimeout(ok, 1500))]);
   const c = S.byCustomer.get(who.id) || who;
-  return { text: codeOf(c), link: linkOf(c), qr: await qrOf(linkOf(c)) };
+  return { text: codeOf(c), link: linkOf(c), scan: scanOf(c), qr: await qrOf(scanOf(c)) };
 }
 const NOTE = '這張是明細，不是統一發票。';
 const who = (c) => [c.name || '沒留姓名', c.phone && `末三碼 ${tail(c.phone)}`].filter(Boolean).join('　');
@@ -165,7 +172,7 @@ export const formOut = (d, h) => printOut(html`<div class="deedout" data-size=${
 // ═════════ 立牌 ═════════
 
 const Stand = ({ qr, name, title, sub }) => html`<div class="card"><${Logo} big /><h1>${title}</h1>${qr}<p>${sub}</p><p><b>${name}</b></p></div>`;
-export const standOut = async (url, name, title, sub) => printOut(html`<${Stand} qr=${await qrOf(url)} name=${name} title=${title} sub=${sub} />`, sheet(10, [12, 12]));
+export const standOut = async (url, name, title, sub) => { const { path, size } = (await import('./lib-qr.js?v=38')).qrSvg(url), qr = html`<svg viewBox=${`3 3 ${size - 6} ${size - 6}`} shape-rendering="crispEdges" aria-hidden="true"><path d=${path} /></svg>`; return printOut(html`<${Stand} qr=${qr} name=${name} title=${title} sub=${sub} />`, sheet(10, [12, 12])); }; // 這一張的方塊碼很大，跟著整張縮放就好
 
 // ═════════ 按鈕和設定 ═════════
 

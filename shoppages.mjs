@@ -6,7 +6,7 @@
 // 內容都是從拾機自己的那幾頁（index、form、my、mall、sell、admin）來的，不要直接改產生出來的。
 //
 // --fetch：先到資料庫看每一家現在的店名和 LOGO，更新 shops.json 和卡片的圖。店名和 LOGO 本來就是大家看得到的。
-// GitHub 上的自動工作（.github/workflows/cards.yml）每 15 分鐘、還有每次上傳新版以後，都會跑一次 --fetch，有變才存回去。
+// GitHub 上的自動工作（.github/workflows/cards.yml）排每 15 分鐘（實際上 GitHub 常拖好幾個小時）、還有每次上傳新版以後，都會跑一次 --fetch，有變才存回去。
 // 所以平常不用自己跑，也不要手動改 shops.json 和每一家的資料夾。
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -110,7 +110,7 @@ function make(from, shop) {
   swap('<link rel="icon" href="icon.svg" type="image/svg+xml">', `<link rel="icon" href="${icon}">`);
   swap('<link rel="apple-touch-icon" href="apple-touch-icon.png">', `<link rel="apple-touch-icon" href="${icon}">`);
   swap('<link rel="manifest" href="site.webmanifest">\n', '', false);
-  if (home && !shop) swap("location.replace('admin.html' + location.search + location.hash)", "location.replace('shop-admin.html' + location.search + location.hash)"); // 掃標籤進來的
+  if (home && !shop) swap("location.replace('admin.html' + location.search + h)", "location.replace('shop-admin.html' + location.search + h)"); // 掃標籤進來的
   // 店名和 LOGO 等程式換上去，之前先空著
   page = page.replace(/<img data-shop="logo" src="logo\.svg" alt="拾機"[^>]*>/g, '<span class="plate one" data-shop="logo"></span>').replace(/(<(h1|p) data-shop="name">).*?(<\/\2>)/g, '$1　$3').replace(/(<span data-shop="name">).*?(<\/span>)/g, '$1店家$2');
   if (shop) {
