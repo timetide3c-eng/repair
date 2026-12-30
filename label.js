@@ -1,7 +1,7 @@
 // label.js：標籤。先畫成一張黑白圖，再看怎麼印：直接傳給精臣標籤機、存成圖片給精臣的 App，或用瀏覽器的列印視窗
-import { Chips, Modal, Row, S, TENANT, buyOf, customerOf, cx, device, digits, html, shopAt, showDate, tagUrl, tail, toast, useEffect, useState, isCare, vendorName } from './core.js?v=39';
-import { keep, prefs, printOut } from './paper.js?v=39';
-import { batteryText } from './phones.js?v=39';
+import { Chips, Modal, Row, S, TENANT, buyOf, customerOf, cx, device, digits, html, shopAt, showDate, tagUrl, tail, toast, useEffect, useState, isCare, vendorName } from './core.js?v=40';
+import { keep, prefs, printOut } from './paper.js?v=40';
+import { batteryText } from './phones.js?v=40';
 
 // ═════════ 條碼 ═════════
 
@@ -21,7 +21,7 @@ export function code128(text) {
 // ═════════ 方塊碼 ═════════
 
 // 標籤機一毫米 8 個點。一格要剛好是整數個點，不然有的格子寬、有的窄；而且至少 4 個點，3 個點以下熱一點就黏在一起，手機讀不出來
-export const makeCode = async (text) => (await import('./lib-qr.js?v=39')).qrSvg(text, 'L');
+export const makeCode = async (text) => (await import('./lib-qr.js?v=40')).qrSvg(text, 'L');
 // 最寬 max 毫米的地方放得下多大的方塊碼（含四周一格白邊）。most：一格最多幾個點
 export const sideOf = (code, max, most = 9) => ((code.n + 2) * Math.max(1, Math.min(most, Math.floor((max * 8) / (code.n + 2) + 1e-6)))) / 8;
 // 熱感紙印出來的黑點會往外暈，所以黑色的右邊和下面先少印一個點，暈開剛好補滿。回傳一塊一塊 [左, 上, 寬, 高]，單位是點，u：一格幾個點
@@ -99,7 +99,7 @@ const titleOf = (h) => { const t = S.shop.tag || TAG; return h.kind === '全新'
 export async function phoneTag(h, W, H, k) {
   const s = Math.min(W / 40, H / 30), ox = (W - 40 * s) / 2, oy = (H - 30 * s) / 2, p = pen(W, H, k), { c } = p, X = (v) => ox + v * s, Y = (v) => oy + v * s;
   frame(p, X(1.3), Y(0.7), 37.4 * s, 7 * s, s);
-  const title = titleOf(h), { GLYPH } = await import('./lib-title.js?v=39');
+  const title = titleOf(h), { GLYPH } = await import('./lib-title.js?v=40');
   if ([...title].every((ch) => GLYPH[ch])) {
     const size = Math.min(5, 32 / title.length), gap = size * 0.02, all = title.length * (size + gap) - gap;
     [...title].forEach((ch, i) => { c.save(); c.translate(X(20 - all / 2 + i * (size + gap)) * k, Y(4.2 - size / 2) * k); c.scale((size * s * k) / 500, (size * s * k) / 500); const path = new Path2D(GLYPH[ch]); c.fill(path); c.lineWidth = k > 12 ? 9 : 3; c.lineJoin = 'round'; c.stroke(path); c.restore(); });
@@ -283,7 +283,7 @@ let printer = null, device0 = null, nap; // printer：連著的那一台。devic
 async function reach(way) {
   if (printer?.way === way && printer.at.isConnected()) return printer.at;
   await printer?.at.disconnect().catch(() => {});
-  const lib = await import('./lib-niimbot.js?v=39');
+  const lib = await import('./lib-niimbot.js?v=40');
   let at;
   if (way === 'usb') {
     at = new lib.NiimbotSerialClient();
@@ -299,7 +299,7 @@ async function reach(way) {
 }
 async function sendTo(way, cv, n = 1) {
   clearTimeout(nap);
-  const at = await reach(way), { ImageEncoder, PageColorType } = await import('./lib-niimbot.js?v=39');
+  const at = await reach(way), { ImageEncoder, PageColorType } = await import('./lib-niimbot.js?v=40');
   const task = at.protocol.newPrintTask(at.getPrintTaskType() || 'B1', { totalPages: n, density: at.getModelMetadata()?.densityDefault || 3, statusPollIntervalMs: 200, statusTimeoutMs: 8000 });
   try {
     await task.printInit();
@@ -382,7 +382,7 @@ function PicBox({ files, onClose }) {
 function LabelDialog({ of, draw, many, each = '跟庫存一樣', onClose, onGo }) {
   const [n, setN] = useState('1'), count = Math.min(200, Math.max(1, +n || 1)), direct = (w) => w === 'usb' || w === 'ble', pages = [draw].flat();
   const p = prefs(), slip = of !== 'label', [size, setSize] = useState(p[of] || p.label || '40×30'), [way, setWay] = useState(usable(p.way) ? p.way : first());
-  useEffect(() => { if (USB || BLE) import('./lib-niimbot.js?v=39').catch(() => {}); }, []);
+  useEffect(() => { if (USB || BLE) import('./lib-niimbot.js?v=40').catch(() => {}); }, []);
   return html`<${Modal} title=${slip ? '印在標籤紙上' : pages.length > 1 ? `印標籤，共 ${pages.length} 張` : '印標籤'} onClose=${onClose} end=${html`<button class="btn full" onClick=${() => { keep({ [of]: size, way }); onGo(size, way, direct(way) ? count : 1); }}>${way === 'image' ? '存成圖片' : many != null && direct(way) ? `印 ${count} 張` : '印出來'}</button>`}>
     <${Preview} draw=${pages[0]} size=${size} />${pages.length > 1 && html`<p class="fine" style="margin:-6px 0 6px">這是第 1 張。一件一張，會一次印完。</p>`}
     ${many != null && direct(way) && html`<h3 class="askh">印幾張</h3><div class="sizein"><input class="n" inputmode="numeric" aria-label="印幾張" value=${n} onInput=${(e) => setN(digits(e.target.value).slice(0, 3))} />${many > 1 && html`<button type="button" class="btn small line" onClick=${() => setN(String(Math.min(200, many)))}>${each}，${Math.min(200, many)} 張</button>`}</div>`}

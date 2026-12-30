@@ -1,5 +1,5 @@
 // inbox.js：客人送東西進來。手機回收同意書不用登入，送出以後連自己都讀不到；商城預訂要登入
-import { BASE, FIREBASE } from './config.js?v=39';
+import { BASE, FIREBASE } from './config.js?v=40';
 
 const root = ['projects', FIREBASE.projectId, 'databases/(default)/documents'].join('/'), path = (...p) => [root, ...BASE, ...p].join('/');
 const typed = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'number' ? { integerValue: String(v) } : typeof v === 'boolean' ? { booleanValue: v } : { stringValue: v }]));

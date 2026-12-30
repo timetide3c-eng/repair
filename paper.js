@@ -1,9 +1,9 @@
 // paper.js：列印。收據（感熱紙或一般紙）、讓渡書、櫃檯立牌。標籤在 label.js
-import { Logo, Modal, OPEN, Row, S, backend, buyOf, countOf, customerOf, device, dueOf, gotOf, html, money, nowT, pad, payName, paysOf, sameStore, set, shopAt, shopKey, showDate, showPhone, storeAt, tagOf, tail, toast, useEffect, useState, useStore, wall, warrantyEnd, isCare, isFree } from './core.js?v=39';
-import { LabelButton, LabelSettings, SLIPS, Sizes, inkOf, makeCode, sideOf, slipTag, ticketTag, useLabel } from './label.js?v=39';
-import { Ink, agreeText, checkRows } from './check.js?v=39';
-import { batteryText, phoneName } from './phones.js?v=39';
-import { checkSet, codeOf, linkOf, scanOf } from './cards.js?v=39';
+import { Logo, Modal, OPEN, Row, S, backend, buyOf, countOf, customerOf, device, dueOf, gotOf, html, money, nowT, pad, payName, paysOf, sameStore, set, shopAt, shopKey, showDate, showPhone, storeAt, tagOf, tail, toast, useEffect, useState, useStore, wall, warrantyEnd, isCare, isFree } from './core.js?v=40';
+import { LabelButton, LabelSettings, SLIPS, Sizes, inkOf, makeCode, sideOf, slipTag, ticketTag, useLabel } from './label.js?v=40';
+import { Ink, agreeText, checkRows } from './check.js?v=40';
+import { batteryText, phoneName } from './phones.js?v=40';
+import { checkSet, codeOf, linkOf, scanOf } from './cards.js?v=40';
 
 // 用的是瀏覽器自己的列印，電腦裝得起來的印表機都能用。用什麼紙每台裝置自己記，因為每台接的印表機不一樣。
 
@@ -57,7 +57,7 @@ export function PrintRoom() {
 
 export function useQr(text) {
   const [svg, setSvg] = useState(null);
-  useEffect(() => { let on = true; import('./lib-qr.js?v=39').then((m) => on && setSvg(m.qrSvg(text))); return () => { on = false; }; }, [text]);
+  useEffect(() => { let on = true; import('./lib-qr.js?v=40').then((m) => on && setSvg(m.qrSvg(text))); return () => { on = false; }; }, [text]);
   return svg && html`<svg viewBox=${`0 0 ${svg.size} ${svg.size}`} role="img" aria-label="客人填單 QR 碼" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff" /><path d=${svg.path} fill="#000" /></svg>`;
 }
 // 單子上的方塊碼。一格要剛好是整數個點（收據機、標籤機都是一毫米 8 個點），印出來每格才會一樣寬。max：最寬幾毫米。字縮小的時候它不跟著縮（--z）
@@ -172,7 +172,7 @@ export const formOut = (d, h) => printOut(html`<div class="deedout" data-size=${
 // ═════════ 立牌 ═════════
 
 const Stand = ({ qr, name, title, sub }) => html`<div class="card"><${Logo} big /><h1>${title}</h1>${qr}<p>${sub}</p><p><b>${name}</b></p></div>`;
-export const standOut = async (url, name, title, sub) => { const { path, size } = (await import('./lib-qr.js?v=39')).qrSvg(url), qr = html`<svg viewBox=${`3 3 ${size - 6} ${size - 6}`} shape-rendering="crispEdges" aria-hidden="true"><path d=${path} /></svg>`; return printOut(html`<${Stand} qr=${qr} name=${name} title=${title} sub=${sub} />`, sheet(10, [12, 12])); }; // 這一張的方塊碼很大，跟著整張縮放就好
+export const standOut = async (url, name, title, sub) => { const { path, size } = (await import('./lib-qr.js?v=40')).qrSvg(url), qr = html`<svg viewBox=${`3 3 ${size - 6} ${size - 6}`} shape-rendering="crispEdges" aria-hidden="true"><path d=${path} /></svg>`; return printOut(html`<${Stand} qr=${qr} name=${name} title=${title} sub=${sub} />`, sheet(10, [12, 12])); }; // 這一張的方塊碼很大，跟著整張縮放就好
 
 // ═════════ 按鈕和設定 ═════════
 

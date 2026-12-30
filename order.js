@@ -1,7 +1,7 @@
 // order.js：建議叫貨。不夠「要放幾個」的，照廠商分好，改好數量就能傳給廠商；每一樣要放幾個也在這裡填
-import { Auto, Head, Missing, Pane, S, adviseOf, can, canStock, copy, cx, daysAgo, device, finder, html, isAcc, lackOf, money, myName, nowT, onWay, save, shopAt, showDate, single, tagOf, up, usage, useState, vendorName } from './core.js?v=39';
-import { Part, goalText, usedText } from './stock.js?v=39';
-import { SnapButton } from './purchases.js?v=39';
+import { Auto, Head, Missing, Pane, S, adviseOf, can, canStock, copy, cx, daysAgo, device, finder, html, isAcc, lackOf, money, myName, nowT, onWay, save, shopAt, showDate, single, tagOf, up, usage, useState, vendorName } from './core.js?v=40';
+import { Part, goalText, usedText } from './stock.js?v=40';
+import { SnapButton } from './purchases.js?v=40';
 
 let mine = {}; // 自己改過的數量。看完別頁再回來還在，重新整理才會照建議重算
 const byName = (a, b) => a.name.localeCompare(b.name, 'zh-Hant', { numeric: true });
@@ -26,19 +26,23 @@ export function Orders({ id, q }) {
     save(list.map((p) => up('parts', p.id, { ordered: { qty: onWay(p) + nOf(p), at, by: myName() } })), `${list.length} 樣移到「叫了，還沒到」`, () => list.map((p) => up('parts', p.id, { ordered: p.ordered || null })));
     change(Object.fromEntries(Object.entries(num).filter(([key]) => !list.some((p) => p.id === key)))); setGave('');
   };
-  // 大數字是要叫幾個，旁邊加減。tools：最後一行右邊的小按鈕
-  const Card = (p, n, small, tint, about, step, tools) => html`<div class=${cx('slip want', !n && 'off', p.id === id && 'on')} key=${p.id} data-tint=${tint}><span class="stub"><b>${n}</b><small>${small}</small></span>
-    <div class="in"><a class="l1" href=${'#/o/' + p.id}><strong>${p.name}</strong></a><span class="l2">${[tagOf(p), ...about].filter(Boolean).join('，')}</span><div class="l2 used-n tail"><span>${usedText(p)}</span>${tools}</div></div>${step}</div>`;
+  // 大數字是要叫幾個，旁邊加減。tools：最後一行右邊的小按鈕，more：再下面一行
+  const Card = (p, n, small, tint, about, step, tools, more) => html`<div class=${cx('slip want', !n && 'off', p.id === id && 'on')} key=${p.id} data-tint=${tint}><span class="stub"><b>${n}</b><small>${small}</small></span>
+    <div class="in"><a class="l1" href=${'#/o/' + p.id}><strong>${p.name}</strong></a><span class="l2">${[tagOf(p), ...about].filter(Boolean).join('，')}</span><div class="l2 used-n tail"><span>${usedText(p)}</span>${tools}</div>${more}</div>${step}</div>`;
+  // 還沒填廠商的，當場選一家
+  const give = (p, v) => v && save([up('parts', p.id, { vendorId: v.id, vendor: v.name })], `移到「${v.name}」了`, () => [up('parts', p.id, { vendorId: p.vendorId || '', vendor: p.vendor || '' })]);
+  const Whose = (p) => html`<select class="whose" aria-label=${`${p.name} 跟哪一家叫`} value="" onChange=${(e) => give(p, S.byVendor.get(e.target.value))}><option value="">跟哪一家叫？</option>${[...S.vendors].sort(byName).map((v) => html`<option key=${v.id} value=${v.id}>${v.name}</option>`)}</select>`;
 
   return html`<section class="list"><${Head} title="庫存" sub="o" kw=${kw} setKw=${(v) => { setKw(v); setMax(80); }} hint="品名、機型、廠商" tab=${tab} setTab=${(t) => { setTab(t); setMax(80); }} action=${cost && html`<${SnapButton} />`}
       tabs=${[['want', '要叫的', want.length], ['sent', '叫了，還沒到', sent.length], ['goal', '每樣放幾個']]} />
     ${!k && tab === 'want' && html`${want.length > 0 && html`<p class="sum"><span>共 <b>${add(want, nOf)}</b> 個</span>${cost && html`<span>大約 <b>${money(worth(want, nOf))}</b></span>`}</p>`}
       ${waits.length > 0 && html`<p class="fine">有 ${waits.length} 張維修單在等料件，要叫的別漏了：${waits.slice(0, 8).map((t, i) => html`${i ? '、' : ''}<a href=${'#/t/' + t.id}>${device(t)}${t.issues?.length ? `（${t.issues.join('、')}）` : ''}</a>`)}</p>`}
       ${byVendor(want).map(([v, list]) => { const go = list.filter(nOf), text = orderText(v, go), told = gave === v + '~'; return html`<div key=${v}><div class="group"><span>${v || '還沒填廠商'}</span><span class="n">${add(list, nOf)}</span>${cost && html`<span class="muted n">${money(worth(list, nOf))}</span>`}</div>
-        ${!v && html`<p class="fine">點品名進去填廠商，下次就會自己分好。</p>`}
+        ${!v && html`<p class="fine">選一下跟哪一家叫，下次就會自己分好。新的廠商點品名進去填。</p>`}
         <div class="slips">${list.map((p) => { const n = nOf(p); return Card(p, n, n ? '個' : '這次不叫', p.qty <= 0 ? 'pink' : 'yellow', [p.qty > 0 ? `剩 ${p.qty} 個` : '沒貨了', goalText(p), onWay(p) > 0 && `已經叫了 ${onWay(p)} 個`, swap.get(p.id) > 0 && `另外 ${swap.get(p.id)} 個 NG 在退換`],
           html`<span class="step"><button aria-label=${`少叫一個 ${p.name}`} disabled=${n <= 0} onClick=${() => change({ ...num, [p.id]: n - 1 })}>−</button><button aria-label=${`多叫一個 ${p.name}`} onClick=${() => change({ ...num, [p.id]: n + 1 })}>＋</button></span>`,
-          stock && p.keep == null && html`<button class="plain" onClick=${() => save([setKeep(p, 0)], '以後不會再列這一樣', () => [up('parts', p.id, { keep: null, min: p.min || 0 })])}>不用囤</button>`); })}</div>
+          stock && p.keep == null && html`<button class="plain" onClick=${() => save([setKeep(p, 0)], '以後不會再列這一樣', () => [up('parts', p.id, { keep: null, min: p.min || 0 })])}>不用囤</button>`,
+          !v && stock && S.vendors.length > 0 && Whose(p)); })}</div>
         ${go.length > 0 && html`<div class="acts sendall"><a class=${cx('btn small', told && 'line')} href=${'https://line.me/R/share?text=' + encodeURIComponent(text)} target="_blank" rel="noopener" onClick=${() => setGave(v + '~')}>用 LINE 傳</a><button class="btn small line" onClick=${() => { copy(text, '清單已複製，貼給廠商就可以'); setGave(v + '~'); }}>複製清單</button>${stock && html`<button class=${cx('btn small', !told && 'line')} onClick=${single(() => ordered(go))}>這 ${go.length} 樣叫了</button>`}</div>${told && stock && html`<p class="fine">傳給廠商以後按「這 ${go.length} 樣叫了」，明天才不會又列一次。</p>`}`}</div>`; })}
       ${want.length === 0 && html`<div class="empty"><p>${all.length ? '現在沒有要叫的。用掉、賣掉，少於「每樣放幾個」的，就會自己列在這裡。' : '還沒有料件和配件。拍一張進貨單，系統會自己建好。'}</p></div>`}`}
     ${!k && tab === 'sent' && html`${sent.length > 0 && html`<p class="fine">貨到了就拍進貨單，或按「到貨了」，會自己從這裡拿掉。</p>`}

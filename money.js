@@ -1,7 +1,7 @@
 // money.js：錢的進出。報表和交班都從這裡算，兩邊的數字才會一樣。
-import { ALL, OPEN, PAY_NAMES, S, backend, can, customerOf, dayAt, device, dueOf, gotOf, hereStore, inStore, isCash, midnight, money, multi, myName, myStores, now, nowT, payName, paysOf, put, showDate, storeAt, up, vendorName, ymd } from './core.js?v=39';
-import { saleName } from './sales.js?v=39';
-import { phoneName } from './phones.js?v=39';
+import { ALL, OPEN, PAY_NAMES, S, backend, can, customerOf, dayAt, device, dueOf, gotOf, hereStore, inStore, isCash, midnight, money, multi, myName, myStores, now, nowT, payName, paysOf, put, showDate, storeAt, up, vendorName, ymd } from './core.js?v=40';
+import { saleName } from './sales.js?v=40';
+import { phoneName } from './phones.js?v=40';
 
 // 只知道日期的：當天記的用記的時間，事後補記的算那天中午。日期打到未來的，當作記的那天
 // 之後把日期改晚，記的時間也要跟著改成現在，不然會當成打到未來

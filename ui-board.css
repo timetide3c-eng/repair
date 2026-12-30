@@ -160,7 +160,7 @@
 [data-ui="board"] .want .step button { width: 48px; height: 44px; border-radius: 22px; }
 [data-ui="board"] .want.on { box-shadow: 0 0 0 3px var(--ink); }
 [data-ui="board"] .goals { padding: 4px 18px; }
-[data-ui="board"] .goal input { border-radius: 12px; }
+[data-ui="board"] .goal input, [data-ui="board"] .whose { border-radius: 12px; }
 [data-ui="board"] .goal strong { font-size: 18px; } [data-ui="board"] .goal small { font-size: 15px; }
 @media (min-width: 960px) {
   [data-ui="board"] .board, [data-ui="board"] .shell.open .board { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }

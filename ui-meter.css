@@ -106,8 +106,8 @@
 [data-ui="meter"] .fresh h2 { margin-bottom: 4px; font-size: 15px; }
 [data-ui="meter"] .fresh .slip:last-child { border-bottom: 0; }
 [data-ui="meter"] .want .step { padding: 6px 0; } [data-ui="meter"] .want.on { box-shadow: inset 3px 0 0 var(--amber); background: #453F3A; }
-[data-ui="meter"] .slip.want .l2.tail { display: flex; overflow: visible; white-space: normal; }
-[data-ui="meter"] .goals { padding: 0 2px; }
+[data-ui="meter"] .slip.want .l2 { flex: 1 0 100%; margin: 0; overflow: visible; white-space: normal; text-align: left; } [data-ui="meter"] .slip.want .l2.tail { display: flex; }
+[data-ui="meter"] .goals { padding: 0 2px; } [data-ui="meter"] .whose { flex: 1 0 100%; background: var(--bench-2); box-shadow: inset 0 0 0 1px var(--edge); }
 [data-ui="meter"] .goal input { background: var(--bench-2); box-shadow: inset 0 0 0 1px var(--edge); } [data-ui="meter"] .goal input::placeholder { color: #A79E92; } [data-ui="meter"] .goal input:focus { background: #2B2413; box-shadow: inset 0 0 0 2px var(--amber); }
 [data-ui="meter"] .fresh a.slip:hover, [data-ui="meter"] .fresh a.slip:hover .in { background: #4A3C20; }
 [data-ui="meter"] .fresh a.slip[aria-current], [data-ui="meter"] .fresh a.slip[aria-current] .in { background: #54441F; }

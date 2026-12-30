@@ -733,6 +733,7 @@ a.pick { color: inherit; text-decoration: none; }
 .want .step button { width: 46px; height: 42px; }
 .want .tail { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .want .tail .plain { flex: none; margin: -9px 0; padding: 9px 2px; min-height: 40px; }
+.whose { width: 100%; height: 46px; margin-top: 8px; padding: 0 12px; border: 0; border-radius: 6px; background: var(--grey-p); color: var(--ink); font-size: 16px; font-weight: 600; }
 .want.off .stub b, .want.off .stub small, .want.off strong { color: var(--ink-3); font-weight: 400; }
 .want.on { box-shadow: 0 0 0 2.5px var(--ink); }
 .goals { max-width: 760px; padding: 0 16px; }

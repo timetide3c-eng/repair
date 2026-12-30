@@ -1,11 +1,11 @@
 // stock.js：料件和配件的庫存。兩頁共用同一套畫面，網址 #/p 是料件、#/a 是配件
-import { ALL, Auto, BackBar, Chips, Head, Missing, Modal, NumberDialog, PART_CATS, Pane, Row, S, Slip, adviseOf, amt, ask, backend, can, canStock, countOf, cx, digits, elsewhere, finder, go, goalOf, gone, guessCat, html, inc, isAcc, keyOf, lackOf, money, multi, ngStage, norm, now, onWay, partMove, partPath, put, replace, save, showDate, showTime, storeName, tagOf, toNum, toast, up, usage, useEffect, useMemo, useState, vendorName, vendorOps, weekOf, ymd } from './core.js?v=39';
-import { PayChips, SnapButton, purchaseOps } from './purchases.js?v=39';
-import { MoveText, NgDialog } from './ng.js?v=39';
-import { SendPart, mayMove } from './stores.js?v=39';
-import { MallSec } from './shelf.js?v=39';
-import { LabelButton, partTag } from './label.js?v=39';
-import { FindScan } from './tickets.js?v=39';
+import { ALL, Auto, BackBar, Chips, Head, Missing, Modal, NumberDialog, PART_CATS, Pane, Row, S, Slip, adviseOf, amt, ask, backend, can, canStock, countOf, cx, digits, elsewhere, finder, go, goalOf, gone, guessCat, html, inc, isAcc, keyOf, lackOf, money, multi, ngStage, norm, now, onWay, partMove, partPath, put, replace, save, showDate, showTime, storeName, tagOf, toNum, toast, up, usage, useEffect, useMemo, useState, vendorName, vendorOps, weekOf, ymd } from './core.js?v=40';
+import { PayChips, SnapButton, purchaseOps } from './purchases.js?v=40';
+import { MoveText, NgDialog } from './ng.js?v=40';
+import { SendPart, mayMove } from './stores.js?v=40';
+import { MallSec } from './shelf.js?v=40';
+import { LabelButton, partTag } from './label.js?v=40';
+import { FindScan } from './tickets.js?v=40';
 
 // ═════════ 庫存 ═════════
 

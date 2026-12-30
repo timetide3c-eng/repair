@@ -1,9 +1,9 @@
 // core.js：後台各頁共用的工具、資料狀態、動作和小元件。
-import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=39';
-import { SHOP_NAME, SHORT, BRANDS, GUESS, ISSUES, MODELS, FIREBASE, OWNED, RENT, SELL_WORDS, TENANT, keyOf, pageUrl, shopKey, shopPage } from './config.js?v=39';
-import { sees } from './pass.js?v=39';
-import { firstOf, okLogo } from './shop.js?v=39';
-import { finder, norm } from './find.js?v=39';
+import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=40';
+import { SHOP_NAME, SHORT, BRANDS, GUESS, ISSUES, MODELS, FIREBASE, OWNED, RENT, SELL_WORDS, TENANT, keyOf, pageUrl, shopKey, shopPage } from './config.js?v=40';
+import { sees } from './pass.js?v=40';
+import { firstOf, okLogo } from './shop.js?v=40';
+import { finder, norm } from './find.js?v=40';
 export { html, render, finder, norm, useState, useEffect, useMemo, useRef, SHOP_NAME, SHORT, BRANDS, GUESS, ISSUES, MODELS, FIREBASE, OWNED, RENT, SELL_WORDS, TENANT, keyOf, pageUrl, shopKey, shopPage };
 
 export const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO;
@@ -509,12 +509,14 @@ const StoreSwitch = () => { const mine = myStores(); return !multi() ? null : mi
 // 全部一起看的時候，每一筆寫是哪一家店的
 export const tagOf = (x) => (S.store === ALL && multi() ? storeName(x.store) : '');
 
+// 換分頁就從頭看，不要停在剛剛捲到的地方
+const toTop = (el) => { const box = el.closest('.list'); if (box) box.scrollTop = 0; scrollTo(0, 0); };
 export function Head({ title, action, kw, setKw, hint, tabs, tab, setTab, sub, scan }) {
   return html`<div class="head">
     <${StoreSwitch} /><div class="head-top"><h1>${title}</h1>${action}</div>${sub && html`<${StockTabs} on=${sub} />`}
     ${setKw && html`<div class=${cx('find', scan && 'withscan')}><input type="search" enterkeyhint="search" autocomplete="off" aria-label=${'搜尋' + title} placeholder=${hint} value=${kw} onInput=${(e) => setKw(e.target.value)} />
       ${kw ? html`<button aria-label="清除搜尋" onClick=${() => setKw('')}>✕</button>` : scan}</div>`}
-    ${tabs && !kw && html`<div class="tabs">${tabs.filter(Boolean).map(([k, name, count]) => html`<button key=${k} aria-pressed=${tab === k ? 'true' : 'false'} onClick=${() => setTab(k)}>${name}${count != null && html`<span class="n">${count}</span>`}</button>`)}</div>`}
+    ${tabs && !kw && html`<div class="tabs">${tabs.filter(Boolean).map(([k, name, count]) => html`<button key=${k} aria-pressed=${tab === k ? 'true' : 'false'} onClick=${(e) => { setTab(k); toTop(e.currentTarget); }}>${name}${count != null && html`<span class="n">${count}</span>`}</button>`)}</div>`}
   </div>`;
 }
 
