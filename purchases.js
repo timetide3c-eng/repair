@@ -1,11 +1,11 @@
 // purchases.js：拍照進貨、進貨單、廠商
-import { Auto, BackBar, Chips, DateIn, Head, Missing, Modal, Pane, PayBy, Row, S, Slip, amt, anyPart, ask, backend, can, canStock, countOf, cx, dayAt, digits, findVendor, finder, go, gone, guessCat, html, inc, logged, matchPart, money, myName, ngStage, norm, now, nowT, partMove, partPath, payName, push, put, replace, save, showDate, showPhone, tagOf, toNum, up, useEffect, useMemo, useRef, useState, vendorName, vendorOps, ymd } from './core.js?v=38';
-import { counted } from './money.js?v=38';
-import { Lens, shrink } from './camera.js?v=38';
+import { Auto, BackBar, Chips, DateIn, Head, Missing, Modal, Pane, PayBy, Row, S, Slip, amt, anyPart, ask, backend, can, canStock, countOf, cx, dayAt, digits, findVendor, finder, go, gone, guessCat, html, inc, logged, matchPart, money, myName, ngStage, norm, now, nowT, onWay, partMove, partPath, payName, push, put, replace, save, showDate, showPhone, tagOf, toNum, up, useEffect, useMemo, useRef, useState, vendorName, vendorOps, ymd } from './core.js?v=39';
+import { counted } from './money.js?v=39';
+import { Lens, shrink } from './camera.js?v=39';
 
 // 進貨單 → 一次完成：廠商建檔、料件建檔或加庫存、更新進價、寫進出紀錄、存照片
 export function purchaseOps(f) {
-  const id = backend.newId(), v = vendorOps(f.vendor), ops = [...v.ops], items = [], made = new Map();
+  const id = backend.newId(), v = vendorOps(f.vendor), ops = [...v.ops], items = [], made = new Map(), owed = new Map();
   for (const it of f.items) {
     const key = norm(it.name), word = norm(it.slip || it.name);
     for (const p of S.parts) if (p.id !== it.partId && p.alias?.includes(word)) ops.push(up('parts', p.id, { alias: p.alias.filter((x) => x !== word) })); // 上次認成別的，這次改過來了
@@ -16,6 +16,7 @@ export function purchaseOps(f) {
       // 單子上的寫法跟庫存名稱不同時記下來，下次同一個寫法就會自動對到
       const known = S.byPart.get(partId);
       if (known && it.slip && norm(it.slip) !== norm(known.name)) patch.alias = push(norm(it.slip));
+      if (known?.ordered) { const left = (owed.get(partId) ?? known.ordered.qty) - it.qty; owed.set(partId, left); patch.ordered = left > 0 ? { ...known.ordered, qty: left } : null; } // 叫的到了，從「叫了，還沒到」扣掉
       ops.push(up('parts', partId, patch));
     } else {
       partId = backend.newId();
@@ -101,13 +102,16 @@ export function Purchases({ id }) {
     ${rows.length > max && html`<button class="btn line more" onClick=${() => setMax(max + 100)}>再看 ${Math.min(100, rows.length - max)} 張</button>`}
     ${rows.length === 0 && html`<div class="empty"><p>${k ? '找不到這張進貨單。' : tab === 'owe' ? '沒有欠款。' : tab === 'void' ? '沒有作廢的單。' : '還沒有進貨單。拍一張廠商給的單子就會自動建好。'}</p></div>`}
   </section>
-  <${Pane} id=${id} empty="點左邊的進貨單看內容">${id === 'new' ? html`<${NewPurchase} key=${S.route.q.get('s') || 'hand'} fromPhoto=${!!S.route.q.get('s')} />` : current ? html`<${Purchase} key=${id} x=${current} />` : html`<${Missing} what="這張進貨單" to="進貨單" />`}</${Pane}>`;
+  <${Pane} id=${id} empty="點左邊的進貨單看內容">${id === 'new' ? html`<${NewPurchase} key=${S.route.q.get('s') || S.route.q.get('o') || 'hand'} fromPhoto=${!!S.route.q.get('s')} />` : current ? html`<${Purchase} key=${id} x=${current} />` : html`<${Missing} what="這張進貨單" to="進貨單" />`}</${Pane}>`;
 }
 
 const blank = () => ({ key: some(), name: '', slip: '', qty: '1', cost: '', partId: '', maybe: '' });
 
 function NewPurchase({ fromPhoto }) {
-  const [f, setF] = useState({ vendor: '', no: '', date: ymd(), paid: true, payBy: 'cash', paidOn: '', total: null, extras: [], items: fromPhoto ? [] : [blank()] });
+  const [f, setF] = useState(() => {
+    const from = S.route.q.get('o'), came = from == null ? [] : S.parts.filter((p) => onWay(p) && vendorName(p) === from); // 「建議叫貨」的「到貨了」：叫的那幾樣先填好
+    return { vendor: from || '', no: '', date: ymd(), paid: true, payBy: 'cash', paidOn: '', total: null, extras: [], items: fromPhoto ? [] : came.length ? came.map((p) => ({ ...blank(), name: p.name, partId: p.id, qty: String(onWay(p)), cost: p.cost == null ? '' : String(p.cost) })) : [blank()] };
+  });
   const sent = useRef(false); // 連點兩下只算一次
   const [photo, setPhoto] = useState(''), [busy, setBusy] = useState(fromPhoto), [note, setNote] = useState(''), [err, setErr] = useState(''), [big, setBig] = useState(false);
   const change = (patch) => { setErr(''); setF((o) => ({ ...o, ...patch })); };

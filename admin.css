@@ -724,3 +724,25 @@ a.pick { color: inherit; text-decoration: none; }
 /* IMEI 15 碼在手機上要整個看得到 */
 @media (max-width: 480px) { .withbtn input.n { padding-left: 8px; padding-right: 4px; font-size: 16px; letter-spacing: -.02em; } }
 @media (pointer: coarse) { .entry .plain, .static .plain, .fine2 .plain, .sumline .plain { padding-top: 7px; padding-bottom: 7px; margin-top: -7px; margin-bottom: -7px; } .strip button { min-height: 36px; } .toast button { min-width: 44px; } }
+
+/* ── 建議叫貨 ── 大數字是要叫幾個，加減放在右邊 */
+.want { grid-template-columns: var(--stub) minmax(0, 1fr) auto; }
+.want a.l1 { color: inherit; text-decoration: none; }
+.want a.l1:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+.want .step { flex-direction: column-reverse; justify-content: center; gap: 6px; padding: 8px 10px 8px 0; }
+.want .step button { width: 46px; height: 42px; }
+.want .tail { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.want .tail .plain { flex: none; margin: -9px 0; padding: 9px 2px; min-height: 40px; }
+.want.off .stub b, .want.off .stub small, .want.off strong { color: var(--ink-3); font-weight: 400; }
+.want.on { box-shadow: 0 0 0 2.5px var(--ink); }
+.goals { max-width: 760px; padding: 0 16px; }
+.goal { display: grid; grid-template-columns: minmax(0, 1fr) 84px; align-items: center; gap: 14px; padding: 9px 0; border-top: 1px solid var(--rule); }
+.goal-top { margin: 0; border-top: 0; color: var(--ink-2); font-size: 14px; } .goal-top b { text-align: center; color: var(--ink); }
+.goal a { display: block; padding: 3px 0; color: inherit; text-decoration: none; }
+.goal strong { display: block; font-size: 16px; line-height: 1.35; }
+.goal small { display: block; color: var(--ink-2); font-size: 14px; line-height: 1.45; }
+.goal input { width: 84px; height: 46px; padding: 0 6px; border: 0; border-radius: 6px; background: var(--grey-p); color: var(--ink); font-size: 20px; font-weight: 700; text-align: center; }
+.goal input::placeholder { font-weight: 400; color: #5A6A74; }
+.goal input:focus { outline: 0; background: var(--amber-l); }
+.goal.on a strong { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 380px) { .goal { grid-template-columns: minmax(0, 1fr) 68px; gap: 10px; } .goal input { width: 68px; } }

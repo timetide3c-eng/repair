@@ -153,7 +153,15 @@
 }
 [data-ui="board"] .col[data-tint="mat"] > .group, [data-ui="board"] .col[data-tint="mat"] > .group .n { color: #fff; }
 [data-ui="board"] .col[data-tint="amber"] > .group { background: var(--amber); }
-[data-ui="board"] .shell:is([data-tab="p"], [data-tab="a"]) .slip .stub { justify-content: flex-start; gap: 8px; }
+[data-ui="board"] .shell:is([data-tab="p"], [data-tab="a"], [data-tab="o"]) .slip .stub { justify-content: flex-start; gap: 8px; }
+[data-ui="board"] .want { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; }
+[data-ui="board"] .want { grid-template-rows: auto 1fr; } [data-ui="board"] .want .in { grid-column: 1 / -1; grid-row: 2; justify-content: flex-start; }
+[data-ui="board"] .want .step { flex-direction: row; gap: 8px; padding: 0; }
+[data-ui="board"] .want .step button { width: 48px; height: 44px; border-radius: 22px; }
+[data-ui="board"] .want.on { box-shadow: 0 0 0 3px var(--ink); }
+[data-ui="board"] .goals { padding: 4px 18px; }
+[data-ui="board"] .goal input { border-radius: 12px; }
+[data-ui="board"] .goal strong { font-size: 18px; } [data-ui="board"] .goal small { font-size: 15px; }
 @media (min-width: 960px) {
   [data-ui="board"] .board, [data-ui="board"] .shell.open .board { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
   [data-ui="board"] .shell.open .board { grid-auto-columns: minmax(230px, 1fr); overflow-x: auto; padding-bottom: 12px; }

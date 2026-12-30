@@ -1,9 +1,9 @@
 // demo.js：示範模式（admin.html?demo）。全部是假資料，只存在這個瀏覽器，不會連到真的資料庫。
-import { SELL_WORDS, SHOP_NAME, TENANT, keyOf, shopKey } from './config.js?v=38';
-import { mark, markOf } from './idphoto.js?v=38';
-import { DEMO_NAME, DEMO_STORES } from './shop.js?v=38';
-import { HIDDEN, cut, hideCosts } from './costs.js?v=38';
-import { PERMS, accountOf, sees } from './pass.js?v=38';
+import { SELL_WORDS, SHOP_NAME, TENANT, keyOf, shopKey } from './config.js?v=39';
+import { mark, markOf } from './idphoto.js?v=39';
+import { DEMO_NAME, DEMO_STORES } from './shop.js?v=39';
+import { HIDDEN, cut, hideCosts } from './costs.js?v=39';
+import { PERMS, accountOf, sees } from './pass.js?v=39';
 
 const TWO = /[?&]stores/.test(location.search); // ?demo&stores：兩家店的樣子
 const KEY = shopKey(TWO ? 'shiji-demo-8-two' : 'shiji-demo-8'), BOX = Object.fromEntries(['intakes', 'sells', 'orders', 'idpics', 'shelf', 'mallpics'].map((k) => [k, shopKey(`shiji-demo-${k}${TWO ? '-two' : ''}`)])), WHO = shopKey('shiji-demo-who');
@@ -29,26 +29,26 @@ function seed() {
   ].map(([id, name, phone, line, note], i) => ({ id, name, phone, line, note, createdAt: at(200 - i * 12), updatedAt: at(i) }));
 
   const parts = [
-    ['p1', 'iPhone 13 螢幕（原廠拆機）', '螢幕', 'iPhone 13', 3, 2, 2100, 3600, 'A1'],
+    ['p1', 'iPhone 13 螢幕（原廠拆機）', '螢幕', 'iPhone 13', 3, 5, 2100, 3600, 'A1'],
     ['p2', 'iPhone 13 Pro 螢幕（原廠拆機）', '螢幕', 'iPhone 13 Pro', 1, 2, 4200, 6500, 'A1'],
-    ['p3', 'iPhone 14 螢幕（副廠 OLED）', '螢幕', 'iPhone 14', 4, 2, 1500, 3200, 'A2'],
+    ['p3', 'iPhone 14 螢幕（副廠 OLED）', '螢幕', 'iPhone 14', 4, null, 1500, 3200, 'A2'],
     ['p4', 'iPhone 15 Pro 螢幕（原廠拆機）', '螢幕', 'iPhone 15 Pro', 0, 1, 6800, 9800, 'A2'],
-    ['p5', 'iPhone 12／12 Pro 螢幕（副廠 OLED）', '螢幕', 'iPhone 12、iPhone 12 Pro', 5, 2, 1100, 2600, 'A2'],
-    ['p6', 'iPhone 11 電池', '電池', 'iPhone 11', 6, 3, 280, 990, 'B1'],
-    ['p7', 'iPhone 12 電池', '電池', 'iPhone 12', 4, 3, 320, 1190, 'B1'],
-    ['p8', 'iPhone 13 電池', '電池', 'iPhone 13', 2, 3, 360, 1290, 'B1'],
-    ['p9', 'iPhone 14 Pro 電池', '電池', 'iPhone 14 Pro', 5, 2, 480, 1590, 'B1'],
-    ['p10', 'iPhone 12 充電孔排線', '充電孔', 'iPhone 12', 3, 1, 260, 1200, 'C1'],
-    ['p11', 'Samsung S23 Type-C 充電小板', '充電孔', 'Galaxy S23', 2, 1, 350, 1400, 'C1'],
-    ['p12', 'iPhone 13 Pro 後鏡頭玻璃', '鏡頭', 'iPhone 13 Pro、iPhone 13 Pro Max', 8, 3, 60, 600, 'C2'],
-    ['p13', 'iPhone 14 背蓋玻璃（黑）', '背蓋', 'iPhone 14', 2, 1, 420, 1800, 'D1'],
+    ['p5', 'iPhone 12／12 Pro 螢幕（副廠 OLED）', '螢幕', 'iPhone 12、iPhone 12 Pro', 5, null, 1100, 2600, 'A2'],
+    ['p6', 'iPhone 11 電池', '電池', 'iPhone 11', 6, null, 280, 990, 'B1'],
+    ['p7', 'iPhone 12 電池', '電池', 'iPhone 12', 4, null, 320, 1190, 'B1'],
+    ['p8', 'iPhone 13 電池', '電池', 'iPhone 13', 2, 4, 360, 1290, 'B1'],
+    ['p9', 'iPhone 14 Pro 電池', '電池', 'iPhone 14 Pro', 5, 0, 480, 1590, 'B1'],
+    ['p10', 'iPhone 12 充電孔排線', '充電孔', 'iPhone 12', 3, null, 260, 1200, 'C1'],
+    ['p11', 'Samsung S23 Type-C 充電小板', '充電孔', 'Galaxy S23', 2, null, 350, 1400, 'C1'],
+    ['p12', 'iPhone 13 Pro 後鏡頭玻璃', '鏡頭', 'iPhone 13 Pro、iPhone 13 Pro Max', 8, null, 60, 600, 'C2'],
+    ['p13', 'iPhone 14 背蓋玻璃（黑）', '背蓋', 'iPhone 14', 2, null, 420, 1800, 'D1'],
     ['p14', '螢幕防水膠（通用）', '耗材', '', 24, 10, 15, null, '工作桌'],
-    ['p15', 'iPhone 13／14 滿版玻璃貼', '配件', '', 18, 5, 45, 390, '櫃台'],
-    ['p16', 'iPhone 15 滿版玻璃貼', '配件', '', 9, 5, 45, 390, '櫃台'],
-    ['p17', 'Type-C 快充線 1 米', '配件', '', 12, 4, 60, 290, '櫃台'],
-    ['p18', '20W 充電頭', '配件', '', 3, 4, 150, 490, '櫃台'],
-    ['p19', '防摔手機殼（透明）iPhone 13', '配件', '', 6, 2, 80, 450, '牆面'],
-  ].map(([id, name, cat, fit, qty, min, cost, price, place], i) => ({ id, name, cat, fit, qty, min, cost, price, place, vendorId: cat === '配件' ? 'v2' : 'v1', vendor: '', note: '', createdAt: at(120), updatedAt: at(i) }));
+    ['p15', 'iPhone 13／14 滿版玻璃貼', '配件', '', 18, null, 45, 390, '櫃台'],
+    ['p16', 'iPhone 15 滿版玻璃貼', '配件', '', 9, null, 45, 390, '櫃台'],
+    ['p17', 'Type-C 快充線 1 米', '配件', '', 12, null, 60, 290, '櫃台'],
+    ['p18', '20W 充電頭', '配件', '', 3, 5, 150, 490, '櫃台'],
+    ['p19', '防摔手機殼（透明）iPhone 13', '配件', '', 6, null, 80, 450, '牆面'],
+  ].map(([id, name, cat, fit, qty, keep, cost, price, place], i) => ({ id, name, cat, fit, qty, min: 0, ...(keep != null && { keep }), ...(id === 'p8' && { ordered: { qty: 2, at: at(2, 15), by: '店長' } }), cost, price, place, vendorId: cat === '配件' ? 'v2' : 'v1', vendor: '', note: '', createdAt: at(120), updatedAt: at(i) }));
 
   const T = (id, d, n, status, customerId, brand, model, issues, desc, more = {}) => {
     const c = customers.find((x) => x.id === customerId);

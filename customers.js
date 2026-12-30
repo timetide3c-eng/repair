@@ -1,10 +1,10 @@
 // customers.js：客戶與紀錄
-import { Auto, BackBar, Head, Missing, Modal, NO_LOGIN, OPEN, Pane, Row, S, STATUS, Slip, ask, backend, brand, can, cleanPhone, copy, cx, device, dropPhone, findByPhone, finder, freshBuyer, go, html, money, norm, okPhone, replace, save, showDate, showPhone, tail, toast, up, useEffect, useMemo, useState, warrantyText } from './core.js?v=38';
-import { signsOf } from './check.js?v=38';
-import { saleName } from './sales.js?v=38';
-import { phoneName } from './phones.js?v=38';
-import { codeOf, joined, linkOf, markSet, resetOps } from './cards.js?v=38';
-import { dropSell } from './seller.js?v=38';
+import { Auto, BackBar, Head, Missing, Modal, NO_LOGIN, OPEN, Pane, Row, S, STATUS, Slip, ask, backend, brand, can, cleanPhone, copy, cx, device, dropPhone, findByPhone, finder, freshBuyer, go, html, money, norm, okPhone, replace, save, showDate, showPhone, tail, toast, up, useEffect, useMemo, useState, warrantyText } from './core.js?v=39';
+import { signsOf } from './check.js?v=39';
+import { saleName } from './sales.js?v=39';
+import { phoneName } from './phones.js?v=39';
+import { codeOf, joined, linkOf, markSet, resetOps } from './cards.js?v=39';
+import { dropSell } from './seller.js?v=39';
 
 // ═════════ 客戶與維修紀錄 ═════════
 

@@ -1,6 +1,6 @@
 // rent.js：拾機老闆管租用的店：開一家店、收月費、停用。只有拾機老闆的 Google 進得去，每次打開都要登入一次。
-import { byGoogle, cameBack, leaveFor, viaPage } from './google.js?v=38';
-import { AskBox, Auto, BackBar, Chips, DEMO, HOME_URL, KEEP, LATE, Logo, Modal, OWNED, RENT, Row, S, Slip, ToastBox, amt, ask, copy, dayAt, html, midnight, money, nowT, payName, render, set, setBackend, shopPage, showDate, toNum, toast, useEffect, useState, useStore, wall, ymd } from './core.js?v=38';
+import { byGoogle, cameBack, leaveFor, viaPage } from './google.js?v=39';
+import { AskBox, Auto, BackBar, Chips, DEMO, HOME_URL, KEEP, LATE, Logo, Modal, OWNED, RENT, Row, S, Slip, ToastBox, amt, ask, copy, dayAt, html, midnight, money, nowT, payName, render, set, setBackend, shopPage, showDate, toNum, toast, useEffect, useState, useStore, wall, ymd } from './core.js?v=39';
 
 // 看得到的只有「哪一家店、租到哪一天、收過多少」，店家自己的客戶和帳這裡看不到（firestore-rent.rules）。
 
@@ -14,7 +14,7 @@ export const months = (t, n) => { const d = wall(t), y = d.getUTCFullYear(), m =
 // ═════════ 資料 ═════════
 
 async function real() {
-  const fb = await import('./lib-firebase.js?v=38'), { apiKey, authDomain, projectId, appId } = RENT;
+  const fb = await import('./lib-firebase.js?v=39'), { apiKey, authDomain, projectId, appId } = RENT;
   const app = fb.initializeApp({ apiKey, authDomain, projectId, appId }, 'rent'), db = fb.initializeFirestore(app, { ignoreUndefinedProperties: true });
   const auth = fb.initializeAuth(app, { persistence: fb.inMemoryPersistence, popupRedirectResolver: fb.browserPopupRedirectResolver });
   const plain = (d) => ({ id: d.id, ...Object.fromEntries(Object.entries(d.data({ serverTimestamps: 'estimate' })).map(([k, v]) => [k, v instanceof fb.Timestamp ? v.toMillis() : v])) });

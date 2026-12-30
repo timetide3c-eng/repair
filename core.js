@@ -1,9 +1,9 @@
 // core.js：後台各頁共用的工具、資料狀態、動作和小元件。
-import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=38';
-import { SHOP_NAME, SHORT, BRANDS, GUESS, ISSUES, MODELS, FIREBASE, OWNED, RENT, SELL_WORDS, TENANT, keyOf, pageUrl, shopKey, shopPage } from './config.js?v=38';
-import { sees } from './pass.js?v=38';
-import { firstOf, okLogo } from './shop.js?v=38';
-import { finder, norm } from './find.js?v=38';
+import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=39';
+import { SHOP_NAME, SHORT, BRANDS, GUESS, ISSUES, MODELS, FIREBASE, OWNED, RENT, SELL_WORDS, TENANT, keyOf, pageUrl, shopKey, shopPage } from './config.js?v=39';
+import { sees } from './pass.js?v=39';
+import { firstOf, okLogo } from './shop.js?v=39';
+import { finder, norm } from './find.js?v=39';
 export { html, render, finder, norm, useState, useEffect, useMemo, useRef, SHOP_NAME, SHORT, BRANDS, GUESS, ISSUES, MODELS, FIREBASE, OWNED, RENT, SELL_WORDS, TENANT, keyOf, pageUrl, shopKey, shopPage };
 
 export const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO;
@@ -199,7 +199,7 @@ export const sameStore = (a, b) => !multi() || (a.store || '') === (b.store || '
 export const storeAt = (x, t) => { let s = x.store || ''; for (const m of [...(x.moved || [])].reverse()) if (t < m.t) s = m.from; else break; return s; };
 export const movedTo = (x, to) => ({ store: to, moved: push({ t: nowT(), from: x.store || '', to, by: myName() }) });
 // 打開的這一筆，還有它是哪一家店的。新開的單、扣的庫存、退的錢都記在同一家
-const PAGES = { t: 'tickets', p: 'parts', a: 'parts', k: 'sales', i: 'purchases', n: 'returns', h: 'phones' };
+const PAGES = { t: 'tickets', p: 'parts', a: 'parts', o: 'parts', k: 'sales', i: 'purchases', n: 'returns', h: 'phones' };
 export const opened = (r = S.route) => (r.id && r.id !== 'new' && PAGES[r.tab] && (S.all[PAGES[r.tab]] || []).find((x) => x.id === r.id)) || null;
 export const hereStore = () => { if (!multi()) return ''; const x = opened(); return x ? x.store || '' : S.store === ALL ? '' : S.store; };
 export function setStore(id) { try { localStorage.setItem(keyOf('shiji-store'), id); } catch {} set({ store: id }); hooks.store(); }
@@ -385,7 +385,7 @@ export function searchTickets(kw, from = S.tickets) {
 export function readRoute() {
   const [path, qs = ''] = (location.hash.replace(/^#\/?/, '') || 't').split('?');
   const [tab, id] = path.split('/');
-  return { tab: /^[tpaknivlhmcrsd]$/.test(tab) ? tab : 't', id: id || '', q: new URLSearchParams(qs) };
+  return { tab: /^[tpaoknivlhmcrsd]$/.test(tab) ? tab : 't', id: id || '', q: new URLSearchParams(qs) };
 }
 export let depth = 0, listY = 0;
 export const go = (path) => { location.hash = '#/' + path; };
@@ -450,7 +450,7 @@ export function Logo({ home, big, full, alt = '' }) {
 
 export function Nav({ tab }) {
   const items = [['t', '維修單'], ['p', '庫存'], ['h', '手機'], ['m', '商城'], ['c', '客戶'], can('report') ? ['r', '報表'] : ['d', '交班'], ['s', '設定']];
-  const here = 'paknivl'.includes(tab) ? 'p' : tab === 'd' && can('report') ? 'r' : tab, fresh = { t: S.intakes.length, h: S.sells.length, m: S.orders.filter((x) => x.status !== 'kept').length };
+  const here = 'paoknivl'.includes(tab) ? 'p' : tab === 'd' && can('report') ? 'r' : tab, fresh = { t: S.intakes.length, h: S.sells.length, m: S.orders.filter((x) => x.status !== 'kept').length };
   return html`<nav class="nav" aria-label="主選單">
     <${Logo} home alt="1" />
     ${items.map(([k, name]) => html`<a key=${k} href=${'#/' + k} class=${k === 's' ? 'last' : ''} aria-current=${here === k ? 'page' : null}>
@@ -462,12 +462,45 @@ export function Nav({ tab }) {
 // NG 走到哪一步：待退 wait、已送廠商 sent、處理完的 swap refund scrap。送出去只多記 sentAt，status 還是 wait，資料庫規則照舊
 export const ngStage = (r) => (r.status === 'wait' && r.sentAt ? 'sent' : r.status);
 export const countOf = (list) => list.reduce((n, r) => n + r.qty, 0);
+// ── 用量、要放幾個、要叫幾個 ──
+// 近 7 天、30 天用掉幾個：修手機用的加上賣掉的。退回、作廢、在單子上標 NG 的，從那一張單扣掉。rate：平均一天用幾個
+// 用月平均算，突然一個禮拜用很多才不會跟著囤一堆。紀錄還不到 30 天的，照有紀錄的天數算（至少當 14 天）：剛開店、剛開始賣的新東西才不會算太少
+export function usageOf(moves, t = nowT()) {
+  const today = midnight(t), out = new Map(), jobs = new Map(), first = new Map(), worn = new Set((S.whole.returns || []).filter((r) => r.worn).map((r) => r.id));
+  for (const m of moves) {
+    const day = midnight(m.at || t), ago = Math.round((today - day) / 864e5), job = m.ticketId || m.saleId;
+    if (!(first.get(m.partId) <= day)) first.set(m.partId, day);
+    const n = ['use', 'sale', 'back', 'void'].includes(m.kind) ? m.delta : m.kind === 'ng' && !m.delta && !worn.has(m.returnId) ? m.qty || 0 : 0;
+    if (ago >= 30 || !job || !n) continue;
+    const u = jobs.get(m.partId + job) || { id: m.partId, d7: 0, d30: 0 };
+    u.d30 -= n; if (ago < 7) u.d7 -= n;
+    jobs.set(m.partId + job, u);
+  }
+  // 一張單一張單分開算，不到 0 的當 0：今天退回以前用的，才不會扣到別張單
+  for (const x of jobs.values()) { const u = out.get(x.id) || { d7: 0, d30: 0 }, d7 = Math.max(0, x.d7); u.d7 += d7; u.d30 += Math.max(d7, x.d30); out.set(x.id, u); }
+  for (const [id, u] of out) u.rate = u.d30 / Math.min(30, Math.max(14, Math.round((today - Math.min(first.get(id), midnight(S.byPart.get(id)?.createdAt || t))) / 864e5) + 1));
+  return out;
+}
+const NONE = { d7: 0, d30: 0, rate: 0 };
+let tally = { by: [] }; // 每一頁上面的數字都要用，資料沒變就不要重算
+export function usage(p) {
+  const by = [S.moves, S.whole.returns, S.byPart, midnight(nowT())];
+  if (by.some((x, i) => x !== tally.by[i])) tally = { by, all: usageOf(S.moves || []) };
+  return tally.all.get(p.id) || NONE;
+}
+// 建議放幾個：一個禮拜的量。廠商禮拜一到五都能叫，撐得過週末就夠，不用囤一個月。以前填過「剩幾個提醒」的，至少放到不會響
+export const weekOf = (p) => usage(p).rate * 7;
+export const adviseOf = (p) => Math.max(Math.ceil(weekOf(p) - 1e-6), p.min > 0 ? p.min + 1 : 0);
+export const goalOf = (p) => p.keep ?? adviseOf(p); // keep：自己填的要放幾個。0 是不用囤，沒填就照建議
+export const onWay = (p) => p.ordered?.qty || 0; // ordered：叫了還沒到的 { qty, at, by }。進貨的時候自己扣掉
+export const lackOf = (p) => Math.max(0, goalOf(p) - Math.max(0, p.qty) - onWay(p));
+
 // 庫存底下的分頁
 export function StockTabs({ on }) {
-  const wait = countOf((S.returns || []).filter((r) => ngStage(r) === 'wait'));
+  const wait = countOf((S.returns || []).filter((r) => ngStage(r) === 'wait')), lack = (S.parts || []).filter(lackOf).length;
   const ref = useRef();
   useEffect(() => { const el = ref.current?.querySelector('[aria-current]'); if (el) ref.current.scrollLeft = el.offsetLeft - 60; }, [on]);
-  return html`<nav class="subs" ref=${ref} aria-label="庫存分頁">${[['p', '料件'], ['a', '配件'], ['k', '銷售'], can('cost') && ['i', '進貨單'], ['n', 'NG 待退', wait], ['v', '廠商'], ['l', '進出紀錄']].filter(Boolean).map(([k, name, n]) => html`<a key=${k} href=${'#/' + k} aria-current=${on === k ? 'page' : null}>${name}${n > 0 && html`<span class="n">${n}</span>`}</a>`)}</nav>`;
+  return html`<nav class="subs" ref=${ref} aria-label="庫存分頁">${[['p', '料件'], ['a', '配件'], ['o', '建議叫貨', lack], ['k', '銷售'], can('cost') && ['i', '進貨單'], ['n', 'NG 待退', wait], ['v', '廠商'], ['l', '進出紀錄']].filter(Boolean).map(([k, name, n]) => html`<a key=${k} href=${'#/' + k} aria-current=${on === k ? 'page' : null}>${name}${n > 0 && html`<span class="n">${n}</span>`}</a>`)}</nav>`;
 }
 
 // 現在看哪一家店。只能用一家的人就只寫店名
