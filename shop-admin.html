@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<script>/* 沒寫是哪一家店，就是拾機自己的。有自己資料夾的店，轉到他的網址 */ (function () { var q = location.search, s = /[?&]s=([^&]*)/i.exec(q), id = s && s[1].toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16); if (!s) location.replace('admin.html' + q + location.hash); else if (['czffv','yang3c'].indexOf(id) >= 0) location.replace(id + '/admin.html' + q.replace(/([?&])s=[^&]*&?/i, '$1').replace(/[?&]$/, '') + location.hash); })();</script>
+<script>/* 沒寫是哪一家店，就是拾機自己的。有自己資料夾的店，轉到他的網址 */ (function () { var q = location.search, s = /[?&]s=([^&]*)/i.exec(q), id = s && s[1].toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16); if (!s) location.replace('admin.html' + q + location.hash); else if (['yang3c'].indexOf(id) >= 0) location.replace(id + '/admin.html' + q.replace(/([?&])s=[^&]*&?/i, '$1').replace(/[?&]$/, '') + location.hash); })();</script>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="same-origin">
 <meta name="theme-color" content="#0E3E50">
@@ -17,9 +17,9 @@
 <link rel="icon" href="shop-icon.png">
 <link rel="apple-touch-icon" href="shop-icon.png">
 <script>/* 三種介面，先決定用哪一種再畫，畫面才不會閃 */ (function () { var l = location.search, s = /[?&]s=([^&]*)/.exec(l), k = s ? '@' + (s[1].toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16) || '-') : '', q = /[?&]ui=(\w+)/.exec(l), u = q && q[1]; try { u = u || /[?&]demo/.test(l) && localStorage.getItem('shiji-ui' + k + '~demo') || localStorage.getItem('shiji-ui' + k) || localStorage.getItem('shiji-shop-ui' + k); } catch (e) {} document.documentElement.setAttribute('data-ui', u || 'slip'); })();</script>
-<link rel="stylesheet" href="admin.css?v=40">
-<link rel="stylesheet" href="ui-board.css?v=40">
-<link rel="stylesheet" href="ui-meter.css?v=40">
+<link rel="stylesheet" href="admin.css?v=41">
+<link rel="stylesheet" href="ui-board.css?v=41">
+<link rel="stylesheet" href="ui-meter.css?v=41">
 </head>
 <body>
 <div id="app"><p class="boot">開啟中…</p></div>
@@ -30,6 +30,6 @@
   try { new Function('a?.b ?? c'); } catch (e) { tell('這支手機的系統太舊，這一頁用不了。到「設定」→「一般」→「軟體更新」更新，或換一台。'); return; }
   setTimeout(function () { if (!window.appReady) tell('這一頁還沒開完整，可能是網路太慢。等一下還是這樣的話，重新整理一次，或換 Safari、Chrome 開。'); }, 12000);
 })();</script>
-<script type="module" src="admin.js?v=40"></script>
+<script type="module" src="admin.js?v=41"></script>
 </body>
 </html>

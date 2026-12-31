@@ -53,7 +53,7 @@ htm, ZXing-C++, Firebase JS SDK, crc-32: Apache License 2.0
 
 htm: Copyright 2018 Google Inc.
 ZXing-C++: Copyright The ZXing-C++ authors and contributors
-Firebase JS SDK: Copyright Google LLC
+Firebase JS SDK: Copyright Google LLC (modified by 拾機: a tab in the background waits longer before taking over the database connection)
 crc-32: Copyright (C) 2014-present SheetJS LLC
 
 Apache License

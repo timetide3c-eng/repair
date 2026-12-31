@@ -1,11 +1,11 @@
 // stock.js：料件和配件的庫存。兩頁共用同一套畫面，網址 #/p 是料件、#/a 是配件
-import { ALL, Auto, BackBar, Chips, Head, Missing, Modal, NumberDialog, PART_CATS, Pane, Row, S, Slip, adviseOf, amt, ask, backend, can, canStock, countOf, cx, digits, elsewhere, finder, go, goalOf, gone, guessCat, html, inc, isAcc, keyOf, lackOf, money, multi, ngStage, norm, now, onWay, partMove, partPath, put, replace, save, showDate, showTime, storeName, tagOf, toNum, toast, up, usage, useEffect, useMemo, useState, vendorName, vendorOps, weekOf, ymd } from './core.js?v=40';
-import { PayChips, SnapButton, purchaseOps } from './purchases.js?v=40';
-import { MoveText, NgDialog } from './ng.js?v=40';
-import { SendPart, mayMove } from './stores.js?v=40';
-import { MallSec } from './shelf.js?v=40';
-import { LabelButton, partTag } from './label.js?v=40';
-import { FindScan } from './tickets.js?v=40';
+import { ALL, Auto, BackBar, Chips, Head, Missing, Modal, NumberDialog, PART_CATS, Pane, Row, S, Slip, adviseOf, amt, ask, backend, can, canStock, countOf, cx, digits, elsewhere, finder, go, goalOf, gone, guessCat, html, inc, isAcc, keyOf, lackOf, matchPart, money, multi, ngStage, norm, now, onWay, partMove, partPath, put, replace, save, showDate, showTime, storeName, tagOf, toNum, toast, up, usage, useEffect, useMemo, useState, vendorName, vendorOps, weekOf, ymd } from './core.js?v=41';
+import { PayChips, SnapButton, purchaseOps } from './purchases.js?v=41';
+import { MoveText, NgDialog } from './ng.js?v=41';
+import { SendPart, mayMove } from './stores.js?v=41';
+import { MallSec } from './shelf.js?v=41';
+import { LabelButton, partTag } from './label.js?v=41';
+import { FindScan } from './tickets.js?v=41';
 
 // ═════════ 庫存 ═════════
 
@@ -109,7 +109,11 @@ export function Part({ p, home }) {
   const edit = (patch, note = '已儲存') => save([up('parts', p.id, patch)], note);
   const sortTo = (cat) => edit({ cat }, (cat === '配件') === acc ? '已儲存' : `已儲存，搬到「${acc ? '料件' : '配件'}」那一頁了`);
   const remove = async () => {
-    if (!(await ask({ still: () => S.byPart.has(p.id), title: `刪除「${p.name}」？`, body: p.qty > 0 ? `還有 ${p.qty} 個庫存，刪了就不會再列入。以前維修單上的用料紀錄會留著。` : '以前維修單上的用料紀錄會留著。', ok: '刪除', red: true }))) return;
+    // 進貨單帶進來的，又有另一個很像的：多半是同一樣東西重複了。直接刪掉再補進貨，支出會算兩次，所以先問
+    const buy = p.qty > 0 && cost && S.purchases.filter((x) => !x.voided && x.items.some((i) => i.partId === p.id)).sort((a, b) => b.createdAt - a.createdAt)[0], like = buy && matchPart(p.name, p.id)?.part;
+    const r = await ask({ still: () => S.byPart.has(p.id), title: `刪除「${p.name}」？`, body: `${p.qty > 0 ? `還有 ${p.qty} 個庫存，刪了就不會再列入。` : ''}以前維修單上的用料紀錄會留著。${like ? `如果它就是「${like.name}」，不要刪，按「是同一個」，庫存會搬過去，錢也不會算兩次。` : ''}`, ok: '刪除', red: true, ...(like && { alt: '是同一個' }) });
+    if (r?.alt) return go(`i/${buy.id}?fix=${p.id}`);
+    if (!r) return;
     save([up('parts', p.id, { deleted: true, gone: gone() })], '已刪除');
     go(acc ? 'a' : 'p');
   };

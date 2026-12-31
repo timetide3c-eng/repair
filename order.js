@@ -1,7 +1,7 @@
 // order.js：建議叫貨。不夠「要放幾個」的，照廠商分好，改好數量就能傳給廠商；每一樣要放幾個也在這裡填
-import { Auto, Head, Missing, Pane, S, adviseOf, can, canStock, copy, cx, daysAgo, device, finder, html, isAcc, lackOf, money, myName, nowT, onWay, save, shopAt, showDate, single, tagOf, up, usage, useState, vendorName } from './core.js?v=40';
-import { Part, goalText, usedText } from './stock.js?v=40';
-import { SnapButton } from './purchases.js?v=40';
+import { Auto, Head, Missing, Pane, S, adviseOf, can, canStock, copy, cx, daysAgo, device, finder, html, isAcc, lackOf, money, myName, nowT, onWay, save, shopAt, showDate, single, tagOf, up, usage, useState, vendorName } from './core.js?v=41';
+import { Part, goalText, usedText } from './stock.js?v=41';
+import { SnapButton } from './purchases.js?v=41';
 
 let mine = {}; // 自己改過的數量。看完別頁再回來還在，重新整理才會照建議重算
 const byName = (a, b) => a.name.localeCompare(b.name, 'zh-Hant', { numeric: true });

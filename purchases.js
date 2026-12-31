@@ -1,7 +1,7 @@
 // purchases.js：拍照進貨、進貨單、廠商
-import { Auto, BackBar, Chips, DateIn, Head, Missing, Modal, Pane, PayBy, Row, S, Slip, amt, anyPart, ask, backend, can, canStock, countOf, cx, dayAt, digits, findVendor, finder, go, gone, guessCat, html, inc, logged, matchPart, money, myName, ngStage, norm, now, nowT, onWay, partMove, partPath, payName, push, put, replace, save, showDate, showPhone, tagOf, toNum, up, useEffect, useMemo, useRef, useState, vendorName, vendorOps, ymd } from './core.js?v=40';
-import { counted } from './money.js?v=40';
-import { Lens, shrink } from './camera.js?v=40';
+import { Auto, BackBar, Chips, DateIn, Head, Missing, Modal, Pane, PayBy, Row, S, Slip, amt, anyPart, ask, backend, can, canStock, countOf, cx, dayAt, digits, findVendor, finder, go, gone, guessCat, html, inc, likeness, logged, matchPart, money, myName, ngStage, norm, now, nowT, onWay, partMove, partPath, payName, push, put, replace, sameStore, save, showDate, showPhone, tagOf, toNum, up, useEffect, useMemo, useRef, useState, vendorName, vendorOps, ymd } from './core.js?v=41';
+import { counted } from './money.js?v=41';
+import { Lens, shrink } from './camera.js?v=41';
 
 // 進貨單 → 一次完成：廠商建檔、料件建檔或加庫存、更新進價、寫進出紀錄、存照片
 export function purchaseOps(f) {
@@ -21,7 +21,7 @@ export function purchaseOps(f) {
     } else {
       partId = backend.newId();
       made.set(key, partId);
-      ops.push(put('parts', partId, { name: it.name, cat: it.cat || guessCat(it.name), fit: it.fit || '', qty: it.qty, min: it.min ?? 0, cost: it.cost ?? null, price: it.price ?? null, place: it.place || '', vendorId: v.id, vendor: v.name, note: '', createdAt: now() }));
+      ops.push(put('parts', partId, { name: it.name, cat: it.cat || guessCat(it.name), fit: it.fit || '', qty: it.qty, min: it.min ?? 0, ...(it.keep != null && { keep: it.keep }), cost: it.cost ?? null, price: it.price ?? null, place: it.place || '', vendorId: v.id, vendor: v.name, note: '', createdAt: now() }));
     }
     ops.push(partMove(partId, { name: S.byPart.get(partId)?.name || it.name, kind: 'in', delta: it.qty, vendor: v.name, purchaseId: id }));
     items.push({ partId, name: S.byPart.get(partId)?.name || it.name, qty: it.qty, cost: it.cost ?? null, was: S.byPart.get(partId)?.cost ?? null });
@@ -215,6 +215,28 @@ function FeeDialog({ x, onClose }) {
   return html`<${Modal} title="運費、折扣" onClose=${onClose} end=${html`<button class="btn full" disabled=${total < 0} onClick=${() => { if (JSON.stringify(extras) !== JSON.stringify(x.extras || [])) save([up('purchases', x.id, { extras, total, ...(total !== x.total && { log: totalLog(x, total) }) })], '已儲存'); onClose(); }}>存起來，合計 ${money(total)}</button>`}>
     <p class="fine">不是料件的錢放這裡，只算進總金額，不進庫存。</p><${Fees} list=${list} onChange=${setList} /></${Modal}>`;
 }
+// 單子上的料件認錯了。通常是同一樣東西，廠商這次的寫法不一樣，被當成新的：改成庫存裡對的那一個。
+// 數量搬過去，錢不動。以前沒有這個，只能刪掉重複的、再手動進貨一次，支出就會算兩遍
+function WrongPart({ x, first, onClose }) {
+  const [at, setAt] = useState(first ?? (x.items.length > 1 ? null : 0)), [kw, setKw] = useState(''), it = x.items[at], was = it && anyPart(it.partId), k = finder(kw);
+  const used = was ? Math.max(0, it.qty - Math.max(0, was.qty)) : 0, guess = it && matchPart(it.name, it.partId)?.part;
+  const rows = !it ? [] : S.all.parts.filter((p) => p.id !== it.partId && sameStore(p, x) && (!k || k(p.name, p.fit, p.cat, p.place, vendorName(p)))).map((p) => [p === guess ? 2 : likeness(p.name, it.name), p]).sort((a, b) => b[0] - a[0]).slice(0, 30).map(([, p]) => p);
+  const born = was && S.byPart.has(was.id) && can('void') && Math.abs(was.createdAt - x.createdAt) < 5000 && was.qty === it.qty; // 這張單才建的、還沒動過：搬走就不用留著
+  const pick = async (to) => {
+    if (!(await ask({ still: () => { const y = S.purchases.find((z) => z.id === x.id); return !!y && !y.voided && y.items[at]?.partId === it.partId; }, title: '改成這一個？', body: `「${it.name}」的 ${it.qty} 個，會算到「${to.name}」的庫存（現在 ${to.qty} 個）。${born ? '重複的那一項會拿掉。' : ''}這張單的金額不變，報表不會多算。`, ok: '對，改過去' }))) return;
+    const items = x.items.map((y, i) => (i === at ? { ...y, partId: to.id, name: to.name, was: to.cost ?? null } : y)), way = onWay(to) - it.qty, word = norm(it.name), vendor = vendorName(x);
+    save([up('purchases', x.id, { items, log: logged('edit', `「${it.name}」改成「${to.name}」`) }),
+      ...(was ? [up('parts', was.id, { qty: inc(-it.qty), ...(born ? { deleted: true, gone: gone() } : S.byPart.has(was.id) && it.was != null && was.cost === it.cost ? { cost: it.was } : {}) }), partMove(was.id, { kind: 'void', delta: -it.qty, vendor, purchaseId: x.id })] : []),
+      up('parts', to.id, { qty: inc(it.qty), ...(it.cost && { cost: it.cost }), ...(x.vendorId && { vendorId: x.vendorId, vendor }), ...(word !== norm(to.name) && !to.alias?.includes(word) && { alias: push(word) }), ...(to.ordered && { ordered: way > 0 ? { ...to.ordered, qty: way } : null }) }), partMove(to.id, { kind: 'in', delta: it.qty, vendor, purchaseId: x.id })], `改好了，${it.qty} 個算到「${to.name}」。下次單子寫一樣的，會自己對到`);
+    onClose();
+  };
+  return html`<${Modal} title=${it ? '其實是哪一個？' : '哪一項認錯了？'} onClose=${onClose}>
+    ${!it ? x.items.map((y, i) => html`<button class="pick" key=${i} onClick=${() => setAt(i)}><span><strong>${y.name}</strong><small>${y.qty} 個</small></span></button>`) : html`
+    <p>單子上這一項：<b>${it.name}</b>，${it.qty} 個</p>
+    ${used > 0 ? html`<p class="alert" style="padding-top:8px">這裡面有 ${used} 個已經用掉或賣掉了。先到那張單把它退回來，再回來改，數量才會對。</p>` : html`<div class="stick find" style="margin:8px 0 0"><input type="search" placeholder="品名、機型、廠商" aria-label="找對的那一個" value=${kw} onInput=${(e) => setKw(e.target.value)} /></div>
+    ${rows.map((p) => html`<button class="pick" key=${p.id} onClick=${() => pick(p)}><span><strong>${p.name}</strong><small>${[p === guess && '很像這一個', p.cat, vendorName(p)].filter(Boolean).join('，')}</small></span><span class="n">${p.qty}</span></button>`)}
+    ${rows.length === 0 && html`<div class="empty"><p>${k ? '找不到，換個關鍵字試試。' : '庫存裡沒有別的了。'}</p></div>`}`}`}</${Modal}>`;
+}
 const totalLog = (x, total) => logged('total', `總金額 ${money(x.total)} 改成 ${money(total)}`);
 
 // 作廢以後進價變回多少。後面還有別張算數的進貨單就不動；前面那張也作廢了，就再往前找
@@ -226,7 +248,7 @@ const costBefore = (x, id) => {
   return { cost: was };
 };
 function Purchase({ x }) {
-  const [img, setImg] = useState(null), [big, setBig] = useState(false), [fees, setFees] = useState(false);
+  const [img, setImg] = useState(null), [big, setBig] = useState(false), [fees, setFees] = useState(false), [wrong, setWrong] = useState(() => { const i = x.items.findIndex((it) => it.partId === S.route.q.get('fix')); return i < 0 ? null : { i }; }); // fix：從重複的那個料件點過來的
   const edit = (patch, msg = '已儲存') => save([up('purchases', x.id, patch)], msg);
   // 付過又改成還沒付的，再付一次時問是不是就那一次，不然錢櫃會扣兩遍
   const due = () => { const y = S.purchases.find((z) => z.id === x.id); return y && !y.voided && !y.paidAt; };
@@ -260,7 +282,7 @@ function Purchase({ x }) {
       ${!x.voided && html`<div class="sec"><div class="acts" style="padding-bottom:12px">${x.paidAt ? html`<button class="btn line" onClick=${() => edit({ paidAt: null, before: { at: x.paidAt, by: x.payBy || 'cash' } }, '改成還沒付')}>改成還沒付</button>` : html`<button class="btn" onClick=${pay}>付款了</button>`}${x.vendorId && html`<a class="btn line" href=${'#/v/' + x.vendorId}>看這家廠商</a>`}</div></div>`}
       <div class="sec"><h3>品項</h3>${x.items.map((it, i) => html`<div class="used" key=${i}><div><p>${S.byPart.has(it.partId) ? html`<a href=${'#/' + partPath(S.byPart.get(it.partId))}>${it.name}</a>` : it.name}</p><p class="n">${money(it.cost)} × ${it.qty}</p>${!x.voided && feeLike(it.name) && html`<button class="plain" onClick=${() => notPart(i)}>這不是料件</button>`}</div><span></span><b class="n">${money((it.cost || 0) * it.qty)}</b></div>`)}
         ${(x.extras || []).map((e, i) => html`<div class="used" key=${'e' + i}><div><p>${e.name}</p></div><span></span><b class="n">${money(e.amount)}</b></div>`)}
-        ${!x.voided && html`<p class="adds"><button class="plain" onClick=${() => setFees(true)}>${x.extras?.length ? '改運費、折扣' : '加運費、扣折扣'}</button></p>`}${fees && html`<${FeeDialog} x=${x} onClose=${() => setFees(false)} />`}</div>
+        ${!x.voided && html`<p class="adds"><button class="plain" onClick=${() => setFees(true)}>${x.extras?.length ? '改運費、折扣' : '加運費、扣折扣'}</button>${canStock() && html`<button class="plain" onClick=${() => setWrong({})}>有料件認錯了</button>`}</p>`}${wrong && html`<${WrongPart} x=${x} first=${wrong.i} onClose=${() => setWrong(null)} />`}${fees && html`<${FeeDialog} x=${x} onClose=${() => setFees(false)} />`}</div>
       <div class="sec">
         <${Row} label="單號"><${Auto} class="n" value=${x.no} maxlength="40" onSave=${(no) => edit({ no })} /></${Row}>
         <${Row} label="單子日期"><${DateIn} save value=${x.date} onPick=${(date) => edit({ date, at: dayAt(date, 12) })} /></${Row}>

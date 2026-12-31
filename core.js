@@ -1,9 +1,9 @@
 // core.js：後台各頁共用的工具、資料狀態、動作和小元件。
-import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=40';
-import { SHOP_NAME, SHORT, BRANDS, GUESS, ISSUES, MODELS, FIREBASE, OWNED, RENT, SELL_WORDS, TENANT, keyOf, pageUrl, shopKey, shopPage } from './config.js?v=40';
-import { sees } from './pass.js?v=40';
-import { firstOf, okLogo } from './shop.js?v=40';
-import { finder, norm } from './find.js?v=40';
+import { html, render, useState, useEffect, useMemo, useRef } from './lib-ui.js?v=41';
+import { SHOP_NAME, SHORT, BRANDS, GUESS, ISSUES, MODELS, FIREBASE, OWNED, RENT, SELL_WORDS, TENANT, keyOf, pageUrl, shopKey, shopPage } from './config.js?v=41';
+import { sees } from './pass.js?v=41';
+import { firstOf, okLogo } from './shop.js?v=41';
+import { finder, norm } from './find.js?v=41';
 export { html, render, finder, norm, useState, useEffect, useMemo, useRef, SHOP_NAME, SHORT, BRANDS, GUESS, ISSUES, MODELS, FIREBASE, OWNED, RENT, SELL_WORDS, TENANT, keyOf, pageUrl, shopKey, shopPage };
 
 export const DEMO = new URLSearchParams(location.search).has('demo') || !!window.SHIJI_DEMO;
@@ -90,7 +90,7 @@ const INSIDE = /排線|總成|中框|(^|[^手])機殼|[後背中外底前]殼|�
 export const guessCat = (name) => {
   if (GOODS.test(name) && !INSIDE.test(name)) return '配件';
   const rules = [
-    [/^膠|膠(\(|（|$)|(電池|防水|液晶|背|框)膠/, '耗材'], [/側鍵|按鍵|開機鍵|音量鍵|home鍵|開機排/i, '按鍵'], [/螢幕|總成|面板|oled|lcd|液晶/i, '螢幕'], [/電池/, '電池'], [/尾插|充電|type-?c/i, '充電孔'],
+    [/^膠|膠(\(|（|$)|(電池|防水|液晶|背|框)膠/, '耗材'], [/側鍵|按鍵|開機鍵|音量鍵|home鍵|開機排/i, '按鍵'], [/螢幕|總成|面板|oled|lcd|tft|incell|高刷|液晶/i, '螢幕'], [/電池/, '電池'], [/尾插|充電|type-?c/i, '充電孔'],
     [/鏡頭/, '鏡頭'], [/背蓋|後蓋|背板|後玻璃|[後背]殼/, '背蓋'], [/聽筒|喇叭|麥克風|揚聲/, '聲音'], [/排線/, '排線'], [/膠|螺絲|膜|工具|清潔/, '耗材']];
   return (rules.find(([re]) => re.test(name)) || [0, '其他'])[1];
 };
@@ -318,14 +318,28 @@ export function likeness(a, b) {
   for (const [g, c] of A) hit += Math.min(c, B.get(g) || 0);
   return (2 * hit) / (a.length + b.length - 2);
 }
+// 每家廠商寫的順序不一樣：「【軟OLED】Iphone15PRO-120Hz高刷-TT副廠」就是「【120Hz高刷】iPhone 15 Pro 總成(軟OLED)(TT副廠)」。
+// 看是不是同一支 iPhone 的螢幕、電池、充電孔，等級、副廠原廠、顏色兩邊都有寫的時候要一樣
+const traits = (name) => {
+  const t = norm(name), m = /(?:iphone|ip)(\d{1,2})(promax|pm(?![a-z])|pro|plus|mini|max|air|e(?![a-z]))?/.exec(t), cat = guessCat(name);
+  return m && ['螢幕', '電池', '充電孔'].includes(cat) && { what: `${m[1]}${(m[2] || '').replace('pm', 'promax')}${cat}`, panel: /tft|incell|lcd/.test(t) ? 'lcd' : /軟oled/.test(t) ? 'soft' : /硬oled/.test(t) ? 'hard' : '', made: /副[廠認]|tt/.test(t) ? 'copy' : /原廠|原裝|拆機|官方|正品|診斷/.test(t) ? 'real' : '', color: (t.replace(/白盒/g, '').match(/[黑白藍金銀紫綠紅粉灰]/g) || []).join('') };
+};
+const clash = (a, b) => ['panel', 'made', 'color'].some((k) => a[k] && b[k] && a[k] !== b[k]);
 const codes = (t) => (String(t).toLowerCase().match(/pro|max|plus|mini|ultra|[a-z]*\d+[a-z]*/g) || []).sort().join();
 // 單子上的品名對到庫存裡哪一個。sure：確定同一個；否則只是「看起來像」，要人點過才算
-export function matchPart(name) {
-  const k = norm(name);
-  const same = S.parts.find((p) => norm(p.name) === k) || S.parts.find((p) => p.alias?.includes(k)); // 名字一樣的優先
+// but：不要找到這一個（問「還有沒有另一個一樣的」的時候用）
+export function matchPart(name, but) {
+  const k = norm(name), list = but ? S.parts.filter((p) => p.id !== but) : S.parts;
+  const same = list.find((p) => norm(p.name) === k) || list.find((p) => p.alias?.includes(k)); // 名字一樣的優先
   if (same) return { part: same, sure: true };
-  let best = null, top = 0.7;
-  for (const p of S.parts) { const v = likeness(p.name, name); if (v > top && codes(p.name) === codes(name)) { top = v; best = p; } }
+  const mine = traits(name);
+  let best = null, top = 0;
+  for (const p of list) {
+    const its = mine && traits(p.name), v = likeness(p.name, name);
+    // 認得出來的照上面那樣比，字像不像只拿來挑；認不出來的才看字
+    const n = mine && its ? (mine.what === its.what && !clash(mine, its) ? 1 + v : 0) : v > 0.7 && codes(p.name) === codes(name) ? v : 0;
+    if (n > top) { top = n; best = p; }
+  }
   return best && { part: best, sure: false };
 }
 

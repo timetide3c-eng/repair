@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<script>/* 沒寫是哪一家店，就是拾機自己的。有自己資料夾的店，轉到他的網址 */ (function () { var q = location.search, s = /[?&]s=([^&]*)/i.exec(q), id = s && s[1].toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16); if (!s) location.replace('mall.html' + q + location.hash); else if (['czffv','yang3c'].indexOf(id) >= 0) location.replace(id + '/mall.html' + q.replace(/([?&])s=[^&]*&?/i, '$1').replace(/[?&]$/, '') + location.hash); })();</script>
+<script>/* 沒寫是哪一家店，就是拾機自己的。有自己資料夾的店，轉到他的網址 */ (function () { var q = location.search, s = /[?&]s=([^&]*)/i.exec(q), id = s && s[1].toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16); if (!s) location.replace('mall.html' + q + location.hash); else if (['yang3c'].indexOf(id) >= 0) location.replace(id + '/mall.html' + q.replace(/([?&])s=[^&]*&?/i, '$1').replace(/[?&]$/, '') + location.hash); })();</script>
 <title>商城</title>
 <meta name="description" content="二手機、保護貼、充電線。先在線上預訂，到店看過再付錢。">
 <meta property="og:type" content="website">
@@ -142,8 +142,8 @@ footer a { color: #fff; } .own { font-size: 13px; line-height: 1.7; }
 }
 @media (min-width: 700px) { .item { margin: auto; border-radius: 10px; } .info { padding: 22px 26px 26px; } }
 </style>
-<link rel="stylesheet" href="look-board.css?v=40">
-<link rel="stylesheet" href="look-meter.css?v=40">
+<link rel="stylesheet" href="look-board.css?v=41">
+<link rel="stylesheet" href="look-meter.css?v=41">
 </head>
 <body>
 <div id="app"><p class="wait">開啟中…</p></div>
@@ -153,6 +153,6 @@ footer a { color: #fff; } .own { font-size: 13px; line-height: 1.7; }
   try { new Function('a?.b ?? c'); } catch (e) { tell('這支手機的系統太舊，這一頁用不了。請直接跟店員說，或換一支手機打開。'); return; }
   setTimeout(function () { if (!window.appReady) tell('這一頁還沒開完整，可能是網路太慢。等一下還是這樣的話，重新整理一次，或直接跟店員說。'); }, 12000);
 })();</script>
-<script type="module" src="mall.js?v=40"></script>
+<script type="module" src="mall.js?v=41"></script>
 </body>
 </html>

@@ -1,9 +1,9 @@
 // shelf.js：商城。從庫存挑商品上架、客人的預訂、整理給客人看的那一份清單（客人看的頁面是 mall.html）
-import { okPic } from './idphoto.js?v=40';
-import { Auto, BackBar, Chips, DEMO, Head, Missing, Pane, Row, S, Slip, ask, backend, canStock, copy, cx, daysAgo, findByPhone, finder, go, html, inStore, locked, money, multi, myName, now, nowT, orderDone, put, save, shopAt, showPhone, showTime, siteUrl, storeName, stores, tagOf, tail, toast, up, useEffect, useState } from './core.js?v=40';
-import { Lens, shrink } from './camera.js?v=40';
-import { clock } from './tickets.js?v=40';
-import { PHONE_STATUS, SellPhone, batteryText, phoneName } from './phones.js?v=40';
+import { okPic } from './idphoto.js?v=41';
+import { Auto, BackBar, Chips, DEMO, Head, Missing, Pane, Row, S, Slip, ask, backend, canStock, copy, cx, daysAgo, findByPhone, finder, go, html, inStore, locked, money, multi, myName, now, nowT, orderDone, put, save, shopAt, showPhone, showTime, siteUrl, storeName, stores, tagOf, tail, toast, up, useEffect, useState } from './core.js?v=41';
+import { Lens, shrink } from './camera.js?v=41';
+import { clock } from './tickets.js?v=41';
+import { PHONE_STATUS, SellPhone, batteryText, phoneName } from './phones.js?v=41';
 
 // 上架的資料放在那支手機、那個料件自己身上（mall）：{ on, text, pics, thumb, t, by }。價錢、有沒有貨都照庫存，不用管兩份。
 // 客人不能直接讀庫存（裡面有成本、IMEI）。後台把要給人看的整理成 shelf，賣掉一支，那台裝置就會把它拿下來。
@@ -135,7 +135,7 @@ function Listing({ g }) {
         ${about(g) && html`<p class="fine">客人還會看到：${about(g)}</p>`}
         ${g.k === 'h' && g.x.swapped && html`<p class="fine">手機資料裡寫著換過的零件：${g.x.swapped}。這一項客人看不到，寫進說明，到店才不會有誤會。</p>`}
         ${may ? html`<div class="acts" style="padding:10px 0 14px">${m.on ? html`<button class="btn" disabled=${!edited || busy} onClick=${() => done(true)}>${busy ? '存檔中…' : '存起來'}</button><button class="btn line" disabled=${busy} onClick=${() => done(false)}>下架</button>` : html`<button class="btn" disabled=${busy} onClick=${() => done(true)}>${busy ? '存檔中…' : '上架'}</button>`}<a class="btn line" href=${`#/${g.k}/${g.x.id}`}>${g.k === 'h' ? '看這支手機' : '看這個料件'}</a>${state === 'on' && html`<button class="btn line" onClick=${() => copy(siteUrl('mall.html') + '#' + g.key, '商品網址已複製')}>複製商品網址</button>`}</div>` : html`<p class="fine">上架要有「改庫存」的權限。</p>`}</div></div>
-    ${lens && html`<${Lens} title="拍商品照片" hint="正面、背面、有瑕疵的地方各拍一張" roll=${roll} onFile=${add} onDrop=${(i) => setRoll((r) => r.filter((_, n) => n !== i))} onDone=${take} onClose=${() => { setLens(false); setRoll([]); }} />`}`;
+    ${lens && html`<${Lens} title="拍商品照片" hint="正面、背面、有瑕疵的地方各拍一張。標籤上有 IMEI，先遮住再拍" roll=${roll} onFile=${add} onDrop=${(i) => setRoll((r) => r.filter((_, n) => n !== i))} onDone=${take} onClose=${() => { setLens(false); setRoll([]); }} />`}`;
 }
 
 // 商城分手機、配件兩邊。配件那邊也可以放別的料件，用找的
